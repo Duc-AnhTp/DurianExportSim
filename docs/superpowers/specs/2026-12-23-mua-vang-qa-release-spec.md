@@ -33,7 +33,7 @@
     1. `.NET 8` CLI (`Tools/Tests`)
     2. `Unity Editor` (Mono) qua EditMode/PlayMode test hoặc MenuItem verifier
     3. `Player mục tiêu` (Windows Mono ZIP và WebGL nếu bật)
-  - Khớp 100% `RulesetHash`, `Rank`, `Outcome`, `Profit`, `Cash`, `Debt`, `Receivables`, `Compliance`, từng dòng ledger 4 bước (`double` sai số `<= 1e-9`).
+  - Khớp 100% `RulesetHash`, `Rank`, `Outcome`, `Profit`, `Cash`, `Debt`, `Receivables`, `Compliance`, từng dòng ledger 4 bước (`double` sai số `<= 1e-9`; file fixture lưu `double` chuẩn `"R"` `InvariantCulture`).
 - **Quy trình giảng viên kiểm mã:**
   - Cung cấp lệnh CLI gọn: `dotnet run -c Release --project Tools/Tests -- --verify-code "<CODE>" --id "<MSSV>" --seed "<SEED>"` (hoặc `--verify-batch <submissions.csv>`).
   - Xuất báo cáo: hợp lệ / lỗi (ghi rõ lý do: sai version, sai hash, sai ID/Seed, lượt thừa, quá tải không hợp lệ, cờ đầu tư trễ), `Outcome`, `Rank`, `Profit`, `PeakDebt`, `Compliance`, `Unsettled`, và tóm tắt từng tháng để đối chiếu ảnh chụp màn hình.

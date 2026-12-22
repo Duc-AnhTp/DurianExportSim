@@ -140,12 +140,22 @@ for (int s = 0; s < 200; s++)
 }
 Check("Events_All8TriggeredWithin200Seeds", Events.All.All(e => seenEvents.Contains(e.Key)));
 
-// Bắt buộc có 1 seed đi hết T12 với Accepted > 0 ở cả T12 và T1..T11
-var g12 = new GameSession("T12", "20000");
-while (g12.State.Outcome == Outcome.Playing)
-    g12.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
-Check("T12_ReachedAndNotSkipped", g12.State.Outcome == Outcome.Completed && g12.Reports.Count == 12);
-Check("T12_LastMonthReceivablesNotAutoCollected", g12.Reports[11].ReceivablesAfter > 0 && g12.State.Receivables == g12.Reports[11].ReceivablesAfter);
+// Tìm seed đầu tiên trong 0..999 chắc chắn đi hết T12 Completed với Accepted > 0 ở T12 và ReceivablesAfter > 0
+// (Lưu ý review: seed 20000 với chiến thuật cố định này bị Bankrupt ở T12 nên KHÔNG hardcode seed 20000.)
+GameSession g12 = null;
+for (int s = 0; s < 1000; s++)
+{
+    var cand = new GameSession("T12", s.ToString());
+    while (cand.State.Outcome == Outcome.Playing)
+        cand.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
+    if (cand.State.Outcome == Outcome.Completed && cand.Reports.Count == 12 && cand.Reports[11].Accepted > 0 && cand.Reports[11].ReceivablesAfter > 0)
+    {
+        g12 = cand;
+        break;
+    }
+}
+Check("T12_ReachedAndNotSkipped", g12 != null && g12.State.Outcome == Outcome.Completed && g12.Reports.Count == 12 && g12.Reports[11].Accepted > 0);
+Check("T12_LastMonthReceivablesNotAutoCollected", g12 != null && g12.Reports[11].ReceivablesAfter > 0 && Math.Abs(g12.State.Receivables - g12.Reports[11].ReceivablesAfter) < 1e-9);
 
 // Bất biến dòng tiền trên mọi tháng của 50 seed
 for (int s = 0; s < 50; s++)
@@ -277,19 +287,19 @@ Expected: `False`, `False`.
 - [ ] **Step 2: Chạy Sim C# tập đầu `480 × 200` (seed `0–199`)**
 
 Run: `dotnet run -c Release --project Tools/Sim -- --offset 0 --count 200 --out-dir QA --assert-targets`  
-Expected: Exit `0`, ghi `QA/sim-v2.3.0-0-200.csv`; đối chiếu `f1.log`: `Random ≈ 0%`, `best fixed ≈ 43.5% (87/200)`, `Adaptive ≈ 79.5% (159/200)`, `>=50% fixed: 0`.
+Expected: Exit `0`, ghi `QA/sim-v2.3.0-0-200.csv`; so **phân phối** (không kỳ vọng trùng từng seed với `f1.log` do đổi chuỗi RNG `"v2.2-lab"` → `"v2.3.0"`): `Random < 15%`, `best fixed ∈ [35%, 50%]`, `Adaptive ∈ [70%, 85%]`, `>=50% fixed: 0`.
 
 - [ ] **Step 3: Chạy Sim C# tập mới `480 × 2.000` (seed `20000–21999`)**
 
 Run: `dotnet run -c Release --project Tools/Sim -- --offset 20000 --count 2000 --out-dir QA --assert-targets`  
-Expected: Exit `0`, ghi `QA/sim-v2.3.0-20000-2000.csv`; đối chiếu `f2.log`: `Random ≈ 0%`, `best fixed ≈ 43.85% (877/2000)`, `Adaptive ≈ 71.65% (1433/2000)`, `>=50% fixed: 0`. Mọi khác biệt so với Python phải giải thích đến từng nguyên nhân.
+Expected: Exit `0`, ghi `QA/sim-v2.3.0-20000-2000.csv`; so **phân phối** với `f2.log`: `Random < 15%`, `best fixed ∈ [35%, 50%]`, `Adaptive ∈ [70%, 85%]`, `>=50% fixed: 0`. Đối chứng công thức bit-for-bit với Python đã chạy ở test `Resolve_LabV22LabSeed1_ExactMatch` dùng đúng chuỗi RNG `"v2.2-lab_1"`.
 
 - [ ] **Step 4: Lập `QA/BalanceReport-v2.3.0.md` và đối chứng 6 đánh đổi**
 
 Ghi đầy đủ:
 - Hash `Balance.RulesetHash` của C# + `git rev-parse HEAD` + phiên bản `.NET SDK` + nơi chạy (local/CI hợp lệ).
 - Bảng tổng hợp `0–199` và `20000–21999` kèm Wilson 95% CI, tách `Bankrupt` vs `LicenseRevoked`.
-- Kiểm chứng 6 đánh đổi (tự do/liên kết T1 vs T7; ký gửi/ngay uy tín ≥60 vs 40–59; vườn/sau đóng biển T1 vs T8; bộ/biển T1 vs T8; kho/không kho seed `20471` vs `21802`; mở/giữ xưởng seed `20714` vs `20878`).
+- Kiểm chứng 6 đánh đổi (tự do/liên kết T1 vs T7; ký gửi/ngay uy tín ≥60 vs 40–59; vườn/sau đóng biển T1 vs T8; bộ/biển T1 vs T8; kho/không kho & mở/giữ xưởng: để `Tools/Sim` **tự tìm cặp seed đảo chiều thật** trên `v2.3.0`, KHÔNG hardcode seed `21802`/`20878` từ `v2.2-lab`).
 - Nêu trung thực: **Bỏ xưởng** có thể thắng tương đương hoặc hơn 1 ván (`1434` vs `1433` trong lab), nên cần giảng viên xác nhận vai trò sư phạm của xưởng (không ép mua cả hai).
 
 - [ ] **Step 5: Commit**

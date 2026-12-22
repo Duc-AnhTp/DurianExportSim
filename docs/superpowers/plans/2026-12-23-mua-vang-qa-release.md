@@ -53,7 +53,8 @@ Expected: `False`, `False`.
 
 - [ ] **Step 2: Viết `FixtureVerifier.cs` (so khớp 10/10 fixture, exit 1 nếu lệch)**
 
-Đọc từng dòng `<label>|<code_v230>|<outcome>|<rank>|<profit_4dp>`, gọi `ReplayCodec.Replay(code, ReplayMode.Submission)`, assert `Outcome`, `Rank`, `Math.Abs(Profit - expectedProfit) <= 1e-4` (đã làm tròn 4 dp trong fixture; nếu có dòng ledger đầy đủ thì so `<= 1e-9`), in `FIXTURE_VERIFY_PASS: 10/10 | Hash=<HASH>` và thoát `0`.
+  - `Tools/Tests/Fixtures/replays.txt` gồm đúng **10 dòng** lưu giá trị `double` chuẩn `"R"` (`InvariantCulture`): `<label>|<code_v230>|<outcome>|<rank>|<profit_R>|<cash_R>|<debt_R>|<receivables_R>|<compliance>`.
+Đọc từng dòng, gọi `ReplayCodec.Replay(code, ReplayMode.Submission)`, assert `Outcome`, `Rank`, `Compliance`, và `Math.Abs(val - expected) <= 1e-9` cho `Profit`/`Cash`/`Debt`/`Receivables`, in `FIXTURE_VERIFY_PASS: 10/10 | Hash=<HASH>` và thoát `0`.
 
 - [ ] **Step 3: Chạy xác minh trong Unity Editor Mono**
 
@@ -265,6 +266,7 @@ Expected: `False`, `False`, `False`.
 - [ ] **Step 2: Cập nhật `README.md` và viết 3 tài liệu QA/Rollback**
 
 - `README.md`: đổi `v2.2.1` → `v2.3.0`, ghi `RulesetHash` thật, phiên bản Unity & `.NET SDK 8` đã khóa, lệnh chạy Tests/Sim/verify-code, cấu trúc scene `Gameplay.unity`, liên kết `HUONG-DAN.txt`.
+- **Follow-up sau khi phát hành `v2.3.0`:** Đồng bộ lại `durian-sim-unity/SKILL.md` và `references/` (cập nhật từ `v2.2.1` sang `v2.3.0`, TMP, `TokenValidation`, `OffGradeKg`).
 - `QA/Matrix.csv`: ánh xạ toàn bộ audit #1–#19 + yêu cầu phát hành → file/test → trạng thái (`PASS`/`FAIL`/`PENDING`) → đường dẫn bằng chứng.
 - `QA/RollbackRunbook.md`: lưu giữ bản `v2.2.1` ở `releases/archive/v2.2.1/`, quy trình thu hồi link/ZIP ≤ 15 phút, mẫu thông báo lớp học, quy tắc giữ nguyên hash mã cũ đã thu để không chấm nhầm.
 - `QA/ReleaseChecklist.md`: 8 mục Go/No-Go từ `qa-release-spec.md` §5.

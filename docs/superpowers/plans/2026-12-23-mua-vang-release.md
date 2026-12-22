@@ -78,7 +78,7 @@ flowchart LR
 
 ### Quy tắc chạy song song (CHỈ song song khi tập file KHÔNG giao nhau)
 - **Cặp song song 1:** `P0.T1` (`.NET 8`/`global.json`) ∥ `P0.T2` (Unity 2D URP/`ProjectSettings/`/`Packages/`).
-- **Cặp song song 2 (sau khi `P1A.T3` hoàn tất `Balance`/`Events`):** `P1A.T4–T5` (`EconomyEngine.cs`) ∥ `P2.T1–T2` (`LocChecks.cs`, `loc.txt`, `Localization.cs`). *(Lưu ý: `P2.T1` có chạm `Tools/Tests/Program.cs` đúng 1 dòng gọi — ghép hoặc xếp sau `P1B.T2` để tránh merge conflict.)*
+- **Cặp song song 2 (sau khi `P1A.T3` hoàn tất `Balance`/`Events`):** `P1A.T4–T5` (`EconomyEngine.cs`) ∥ `P2.T1–T2` (`LocChecks.cs`, `loc.txt`, `Localization.cs`). *(Lưu ý: `P1A.T1` cũng sửa `Tools/Tests/Program.cs` nên bắt buộc hoàn tất `P1A.T1` trước `P2.T1`, và xếp `P2.T1` nối sau `P1B.T2` khi chạm `Program.cs`.)*
 - **Cặp song song 3 (sau khi `P1A.T5` hoàn tất):** `P1B.T1–T4` (`Tools/Shared`, `Tools/Sim`, `Tools/Tests`) ∥ `P2.T3–T4` (`Assets/_Project/Editor`, `Assets/_Project/Fonts`).
 - **Cặp song song 4 (sau `P4.T1` hoàn tất):** `P4.T2` (Win64 Mono ZIP) ∥ `P4.T3` (WebGL Mac) *(nếu dùng 2 build machine/workspace riêng)*.
 - **Cấm song song:** hai worker cùng sửa `Assets/_Project/Scenes/Gameplay.unity`, `GoldenSeasonView.cs`, `Tools/Tests/Program.cs`, hoặc `EconomyEngine.cs`.
@@ -158,5 +158,6 @@ Chi tiết đầy đủ 10 quyết định mở nằm tại [2026-12-23-mua-vang
 
 ### Báo cáo bàn giao giai đoạn Kế hoạch (trước khi tự chuyển sang thực thi)
 - **Đã hoàn tất:** 4 spec + 1 master plan + 6 plan con (26 task), 100% có header `writing-plans`, `Global Constraints`, `Review Focus` 5 ca + test, interface cụ thể, TDD 5 bước, tiêu chí từ chối và bằng chứng.
-- **Môi trường thực tế đã kiểm:** `.NET SDK 10.0.404` (thiếu SDK `8.0.x`), Unity Hub/Editor chưa cài ở đường dẫn mặc định, Windows Application Control **Enforced (`2`)**, Python `3.12.10`.
+- **Môi trường thực tế đã kiểm:** `.NET SDK 10.0.404` hệ thống + SDK tạm **`8.0.428`** tại `%LOCALAPPDATA%\Temp\MuaAudit-d5dcc73a\sdk` (biên dịch `Tests.csproj`/`Sim.csproj` **0 Warning / 0 Error**, nhưng WDAC `Enforced=2` chặn chạy `Tests.dll` với `0x800711C7`), Unity Hub/Editor chưa cài ở đường dẫn mặc định, Python `3.12.10`.
+- **Follow-up sau ship `v2.3.0`:** Đồng bộ `C:/Users/ducan/.orca/bots/ngan-beo/skills/durian-sim-unity/SKILL.md` và `references/` từ `v2.2.1` lên `v2.3.0`.
 - **Chuyển pha thực thi:** Theo chỉ đạo mới `msg_58428a586789` của Chủ, báo điều phối viên mốc hoàn thành kế hoạch để bố trí review độc lập, đồng thời bắt đầu thực thi các task **khả thi trong worktree hiện tại** (mặc định `executing-plans` + TDD, trung thực ghi nhận mọi chặn WDAC/Unity/Mac/người thật).

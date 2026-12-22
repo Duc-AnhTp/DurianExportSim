@@ -56,7 +56,7 @@ Check("Loc_RejectMissingColumn", LocChecks.ValidateText("k|a|b", false).Any(e =>
 Check("Loc_RejectEmptyCell", LocChecks.ValidateText("k|a||c", false).Any(e => e.Contains("EMPTY_CELL")));
 Check("Loc_RejectPlaceholderMismatch", LocChecks.ValidateText("k|Thang {0}|Month {1}|第{0}月", false).Any(e => e.Contains("PLACEHOLDER")));
 Check("Loc_AcceptBomCleanly", LocChecks.ValidateText("\uFEFFk|Thang {0}|Month {0}|第{0}月", false).Count == 0);
-Check("Loc_ProjectFileValid", LocChecks.ValidateFile("../../Assets/_Project/Resources/loc.txt").Count == 0);
+Check("Loc_ProjectFileValid", LocChecks.ValidateFile(LocChecks.ResolveRepoFile("Assets/_Project/Resources/loc.txt")).Count == 0);
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -72,7 +72,7 @@ Kiểm tra các key bắt buộc:
 - `Completed`, `Bankrupt`, `LicenseRevoked`, `rank_S`, `rank_A`, `rank_B`, `rank_C`, `rank_F`
 - `how_1`..`how_4`, `goal`, `practice`, `graded`, `help`, `skip`, `next`, `back`, `confirm`, `cancel`, `selected`, `id_invalid`, `seed_invalid`, `confirm_risk`, `unsettled`, `delay_empty_dash`, `break_even_lots`, `quality_est`, `legacy_code_notice`, `version_mismatch`, `copy_manual`
 - `lesson_cash`, `lesson_source`, `lesson_test`, `lesson_route`, `lesson_pay`, `lesson_cold`, `lesson_expand`, `lesson_phc`, `lesson_next`
-- Kiểm số liệu khớp `v2.3.0`: `ev_desc_farmer_breach` chứa `9%`, `ev_desc_rain_damage` chứa `12`, `ev_desc_late_payment` chứa `80%`, `cold` chứa `2,40`/`2.40`, `expand` chứa `1`.
+- Kiểm số liệu khớp `v2.3.0` bằng regex chặt: `ev_desc_farmer_breach` chứa `9%`, `ev_desc_rain_damage` chứa `12`, `ev_desc_late_payment` chứa `80%`, `cold` chứa `2,40`/`2.40`, `expand` khớp `\b1\s*(tỷ|B)\b|10亿`.
 
 - [ ] **Step 4: Run test để xác nhận unit tests `Loc_Reject*` PASS và `Loc_ProjectFileValid` đang ĐỎ (sẵn sàng cho Task 2)**
 
@@ -116,7 +116,7 @@ git commit -m "test(l10n): add build-time LocChecks validator for keys, columns,
 - [ ] **Step 2: Hợp nhất `loc.txt` và bổ sung các key còn thiếu cho `v2.3.0`**
 
 1. Sao chép nền 168 key từ `loc-lab.txt` sang `Assets/_Project/Resources/loc.txt` (UTF-8 không BOM, LF).
-2. Bổ sung các key UI/validation/submission còn thiếu: `delay_empty_dash`, `break_even_lots`, `quality_est`, `unsettled_lots`, `replay_mode_draft`, `replay_mode_submit`, `version_mismatch`, `legacy_code_notice`, `input_error_empty`, `input_error_too_long`, `input_error_invalid_char`, `history_ok_short`, `history_pnl_short`, `seed_badge_label`, `border_est_detail`, `ledger_cost_detail`, `predict_t1`, `predict_t5`, `predict_t12`, `btn_review_short`.
+2. Bổ sung các key UI/validation/submission còn thiếu: `delay_empty_dash`, `break_even_lots`, `quality_est`, `replay_mode_draft`, `replay_mode_submit`, `version_mismatch`, `legacy_code_notice`, `input_error_empty`, `input_error_too_long`, `input_error_invalid_char`, `history_ok_short`, `history_pnl_short`, `seed_badge_label`, `border_est_detail`, `ledger_cost_detail`, `predict_t1`, `predict_t5`, `predict_t12`, `btn_review_short` (dùng key chuẩn `unsettled` đã có sẵn). Chuẩn hóa LF + newline cuối tệp.
 3. Rà soát câu `rank_S`, `rank_A`, `rank_B`, `rank_C`, `rank_F` nêu rõ bất đẳng thức `≥ 4`, `≥ 5`, `≥ 6`, `PHC ≥ 80`, `< 4`, `PHC < 20`.
 4. Sửa `Localization.cs`: chỉ chấp nhận `cols.Length == expectedCols` (không nhận dòng dư `|` rồi trượt cột), giải mã `\\n` thành `\n`, thêm `#if UNITY_EDITOR || DEVELOPMENT_BUILD` `Debug.LogWarning` khi thiếu key / lỗi `FormatException`, thêm `HasKey(string key)`.
 
@@ -205,7 +205,7 @@ git commit -m "feat(fonts): bundle static NotoSansSC Regular with OFL and NFC ed
 
 **Interfaces:**
 - Consumes: Task 3 (`NotoSansSC-Regular.ttf`, `Charset.txt`), `Assets/_Project/Resources/loc.txt`.
-- Produces: `Assets/_Project/Fonts/MuaVang-SDF.asset` (dùng trực tiếp bởi UI plan), `Game.EditorTools.GlyphCheck.RunCli()` (exit `0` khi `0` glyph thiếu, exit `1` kèm danh sách codepoint + key nguồn khi thiếu).
+- Produces: `Assets/_Project/Fonts/MuaVang-SDF.asset` (dùng trực tiếp bởi UI plan), `Game.EditorTools.GlyphCheck.RunCli()` (exit `0` khi `0` glyph thiếu, exit `1` khi thiếu) và `Game.EditorTools.GlyphCheck.VerifyOrThrow()` (được `BuildScripts` gọi trước khi đóng gói).
 
 **Dependency:** Task 3.  
 **Người phụ trách:** Worker Helium High (Unity/Font Engineer).  

@@ -54,11 +54,11 @@ Tạo `Assets/_Project/Tests/PlayMode/SceneWiringTests.cs` (hoặc `EditMode`):
 [Test]
 public void GameplayScene_HasSingleCanvasAndMatchingEventSystem()
 {
-    Assert.AreEqual(1, Object.FindObjectsOfType<Canvas>(true).Length);
-    var es = Object.FindObjectsOfType<EventSystem>(true);
+    Assert.AreEqual(1, Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
+    var es = Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
     Assert.AreEqual(1, es.Length);
     Assert.AreEqual(1, es[0].GetComponents<BaseInputModule>().Length);
-    Assert.IsNull(Object.FindObjectOfType<DebugGameView>(true));
+    Assert.AreEqual(0, Object.FindObjectsByType<DebugGameView>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
 }
 
 [Test]
@@ -69,6 +69,7 @@ public void UITheme_MeetsWcagAA_Contrast()
     Assert.GreaterOrEqual(UITheme.ContrastRatio(UITheme.TextDark, UITheme.Gold), 4.5f);
     Assert.GreaterOrEqual(UITheme.ContrastRatio(UITheme.TextDark, UITheme.Emerald), 4.5f);
     Assert.GreaterOrEqual(UITheme.ContrastRatio(UITheme.TextPrimary, UITheme.CrimsonBg), 4.5f);
+    Assert.GreaterOrEqual(UITheme.ContrastRatio(UITheme.CrimsonText, UITheme.CrimsonBg), 4.5f);
 }
 ```
 (Nếu `TextMuted #8FAEA3` trên `CardBg #162C25` đạt `< 4.5:1`, chỉnh nhẹ độ sáng token trong `UITheme.cs` để qua chuẩn WCAG AA mà vẫn giữ sắc thái.)
@@ -147,6 +148,7 @@ public void ForecastBox_ShowsOverloadAndStressDebtSimultaneously()
 [Test]
 public void FormatThreshold_Shows4DecimalsNearBoundary()
 {
+    // Dùng CultureInfo.InvariantCulture cố định để không lệch giữa máy vi-VN và en-US
     Assert.AreEqual("3.9990", GoldenSeasonView.FormatThresholdNumber(3.999, 4.0));
     Assert.AreEqual("4.0000", GoldenSeasonView.FormatThresholdNumber(4.0, 4.0));
     Assert.AreEqual("2.50", GoldenSeasonView.FormatThresholdNumber(2.5, 4.0));

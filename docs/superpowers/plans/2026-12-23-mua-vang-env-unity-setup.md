@@ -14,7 +14,7 @@
 
 - `Assets/_Project/Scripts/Core/Game.Core.asmdef` giữ `"noEngineReferences": true`; cấm tham chiếu `UnityEngine` trong `Core/`.
 - Không tắt Microsoft Defender / Windows Application Control (WDAC), không sửa registry chính sách, không thêm ngoại lệ tùy tiện.
-- Trên máy hiện tại đã kiểm chứng: chỉ có `.NET SDK 10.0.404`, chưa có Unity Hub/Editor ở đường dẫn mặc định, WDAC đang Enforced (`UsermodeCodeIntegrityPolicyEnforcementStatus = 2`, `CodeIntegrityPolicyEnforcementStatus = 2`).
+- `.NET SDK` hệ thống hiện chỉ có `10.0.404`; **bản SDK tạm `8.0.428`** đã tồn tại tại `%LOCALAPPDATA%\Temp\MuaAudit-d5dcc73a\sdk\dotnet.exe` (lưu ý `$env:TEMP` trong một số shell sandbox có thể trỏ nơi khác!). WDAC đang Enforced (`UMCI=2; CI=2`), chặn chạy `Tests.dll` `.NET 8` (`0x800711C7`).
 - Không coi kết quả Python là bằng chứng C# .NET 8 đã pass.
 - Chỉ thay đổi cấu hình môi trường/project; không sửa logic kinh tế hoặc UI ở plan này.
 
@@ -65,7 +65,7 @@ if ($out -match '0x800711C7|Application Control') {
     Write-Error "WDAC_BLOCKED: Windows Application Control chan chay binary .NET 8. Khong tat bao ve; chuyen sang runner/ky so hop le."
     exit 2
 }
-if ($LASTEXITCODE -ne 0 -or $out -notmatch 'ALL 25 TESTS PASSED!') {
+if ($LASTEXITCODE -ne 0 -or ($out -notmatch 'ALL \d+ TESTS PASSED!')) {
     Write-Error "TESTS_FAILED: exit=$LASTEXITCODE"
     exit 1
 }
@@ -96,7 +96,7 @@ Expected: FAIL exit `1` với chuỗi `MISSING_DOTNET8: Can .NET SDK 8.0.x. Hien
 - [ ] **Step 4: Chạy xác minh xanh trên máy hoặc runner hợp lệ**
 
 Run: `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/EnvCheck/check_env.ps1`  
-Expected: exit `0`, in `ALL 25 TESTS PASSED!` (từ bản `v2.2.1` nguyên bản), `dotnet --version` bắt đầu bằng `8.0.`. (Nếu chạy trên runner hợp lệ vì WDAC local, lưu nguyên văn stdout + timestamp + `git rev-parse HEAD` vào `QA/EnvBaseline.md`.)
+Expected: exit `0`, in `ALL <N> TESTS PASSED!` (`N = 25` trên `v2.2.1` hoặc `N >= 60` trên `v2.3.0`), `dotnet --version` bắt đầu bằng `8.0.`. (Nếu chạy trên runner hợp lệ vì WDAC local, lưu nguyên văn stdout + timestamp + `git rev-parse HEAD` vào `QA/EnvBaseline.md`.)
 
 - [ ] **Step 5: Commit**
 
@@ -106,7 +106,7 @@ git commit -m "chore(env): lock dotnet 8 sdk and record baseline environment che
 ```
 
 **Tiêu chí từ chối:** Tắt Defender/WDAC; đổi `TargetFramework` sang `net10.0`; thiếu SHA-512/nguồn cài SDK 8; thiếu `QA/EnvBaseline.md`; nuốt lỗi `0x800711C7`.  
-**Bằng chứng bàn giao:** `global.json`, output `dotnet --list-sdks`, log `ALL 25 TESTS PASSED!` kèm `RulesetHash: B5647C7D29BA` (hoặc biên bản escalation IT kèm `exit 2` và hash DLL).
+**Bằng chứng bàn giao:** `global.json`, output `dotnet --list-sdks`, log `ALL <N> TESTS PASSED!` (hoặc biên bản escalation IT kèm `exit 2` và hash DLL `0x800711C7`).
 
 ---
 

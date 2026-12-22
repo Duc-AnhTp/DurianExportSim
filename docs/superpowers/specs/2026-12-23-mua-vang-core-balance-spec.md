@@ -53,6 +53,7 @@ Mỗi token `Ti` gồm đúng 7 ký tự ASCII:
 - **`ReplayMode.Draft`**:
   - Cho phép 0–12 lượt để xem lại giữa ván hoặc đọc lịch sử nháp.
   - Từ chối lượt sau khi `Outcome != Outcome.Playing` bằng `FormatException` (không để lọt `InvalidOperationException`).
+  - Cho phép `Containers` vượt `MaxContainers` được clamp trong `Play` (giữ hành vi nháp tương thích), nhưng **chế độ `Submission` từ chối chặt** `Containers > MaxContainers`.
   - Vẫn từ chối sai version, sai hash, sai token ID/Seed, token khác 7 ký tự.
 - **`ReplayMode.Submission`** (mặc định khi giảng viên chấm):
   - Từ chối 0 lượt hoặc >12 lượt; chỉ chấp nhận khi sau lượt cuối `Outcome != Outcome.Playing` (nghĩa là hoàn tất `T12` hoặc dừng hợp lệ vì `Bankrupt`/`LicenseRevoked`).
@@ -62,7 +63,8 @@ Mỗi token `Ti` gồm đúng 7 ký tự ASCII:
     - `ExpandPlant == true` chỉ hợp lệ khi `state.CanInvestExpandPlant` (`ExpandReadyMonth == 0 && Month <= 11`).
     - Không được có thêm token sau lượt đã `Outcome != Outcome.Playing`.
   - Chế độ đối chiếu danh sách lớp (tuỳ chọn ở CLI giảng viên): `VerifySubmission(code, expectedStudentId, expectedSeed)`.
-- **Tương thích `v2.2.1`:** Cung cấp `ReplayCodec.InspectVersion(string code)` trả header version; nếu cần giảng viên kiểm mã cũ `v2.2.1`, hiển thị rõ trạng thái "Legacy v2.2.1 — chỉ tra cứu, không dùng để nộp v2.3.0" và không silently bỏ qua mismatch hash.
+- **Danh mục `ErrorCode` chuẩn của `VerifySubmission`:** `OK`, `LEGACY_VERSION_V221`, `VERSION_MISMATCH`, `HASH_MISMATCH`, `ID_MISMATCH`, `SEED_MISMATCH`, `EMPTY_CODE`, `OVER_LENGTH`, `INVALID_CHAR`, `INVALID_WHITESPACE`, `BAD_STRUCTURE`, `INVALID_STUDENT_ID`, `INVALID_SEED`, `EMPTY_HISTORY`, `TOO_MANY_TURNS`, `TURN_AFTER_END`, `BAD_TURN_LENGTH`, `BAD_CONTAINERS`, `BAD_LINKED`, `BAD_TESTING`, `BAD_SEA`, `BAD_PAYMENT`, `BAD_INVEST`, `OVER_MAX_CONTAINERS`, `INVALID_COLD_FLAG`, `INVALID_EXPAND_FLAG`, `INCOMPLETE_RUN`.
+- **Giữ tương thích:** `ReplayCodec.Snap(float)` giữ nguyên signature cho UI/Core. `OffGradeShare = 0.15` và `MonthReport.OffGrade` giữ lại như trường tham khảo làm tròn hiển thị (`OffGradeKg = Accepted * 2700` là nguồn số chính xác).
 
 ---
 
@@ -152,7 +154,7 @@ Tối đa 1 sự kiện/tháng. 3 lần rút đầu tháng: `farmerRoll`, `event
    - `cashBeforeSales = Max(0, availableCash - totalOutflow)`
    - Cập nhật `Compliance`, `FarmerTrust` (nếu `n > 0`) và `BuyerTrust` (nếu `Accepted > 0`) — khớp `final.py` (chờ chủ xác nhận ở Quyết định mở #3).
    - **Nếu `peakDebt > Balance.DebtLimit` (chặt `>` `4.0`, đúng `4.0` vẫn còn chơi):**
-     - `Unsettled = true`, `sales = 0`, `salvage = 0`, `ExportSales = 0`, `OffGradeRevenue = 0`, `SalvageRevenue = 0`, `Revenue = 0`, `Profit = -costs - 0.5 * capex`.
+     - `Unsettled = true`, `sales = 0`, `salvage = 0`, `ExportSales = 0`, `OffGradeRevenue = 0`, `SalvageRecovery = 0`, `Revenue = 0`, `Profit = -costs - 0.5 * capex`, **`s.Profit += Profit;`**.
      - Giữ số lô đã kiểm (`Accepted`, `Rejected`, `Destroyed`) nhưng UI phải tách nhãn "Qua kiểm (chưa bán)" vs "Đã xuất bán = 0".
      - `Deferred = 0`, `CollectedThisMonth = 0`, `Repaid = 0`, `s.Cash = cashBeforeSales`, `s.Debt = peakDebt`, `s.Receivables = 0`, `s.Outcome = Outcome.Bankrupt`. Dừng ngay!
 3. **Bước 3 — Ghi doanh thu (khi không phá sản):**

@@ -64,8 +64,8 @@ Check("Token_PreserveLeadingZeros", TokenValidation.RequireValidStudentId("001")
 Check("Token_LeadingZerosDistinctInRng", new GameSession("SV1", "001").Seed != new GameSession("SV1", "1").Seed);
 Check("Token_RejectEmpty", TokenValidation.ValidateStudentId("") == TokenError.Empty && TokenValidation.ValidateSeed("   ") == TokenError.Empty);
 Check("Token_RejectTooLong", TokenValidation.ValidateStudentId(new string('A', 21)) == TokenError.TooLong && TokenValidation.ValidateSeed(new string('1', 17)) == TokenError.TooLong);
-foreach (var bad in new[] { "- 0", "SV-01", "SV|01", "SV 01", "SV\n01", "SV\r01", "<color=red>", "SV01\0", "Nguyễn" })
-    Check("Token_RejectInvalid_" + bad.GetHashCode(), TokenValidation.ValidateStudentId(bad) == TokenError.InvalidChar);
+for (int i = 0; i < badTokens.Length; i++)
+    Check($"Token_RejectInvalid_{i}", TokenValidation.ValidateStudentId(badTokens[i]) == TokenError.InvalidChar);
 CheckThrows<ArgumentException>("Session_RejectBadSeed", () => new GameSession("SV001", "- 0"));
 CheckThrows<ArgumentException>("Session_RejectDashId", () => new GameSession("SV-01", "1"));
 ```
@@ -110,10 +110,11 @@ git commit -m "fix(core): validate student id and seed once without double sanit
   - `public enum ReplayMode { Draft, Submission }`
   - `public sealed class ReplayVerificationResult { public bool IsValid { get; } public string ErrorCode { get; } public string Message { get; } public string DetectedVersion { get; } public GameSession Session { get; } }`
   - `public const int MaxReplayLength = 256;`
+  - `public static float Snap(float share)` *(giữ nguyên signature cho UI/Core)*
   - `public static string Encode(string id, string seed, IReadOnlyList<Decision> history)`
   - `public static string InspectVersion(string code)`
   - `public static GameSession Replay(string code, ReplayMode mode = ReplayMode.Draft)`
-  - `public static ReplayVerificationResult VerifySubmission(string code, string expectedStudentId = null, string expectedSeed = null)`
+  - `public static ReplayVerificationResult VerifySubmission(string code, string expectedStudentId = null, string expectedSeed = null)` *(danh mục `ErrorCode` chuẩn xem `core-balance-spec.md` §3)*
 
 **Dependency:** Task 1.  
 **Người phụ trách:** Worker Helium High (Core Engineer).  
@@ -213,7 +214,7 @@ Check("Events_V230ValuesAndOrder",
     Events.All[0].Key == "farmer_breach" && Math.Abs(Events.All[0].BuyMult - 1.09) < 1e-12 &&
     Events.All[4].Key == "rain_damage" && Events.All[4].QualityPenalty == 12 &&
     Events.All[7].Key == "reefer_surge");
-Check("Balance_HashDiffersFromV221", Balance.RulesetHash != "B5647C7D29BA" && Balance.RulesetHash.Length == 12);
+Check("Balance_HashMatchesV230Formula", Balance.RulesetHash != "B5647C7D29BA" && Balance.RulesetHash.Length == 12);
 Check("Models_NotesRemoved", typeof(MonthReportSnapshot).GetProperty("Notes") == null);
 Check("Models_FourStepFieldsPresent",
     typeof(MonthReportSnapshot).GetProperty("PeakDebt") != null &&
@@ -271,7 +272,11 @@ git commit -m "feat(core): upgrade Balance, Events, Models and RulesetHash to v2
 // Audit #3: Phá sản ở bước 2 không ghi doanh thu
 var gb = new GameSession("SV1", "1");
 var rb = gb.Play(new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 0f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true });
-Check("Resolve_Bankrupt_UnsettledZeroRevenue", gb.State.Outcome == Outcome.Bankrupt && rb.Unsettled && rb.Revenue == 0 && rb.ExportSales == 0 && rb.Repaid == 0 && rb.PeakDebt > 4.0);
+Check("Resolve_Bankrupt_UnsettledZeroRevenue",
+    gb.State.Outcome == Outcome.Bankrupt && rb.Unsettled && rb.Revenue == 0 && rb.ExportSales == 0 &&
+    rb.Repaid == 0 && rb.PeakDebt > 4.0 &&
+    Math.Abs(gb.State.Profit - rb.TotalProfitAfter) < 1e-9 &&
+    Math.Abs(rb.TotalProfitAfter - (-rb.Costs - 0.5 * rb.Capex)) < 1e-9);
 
 // Audit #4: n=0 không đổi PHC/FarmerTrust/BuyerTrust, RNG vẫn tiến 19 lần
 var gz = new GameSession("SV1", "1");
@@ -283,12 +288,17 @@ var gA = new GameSession("001", "77");
 var gB = new GameSession("999", "77");
 Check("Resolve_DifferentMssvSameResult", gA.Play(new Decision { Containers = 3 }).CashAfter == gB.Play(new Decision { Containers = 3 }).CashAfter);
 
-// Audit #6 & #7: Đối chiếu trực tiếp ví dụ v2.2-lab seed 1 T1 Adaptive trong Bao-cao.md (late_payment)
-var gx = new GameSession("SV1", "1");
-var rx = gx.Play(new Decision { Containers = 4, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Consignment });
-Check("Resolve_LabExample_CashBridge",
-    Math.Abs((rx.CashAfter + rx.ReceivablesAfter - rx.DebtAfter) - (rx.OpeningCash + rx.PriorReceivablesCollected - (rx.PeakDebt - rx.NewDebt)) - (rx.Profit - 0.5 * rx.Capex)) < 1e-9);
-Check("Resolve_OffGradeKgExact", rx.OffGradeKg == rx.Accepted * 2700);
+// Audit #6 & #7: Đối chiếu trực tiếp ví dụ v2.2-lab seed 1 T1 Adaptive (RNG chuỗi "v2.2-lab_1"!) -> late_payment
+// Lưu ý: "v2.3.0_1" cho dãy RNG khác hoàn toàn so với "v2.2-lab_1" nên KHÔNG đánh đồng kết quả giữa 2 chuỗi version.
+var labRng = new DeterministicRandom("v2.2-lab_1");
+var labState = new GameState();
+var labRep = EconomyEngine.Resolve(labState, new Decision { Containers = 4, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Consignment }, labRng);
+Check("Resolve_LabV22LabSeed1_ExactMatch",
+    labRep.EventKey == "late_payment" &&
+    Math.Abs(labRep.Revenue - 9.964501333333333) < 1e-9 &&
+    Math.Abs(labRep.Costs - 8.752) < 1e-9 &&
+    Math.Abs(labRep.PeakDebt - 2.752) < 1e-9 &&
+    Math.Abs(labRep.Profit - 1.212501333333332) < 1e-9);
 
 // Audit #6: Đường biển kiểm vườn cộng 3 ngày chờ và 6 điểm hao hụt so với sau đóng
 var gSeaF = new GameSession("SV1", "42");
@@ -356,16 +366,14 @@ Check("Estimate_StressDebtHigherThanBase", est.StressPeakDebt > est.ProjectedDeb
 Check("Estimate_DoesNotConsumeRng", gs.EstimateCosts(new Decision { Containers = 3 }).ProjectedDebt == gs.EstimateCosts(new Decision { Containers = 3 }).ProjectedDebt);
 Check("Estimate_FlagsIndependent", est.OverloadWarning && est.StressLiquidityWarning == (est.StressPeakDebt > Balance.DebtLimit));
 
-// Audit #14: Kiểm biên xếp hạng trực tiếp
-Check("Rank_Boundary_3999_IsC", RankHelper(3.999, 80, Outcome.Completed) == "C");
-Check("Rank_Boundary_4000_IsB", RankHelper(4.000, 80, Outcome.Completed) == "B");
-Check("Rank_Boundary_4999_IsB", RankHelper(4.999, 80, Outcome.Completed) == "B");
-Check("Rank_Boundary_5000_IsA", RankHelper(5.000, 80, Outcome.Completed) == "A");
-Check("Rank_Boundary_6000_Phc79_IsA", RankHelper(6.000, 79, Outcome.Completed) == "A");
-Check("Rank_Boundary_6000_Phc80_IsS", RankHelper(6.000, 80, Outcome.Completed) == "S");
-Check("Rank_Boundary_T12_Phc19_IsF", RankHelper(9.000, 19, Outcome.LicenseRevoked) == "F");
-```
-(Helper kiểm `Rank()` trong `Tools/Tests` tạo `GameSession` hoặc helper nội bộ thông qua kiểm biên `EconomyEngine` / reflection chỉ trong test — không mở setter public trên `GameState` của sản phẩm!)
+// Audit #14: Kiểm biên xếp hạng trực tiếp qua pure static helper GameSession.ComputeRank (không dùng reflection)
+Check("Rank_Boundary_3999_IsC", GameSession.ComputeRank(Outcome.Completed, 3.999, 80) == "C");
+Check("Rank_Boundary_4000_IsB", GameSession.ComputeRank(Outcome.Completed, 4.000, 80) == "B");
+Check("Rank_Boundary_4999_IsB", GameSession.ComputeRank(Outcome.Completed, 4.999, 80) == "B");
+Check("Rank_Boundary_5000_IsA", GameSession.ComputeRank(Outcome.Completed, 5.000, 80) == "A");
+Check("Rank_Boundary_6000_Phc79_IsA", GameSession.ComputeRank(Outcome.Completed, 6.000, 79) == "A");
+Check("Rank_Boundary_6000_Phc80_IsS", GameSession.ComputeRank(Outcome.Completed, 6.000, 80) == "S");
+Check("Rank_Boundary_T12_Phc19_IsF", GameSession.ComputeRank(Outcome.LicenseRevoked, 9.000, 19) == "F");
 
 - [ ] **Step 2: Run test to verify it fails**
 

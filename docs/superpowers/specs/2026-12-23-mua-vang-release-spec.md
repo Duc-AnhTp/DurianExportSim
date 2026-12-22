@@ -1,8 +1,8 @@
 # Đặc tả Tổng thể — Mùa Vàng Xuyên Biên Giới (v2.3.0 Release Spec)
 
-**Trạng thái:** Chờ chủ duyệt trước khi thực thi (chỉ tài liệu thiết kế, chưa sửa mã nguồn game)  
+**Trạng thái:** Đang triển khai theo chỉ đạo tự quyết của Chủ (`msg_58428a586789` & `msg_14958ba0325a`, 2026-12-23) — không push, merge hoặc phát hành công khai  
 **Ngày lập:** 2026-12-23  
-**Repo nền đối chiếu:** `D:/User/HUCE/HK1_2627/Orca/Workspaces/DurianExportSim/menhaden` (HEAD `1595fa1b6be7182eca566f65b04088953a06890d`, `v2.2.1`, `RulesetHash = B5647C7D29BA`, 22 tệp theo dõi)  
+**Repo nền đối chiếu:** Nhánh gốc `main` @ HEAD `1595fa1b6be7182eca566f65b04088953a06890d` (`v2.2.1`, `RulesetHash = B5647C7D29BA`, 22 tệp theo dõi)  
 **Báo cáo kiểm toán gốc:** `D:/User/HUCE/HK1_2627/MuaVang-Audit-d5dcc73a/Bao-cao.md` (cùng `final.py`, `loc-lab.txt`, `charset.txt`, `baseline8.log`, `f1.log`, `f2.log`, `cases-lab.log`, `EGM-preflight.md`)  
 **Gói nguồn đối chiếu:** `MuaVang_codebase_v2.2.1.zip` (42.873 byte, SHA-256 `64544CE80FE3F0159CBB476632EFB95D21B5F0C5343281CDAEE470FC27A55D8A`). Không tìm thấy `MuaVang_codebase_2.zip` trong phạm vi máy cục bộ.
 
