@@ -15,8 +15,8 @@ namespace Game.Core
 
         public static string Encode(string id, string seed, IReadOnlyList<Decision> history)
         {
-            string safeId = GameSession.SanitizeToken(id, "SV");
-            string safeSeed = GameSession.SanitizeToken(seed, "1");
+            string safeId = TokenValidation.RequireValidStudentId(id);
+            string safeSeed = TokenValidation.RequireValidSeed(seed);
             var sb = new StringBuilder($"{Version}|{Balance.RulesetHash}|{safeId}|{safeSeed}|");
             for (int i = 0; i < history.Count; i++)
             {

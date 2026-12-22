@@ -105,10 +105,10 @@ CheckThrows<FormatException>("Replay_RejectWrongVersion", () => ReplayCodec.Repl
 CheckThrows<FormatException>("Replay_RejectWrongHash", () => ReplayCodec.Replay(code.Replace(Balance.RulesetHash, "DEADBEEF1234")));
 CheckThrows<FormatException>("Replay_RejectBadToken", () => ReplayCodec.Replay($"{Balance.RulesetVersion}|{Balance.RulesetHash}|SV|1|3ZF5D00"));
 
-var gPipe = new GameSession("SV|01-A", "S|9-9");
-gPipe.Play(std);
-var rePipe = ReplayCodec.Replay(gPipe.ReplayCode());
-Check("Replay_SanitizedStudentIdAndSeed", rePipe.StudentId == "SV01A" && rePipe.Seed == "S99");
+var gZero = new GameSession("001", "001");
+gZero.Play(std);
+var reZero = ReplayCodec.Replay(gZero.ReplayCode());
+Check("Replay_PreservesLeadingZeroIdAndSeed", reZero.StudentId == "001" && reZero.Seed == "001");
 
 // 8. Immutability: History, Reports, Calendar, Events.All không thể bị sửa từ ngoài
 var hist = g1.GetHistoryCopy();
@@ -117,5 +117,11 @@ Check("Immutability_HistoryCopyProtected", g1.GetHistoryCopy()[0].Containers == 
 Check("Immutability_ReportsNotCastableToList", !(g1.Reports is List<MonthReportSnapshot>));
 Check("Immutability_CalendarNotCastableToArray", !(Balance.Calendar is MonthData[]));
 Check("Immutability_EventsNotCastableToArray", !(Events.All is GameEvent[]));
+
+CoreContractTests.Run(
+    Check,
+    (name, act) => CheckThrows<ArgumentException>(name, act),
+    (name, act) => CheckThrows<FormatException>(name, act),
+    (name, act) => CheckThrows<Exception>(name, act));
 
 Console.WriteLine($"ALL {passed} TESTS PASSED!");

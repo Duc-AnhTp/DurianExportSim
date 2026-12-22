@@ -20,19 +20,12 @@ namespace Game.Core
 
         public GameSession(string studentId, string seed)
         {
-            StudentId = SanitizeToken(studentId, "SV");
-            Seed = SanitizeToken(seed, "1");
+            StudentId = TokenValidation.RequireValidStudentId(studentId);
+            Seed = TokenValidation.RequireValidSeed(seed);
 
             // Khởi tạo RNG từ RulesetVersion + Seed (không dùng StudentId)
             // để nhiều sinh viên chơi cùng 1 Seed gặp đúng cùng chuỗi biến cố & rủi ro
             _rng = new DeterministicRandom($"{Balance.RulesetVersion}_{Seed}");
-        }
-
-        public static string SanitizeToken(string raw, string fallback)
-        {
-            if (string.IsNullOrWhiteSpace(raw)) return fallback;
-            var cleaned = raw.Trim().Replace("|", "").Replace("-", "").Replace("\r", "").Replace("\n", "");
-            return string.IsNullOrEmpty(cleaned) ? fallback : cleaned;
         }
 
         public IReadOnlyList<Decision> GetHistoryCopy()
