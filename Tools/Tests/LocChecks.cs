@@ -9,8 +9,10 @@ using Game.Core;
 public static class LocChecks
 {
     static readonly Regex PlaceholderRegex = new Regex(@"\{(\d+)(?::[^}]*)?\}", RegexOptions.Compiled);
-    static readonly Regex ExpandPriceViRegex = new Regex(@"\b1\s*tỷ\b", RegexOptions.Compiled);
-    static readonly Regex ExpandPriceEnRegex = new Regex(@"\b1\s*B\b", RegexOptions.Compiled);
+    static readonly Regex ExpandPriceViRegex = new Regex(@"\b1(?:\.00)?\s*tỷ\b", RegexOptions.Compiled);
+    static readonly Regex ExpandPriceEnRegex = new Regex(@"\b1(?:\.00)?\s*B\b", RegexOptions.Compiled);
+    static readonly Regex ExpandPriceZhRegex = new Regex(@"\b1(?:\.00)?\s*十亿越南盾", RegexOptions.Compiled);
+    static readonly Regex ZhBareYiRegex = new Regex(@"(?<!十)亿", RegexOptions.Compiled);
 
     static readonly string[] RequiredStaticKeys =
     {
@@ -48,8 +50,17 @@ public static class LocChecks
     {
         if (!File.Exists(locPath))
             return new[] { "FILE_MISSING: " + locPath };
-        string content = File.ReadAllText(locPath, Encoding.UTF8);
-        return ValidateText(content, checkNumericAlignment);
+        byte[] raw = File.ReadAllBytes(locPath);
+        var errors = new List<string>();
+        if (raw.Length >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF)
+            errors.Add("ENCODING_BOM: loc.txt must be UTF-8 without BOM");
+        string content = Encoding.UTF8.GetString(raw);
+        if (content.Contains("\r"))
+            errors.Add("LINE_ENDING_CRLF: loc.txt must use LF only");
+        if (!content.EndsWith("\n", StringComparison.Ordinal))
+            errors.Add("MISSING_TRAILING_LF: loc.txt must end with LF newline");
+        errors.AddRange(ValidateText(content, checkNumericAlignment));
+        return errors;
     }
 
     public static IReadOnlyList<string> ValidateText(string content, bool checkNumericAlignment = true)
@@ -120,20 +131,42 @@ public static class LocChecks
         foreach (var k in RequiredStaticKeys)
             if (!table.ContainsKey(k)) errors.Add($"MISSING_KEY {k}");
 
-        // Đối chiếu hằng số kinh tế chính v2.3.0 trong nội dung dịch (regex chặt)
-        CheckContains(table, errors, "ev_desc_farmer_breach", 1, "9%");
-        CheckContains(table, errors, "ev_desc_rain_damage", 1, "12");
-        CheckContains(table, errors, "ev_desc_late_payment", 1, "80%");
-        CheckContains(table, errors, "cold", 1, "2,40");
+        // Đối chiếu hằng số kinh tế chính v2.3.0 trên CẢ 3 CỘT VI / EN / ZH
+        CheckAllCols(table, errors, "ev_desc_farmer_breach", "9%");
+        CheckAllCols(table, errors, "ev_desc_rain_damage", "12");
+        CheckAllCols(table, errors, "ev_desc_late_payment", "80%");
+        CheckAllCols(table, errors, "cold", "2.40");
+        CheckAllCols(table, errors, "test_farm", "0.04");
+        CheckAllCols(table, errors, "test_pack", "0.015");
+        CheckAllCols(table, errors, "debt_limit_fmt", "4.00");
+        CheckAllCols(table, errors, "rank_S", "6.00");
+        CheckAllCols(table, errors, "rank_S", "80");
+        CheckAllCols(table, errors, "rank_A", "5.00");
+        CheckAllCols(table, errors, "rank_B", "4.00");
+        CheckAllCols(table, errors, "rank_C", "4.00");
+
         if (table.TryGetValue("expand", out var expRow))
         {
             if (!ExpandPriceViRegex.IsMatch(expRow[1]))
-                errors.Add($"NUMERIC_DRIFT key=expand col=1 expected=1 tỷ got={expRow[1]}");
+                errors.Add($"NUMERIC_DRIFT key=expand col=1 expected=1.00 tỷ got={expRow[1]}");
             if (!ExpandPriceEnRegex.IsMatch(expRow[2]))
-                errors.Add($"NUMERIC_DRIFT key=expand col=2 expected=1 B got={expRow[2]}");
-            if (!expRow[3].Contains("10亿"))
-                errors.Add($"NUMERIC_DRIFT key=expand col=3 expected=10亿 got={expRow[3]}");
+                errors.Add($"NUMERIC_DRIFT key=expand col=2 expected=1.00 B got={expRow[2]}");
+            if (!ExpandPriceZhRegex.IsMatch(expRow[3]))
+                errors.Add($"NUMERIC_DRIFT key=expand col=3 expected=1.00 十亿越南盾 got={expRow[3]}");
         }
+
+        // Thống nhất đơn vị tiền tệ ZH: cấm trộn 亿 đơn lẻ với 十亿越南盾
+        foreach (var kv in table)
+        {
+            if (ZhBareYiRegex.IsMatch(kv.Value[3]))
+                errors.Add($"UNIT_DRIFT_ZH key={kv.Key} bare='亿' got={kv.Value[3]}");
+        }
+
+        // Yêu cầu đơn vị tiền rõ ràng ở các khóa ZH quan trọng
+        CheckContains(table, errors, "test_farm", 3, "十亿越南盾");
+        CheckContains(table, errors, "test_pack", 3, "十亿越南盾");
+        CheckContains(table, errors, "est_outflow", 3, "十亿越南盾");
+        CheckContains(table, errors, "est_warn_debt", 3, "十亿越南盾");
 
         return errors;
     }
@@ -145,9 +178,15 @@ public static class LocChecks
         return set;
     }
 
+    static void CheckAllCols(Dictionary<string, string[]> table, List<string> errors, string key, string expected)
+    {
+        for (int col = 1; col <= 3; col++)
+            CheckContains(table, errors, key, col, expected);
+    }
+
     static void CheckContains(Dictionary<string, string[]> table, List<string> errors, string key, int col, string expected)
     {
         if (table.TryGetValue(key, out var row) && !row[col].Contains(expected))
-            errors.Add($"NUMERIC_DRIFT key={key} expected={expected} got={row[col]}");
+            errors.Add($"NUMERIC_DRIFT key={key} col={col} expected={expected} got={row[col]}");
     }
 }

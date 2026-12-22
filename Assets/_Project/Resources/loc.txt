@@ -42,20 +42,20 @@ road|Phân bổ vận tải|Transport Split|运输方式分配
 road_share|Đường bộ {0}%|Road {0}%|陆运 {0}%
 sea_share|Đường biển {0}%|Sea {0}%|海运 {0}%
 testing_label|Thời điểm kiểm nghiệm Cadimi/Vàng O|Testing Timing (Cadmium/Auramine O)|检测时机（镉/碱性嫩黄）
-test_farm|Kiểm tại vườn (0.04 tỷ/cont)|Test at Farm (0.04 B/cont)|果园检测 (0.04/柜)
-test_pack|Kiểm sau đóng cont (0.015 tỷ/cont)|Test after Packing (0.015 B/cont)|装箱后检测 (0.015/柜)
+test_farm|Kiểm tại vườn (0.04 tỷ/cont)|Test at Farm (0.04 B/cont)|果园检测 (0.04 十亿越南盾/柜)
+test_pack|Kiểm sau đóng cont (0.015 tỷ/cont)|Test after Packing (0.015 B/cont)|装箱后检测 (0.015 十亿越南盾/柜)
 payment_label|Phương thức thanh toán|Payment Terms|结算方式
 pay_now|Trả ngay 98%, thu cuối tháng sau bước chi|98% at month end after costs|现结98%，先支出再于月末收款
 pay_consign|Ký gửi 103%, còn 96% nếu uy tín khách dưới 60. Treo 60%.|Consign at 103%, or 96% below 60 trust. Defer 60%.|寄售103%，客户信任低于60时为96%。延期收取60%。
 forced_consign|Uy tín khách < 40: Bắt buộc Ký gửi!|Buyer Trust < 40: Consignment forced!|客户信誉 < 40：强制寄售！
 invest_label|Đầu tư dài hạn (CAPEX)|Capital Investments (CAPEX)|长期资本投资
-cold|Kho đông 2,40 tỷ · sau 2 tháng|Cold storage 2.40 B · in 2 months|冷库24亿越南盾 · 2个月后
-expand|Xưởng 1 tỷ · 4 lên 6 sau 1 tháng|Plant 1 B · 4 to 6 next month|扩建10亿越南盾 · 下月从4增至6
+cold|Kho đông 2.40 tỷ · sau 2 tháng|Cold storage 2.40 B · in 2 months|冷库 2.40 十亿越南盾 · 2个月后
+expand|Xưởng 1.00 tỷ · 4 lên 6 sau 1 tháng|Plant 1.00 B · 4 to 6 next month|扩建 1.00 十亿越南盾 · 下月从4增至6
 status_ready|Đang vận hành|Active|运行中
 status_building|Đang xây (xong T{0})|Building (Ready M{0})|建设中 ({0}月启用)
 status_too_late|Không kịp trước T12|Too late before M12|年底前无法启用
-est_outflow|Dự tính chi đầu tháng: {0:0.00} tỷ · Khả dụng: {1:0.00} tỷ|Est. Outflow: {0:0.00} B · Available: {1:0.00} B|预计月初支出: {0:0.00} · 可用资金: {1:0.00}
-est_warn_debt|Cảnh báo: Dự nợ {0:0.00} tỷ gần ngưỡng phá sản 4.00 tỷ!|Warning: Est. debt {0:0.00} B nears 4.00 B limit!|警告：预计债务 {0:0.00} 接近 4.00 破产红线！
+est_outflow|Dự tính chi đầu tháng: {0:0.00} tỷ · Khả dụng: {1:0.00} tỷ|Est. Outflow: {0:0.00} B · Available: {1:0.00} B|预计月初支出: {0:0.00} 十亿越南盾 · 可用资金: {1:0.00} 十亿越南盾
+est_warn_debt|Cảnh báo: Dự nợ {0:0.00} tỷ gần ngưỡng phá sản 4.00 tỷ!|Warning: Est. debt {0:0.00} B nears 4.00 B limit!|警告：预计债务 {0:0.00} 接近 4.00 十亿越南盾 破产红线！
 est_warn_load|Quá tải giảm 15 điểm tươi, tăng 6 điểm % nguy cơ Vàng O, trừ 3 PHC.|Overload costs 15 freshness and 3 PHC. Auramine O risk rises 6 pp.|超负荷使新鲜度降低15分，合规减3分，碱性嫩黄风险增加6个百分点。
 close_month|CHỐT SỔ THÁNG {0}|CLOSE MONTH {0}|结算第 {0} 月
 no_report|Chưa có báo cáo tháng. Hãy thiết lập chiến thuật và chốt sổ Tháng 1.|No report yet. Configure your strategy and close Month 1.|暂无月报。请制定策略并结算第1个月。
@@ -102,17 +102,17 @@ Bankrupt|PHÁ SẢN (VƯỢT HẠN MỨC NỢ)|BANKRUPT (DEBT LIMIT EXCEEDED)|�
 LicenseRevoked|THU HỒI MÃ ĐÓNG GÓI PHC|PHC LICENSE REVOKED|PHC包装厂代码被吊销
 end_title|TỔNG KẾT MÙA VỤ XUẤT KHẨU|EXECUTIVE SEASON SUMMARY|年度出口经营总结
 rank_label|XẾP HẠNG|RANK|综合评级
-rank_S|Lãi từ 6 tỷ và PHC từ 80. Đối chiếu nợ đỉnh với hạn mức.|Profit at least 6 B and PHC at least 80. Compare peak debt to your limit.|利润至少60亿越南盾，合规至少80分。请比较最高负债与上限。
-rank_A|Rất tốt! Doanh nghiệp đạt lợi nhuận cao (≥5 tỷ) và vượt qua biến động mùa vụ vững vàng.|Great job! Strong profitability (≥5B) with resilient seasonal risk management.|优秀！企业实现高利润（≥50亿），稳健应对了季节波动。
-rank_B|Đạt yêu cầu! Doanh nghiệp có lãi ổn định (≥4 tỷ). Hãy tối ưu thêm thời điểm đầu tư kho lạnh/mở rộng để lên hạng A–S.|Solid result! Profitable season (≥4B). Optimize CAPEX timing and transport mix to reach A–S.|良好！实现了稳定盈利（≥40亿）。优化冷库/扩建时机可冲击A–S级。
-rank_C|Đã đi hết năm, lãi dưới 4 tỷ. So sánh chi phí và doanh thu từng tháng.|Year complete, profit below 4 B. Compare monthly costs and revenue.|经营满一年，利润低于40亿越南盾。请比较每月收支。
+rank_S|Lãi từ 6.00 tỷ và PHC từ 80. Đối chiếu nợ đỉnh với hạn mức.|Profit at least 6.00 B and PHC at least 80. Compare peak debt to your limit.|利润至少 6.00 十亿越南盾，合规至少80分。请比较最高负债与上限。
+rank_A|Rất tốt! Doanh nghiệp đạt lợi nhuận cao (≥5.00 tỷ) và vượt qua biến động mùa vụ vững vàng.|Great job! Strong profitability (≥5.00 B) with resilient seasonal risk management.|优秀！企业实现高利润（≥5.00 十亿越南盾），稳健应对了季节波动。
+rank_B|Đạt yêu cầu! Doanh nghiệp có lãi ổn định (≥4.00 tỷ). Hãy tối ưu thêm thời điểm đầu tư kho lạnh/mở rộng để lên hạng A–S.|Solid result! Profitable season (≥4.00 B). Optimize CAPEX timing and transport mix to reach A–S.|良好！实现了稳定盈利（≥4.00 十亿越南盾）。优化冷库/扩建时机可冲击A–S级。
+rank_C|Đã đi hết năm, lãi dưới 4.00 tỷ. So sánh chi phí và doanh thu từng tháng.|Year complete, profit below 4.00 B. Compare monthly costs and revenue.|经营满一年，利润低于 4.00 十亿越南盾。请比较每月收支。
 rank_F|Doanh nghiệp dừng cuộc chơi sớm do mất thanh khoản hoặc vi phạm kiểm dịch nghiêm trọng. Hãy kiểm tra lại dòng tiền đầu tháng và kiểm tại vườn.|Season ended early due to insolvency or compliance failure. Review upfront cashflow and farm testing.|因资金链断裂或严重违规提前出局，请复盘月初现金流与果园检测策略。
 replay_title|Mã tái lập kết quả (nộp cho giảng viên)|Replay Verification Code (for grading)|结果复现校验码（提交给教师）
 copy_code|SAO CHÉP MÃ|COPY CODE|复制校验码
 copied|ĐÃ SAO CHÉP!|COPIED!|已复制！
 language|Ngôn ngữ|Language|语言
 selected|Đã chọn|Selected|已选
-goal|Đi hết 12 tháng và lãi từ 4 tỷ. Nợ trên 4 tỷ hoặc PHC dưới 20 sẽ thua.|Finish 12 months with at least 4 B profit. Debt over 4 B or PHC below 20 ends the game.|经营满12个月且利润至少40亿越南盾。欠债超过40亿或合规低于20即失败。
+goal|Đi hết 12 tháng và lãi từ 4.00 tỷ. Nợ trên 4.00 tỷ hoặc PHC dưới 20 sẽ thua.|Finish 12 months with at least 4.00 B profit. Debt over 4.00 B or PHC below 20 ends the game.|经营满12个月且利润至少 4.00 十亿越南盾。欠债超过 4.00 十亿越南盾或合规低于20即失败。
 id_invalid|MSSV cần 1–20 chữ cái Latin không dấu hoặc chữ số.|Use 1–20 ASCII letters or digits for the ID.|学号须为1至20个英文字母或数字。
 seed_invalid|Seed cần 1–16 chữ cái Latin không dấu hoặc chữ số.|Use 1–16 ASCII letters or digits for the seed.|种子须为1至16个英文字母或数字。
 practice|Chơi thử|Practice|练习
@@ -125,7 +125,7 @@ confirm|Xác nhận|Confirm|确认
 cancel|Hủy|Cancel|取消
 how_1|Đọc giá và rủi ro nền. Một cont đạt chuẩn có 18 tấn, giá niêm yết ứng với độ tươi 90%.|Read prices and base risk. Each cleared container has 18 t at the quoted price for 90% freshness.|查看价格和基础风险。每柜合格品18吨，报价对应90%新鲜度。
 how_2|Chọn số cont, nguồn mua và cách kiểm. Kiểm vườn tránh mua lô lỗi nhưng chờ thêm 3 ngày.|Set volume, sourcing and testing. Farm testing avoids buying bad lots but adds 3 days.|选择柜数、货源和检测方式。园内检测可避买问题货，但需多等3天。
-how_3|Chọn tuyến và thu tiền. So nợ dự kiến với 4 tỷ trước khi đầu tư.|Set route and terms. Compare projected debt with 4 B before investing.|选择路线和结算方式。投资前将预计债务与40亿越南盾比较。
+how_3|Chọn tuyến và thu tiền. So nợ dự kiến với 4.00 tỷ trước khi đầu tư.|Set route and terms. Compare projected debt with 4.00 B before investing.|选择路线和结算方式。投资前将预计债务与 4.00 十亿越南盾比较。
 how_4|Chốt tháng rồi đọc khoản chênh lớn nhất. Kết thúc năm, chụp kết quả và sao chép mã.|Close the month and review the biggest change. Capture the result and copy the code at year end.|结算后查看最大变化。年末截图并复制代码。
 price_basis|Giá mỗi 18 tấn ở độ tươi 90%|Price per 18 t at 90% freshness|90%新鲜度每18吨报价
 effective_risk|Rủi ro ước tính {0:P1}|Estimated risk {0:P1}|预计风险 {0:P1}
