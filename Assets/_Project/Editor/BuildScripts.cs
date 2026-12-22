@@ -11,8 +11,18 @@ namespace Game.EditorTools
     {
         const string GameplayScene = "Assets/_Project/Scenes/Gameplay.unity";
 
+        static void ValidateSceneGate()
+        {
+            if (!File.Exists(GameplayScene))
+                throw new FileNotFoundException($"BUILD_PRECHECK_FAIL: Missing {GameplayScene}. Run Tools/Mua Vang/Setup Gameplay Scene first.");
+            var scenes = EditorBuildSettings.scenes;
+            if (scenes == null || scenes.Length == 0 || !scenes[0].enabled || scenes[0].path != GameplayScene)
+                throw new InvalidOperationException($"BUILD_PRECHECK_FAIL: {GameplayScene} must be enabled at BuildIndex 0.");
+        }
+
         public static void BuildWin64Mono()
         {
+            ValidateSceneGate();
             GlyphCheck.VerifyOrThrow();
             FixtureVerifier.VerifyOrThrow();
 
@@ -42,6 +52,7 @@ namespace Game.EditorTools
 
         public static void BuildWebGL()
         {
+            ValidateSceneGate();
             GlyphCheck.VerifyOrThrow();
             FixtureVerifier.VerifyOrThrow();
 

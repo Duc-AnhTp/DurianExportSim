@@ -1,0 +1,82 @@
+name: .NET 8 Tests and Balance Sim
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet8-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8.0.x
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Create evidence directory
+        run: mkdir -p QA/ci-artifacts
+
+      - name: Record environment and commit metadata
+        run: |
+          {
+            echo "commit=${GITHUB_SHA}"
+            echo "ref=${GITHUB_REF}"
+            echo "utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "dotnet=$(dotnet --version)"
+          } | tee QA/ci-artifacts/env.txt
+
+      - name: Build Tests and Sim (Release, net8.0, warnaserror)
+        run: |
+          dotnet build Tools/Tests/Tests.csproj -c Release -warnaserror | tee QA/ci-artifacts/build-tests.log
+          dotnet build Tools/Sim/Sim.csproj -c Release -warnaserror | tee QA/ci-artifacts/build-sim.log
+
+      - name: Run Tools/Tests (fail-closed incl. 10 canonical fixtures, T12 seed 23, LocChecks, TeacherCli)
+        run: |
+          dotnet run --no-build -c Release --project Tools/Tests | tee QA/ci-artifacts/tests.log
+
+      - name: Run Tools/Sim 480x200 (seeds 0..199, assert targets)
+        run: |
+          dotnet run --no-build -c Release --project Tools/Sim -- --offset 0 --count 200 --out-dir QA/ci-artifacts --assert-targets | tee QA/ci-artifacts/sim-0-200.log
+
+      - name: Run Tools/Sim 2000 new seeds (20000..21999, assert targets)
+        run: |
+          dotnet run --no-build -c Release --project Tools/Sim -- --offset 20000 --count 2000 --out-dir QA/ci-artifacts --assert-targets | tee QA/ci-artifacts/sim-20000-2000.log
+
+      - name: TeacherVerifyCli smoke checks (single, invalid, BOM quoted CSV with Unsettled)
+        run: |
+          set -euo pipefail
+          dotnet run --no-build -c Release --project Tools/Tests -- --verify-code "v2.3.0|42FC9702BF39|FXB2|1|5AP0D11" --id "FXB2" --seed "1" | tee QA/ci-artifacts/cli-single-valid.log
+          if dotnet run --no-build -c Release --project Tools/Tests -- --verify-code " v2.2.1|B5647C7D29BA|SV|1|3AP0C00" > QA/ci-artifacts/cli-single-invalid.log; then
+            echo "Expected invalid code to fail closed"
+            exit 1
+          fi
+          grep -q "INVALID_WHITESPACE" QA/ci-artifacts/cli-single-invalid.log
+          printf '\357\273\277"student_id","seed","replay_code"\n"FXB2","1","v2.3.0|42FC9702BF39|FXB2|1|5AP0D11"\n' > QA/ci-artifacts/smoke.csv
+          dotnet run --no-build -c Release --project Tools/Tests -- --verify-batch QA/ci-artifacts/smoke.csv | tee QA/ci-artifacts/cli-batch.log
+          grep -q "Unsettled=True" QA/ci-artifacts/cli-batch.log
+          grep -q "Profit=-12.5650" QA/ci-artifacts/cli-batch.log
+
+      - name: Compute SHA-256 checksums for evidence artifacts
+        if: always()
+        run: |
+          if [ -d QA/ci-artifacts ]; then
+            (cd QA/ci-artifacts && sha256sum * > SHA256SUMS.txt || true)
+          fi
+
+      - name: Upload CI evidence artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mua-vang-v230-dotnet8-evidence-${{ github.sha }}
+          path: QA/ci-artifacts/
+          if-no-files-found: error
+          retention-days: 30
