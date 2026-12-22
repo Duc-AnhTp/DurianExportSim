@@ -9,14 +9,27 @@ namespace Game.UI
     {
         readonly List<float> _cash = new List<float>();
         readonly List<float> _profit = new List<float>();
+        public int RebuildVersion { get; private set; }
 
         public void SetData(IReadOnlyList<float> cash, IReadOnlyList<float> profit)
         {
+            if (ListEquals(_cash, cash) && ListEquals(_profit, profit)) return;
+
             _cash.Clear();
             _profit.Clear();
             if (cash != null) _cash.AddRange(cash);
             if (profit != null) _profit.AddRange(profit);
+            RebuildVersion++;
             SetVerticesDirty();
+        }
+
+        static bool ListEquals(List<float> a, IReadOnlyList<float> b)
+        {
+            int countB = b == null ? 0 : b.Count;
+            if (a.Count != countB) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (!Mathf.Approximately(a[i], b[i])) return false;
+            return true;
         }
 
         protected override void OnPopulateMesh(VertexHelper vh)

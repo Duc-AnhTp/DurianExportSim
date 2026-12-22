@@ -6,7 +6,7 @@ namespace Game.UI
 {
     public enum Lang { VI = 0, EN = 1, ZH = 2 }
 
-    // Resources/loc.txt: key|vi|en|zh (hỗ trợ mở rộng thêm cột ngôn ngữ tự động)
+    // Resources/loc.txt: key|vi|en|zh (UTF-8, không nhận dòng sai số cột, giải mã \\n -> newline thật)
     public static class Localization
     {
         public static Lang Current = Lang.VI;
@@ -14,11 +14,24 @@ namespace Game.UI
 
         public static void Reload() => _table = null;
 
+        public static bool HasKey(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return false;
+            EnsureLoaded();
+            return _table.ContainsKey(key);
+        }
+
         public static string T(string key)
         {
             if (string.IsNullOrEmpty(key)) return "";
             EnsureLoaded();
-            if (!_table.TryGetValue(key, out var row)) return key;
+            if (!_table.TryGetValue(key, out var row))
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.LogWarning($"[Localization] Missing key: {key}");
+#endif
+                return key;
+            }
             int idx = (int)Current + 1;
             return idx < row.Length && !string.IsNullOrEmpty(row[idx]) ? row[idx] : row[1];
         }
@@ -27,7 +40,13 @@ namespace Game.UI
         {
             string pattern = T(key);
             try { return string.Format(pattern, args); }
-            catch (FormatException) { return pattern; }
+            catch (FormatException ex)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.LogWarning($"[Localization] FormatException for key '{key}': {ex.Message}");
+#endif
+                return pattern;
+            }
         }
 
         static void EnsureLoaded()
@@ -35,17 +54,38 @@ namespace Game.UI
             if (_table != null) return;
             _table = new Dictionary<string, string[]>(StringComparer.Ordinal);
             var asset = Resources.Load<TextAsset>("loc");
-            if (asset == null || string.IsNullOrEmpty(asset.text)) return;
+            if (asset == null || string.IsNullOrEmpty(asset.text))
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.LogWarning("[Localization] Missing Resources/loc.txt");
+#endif
+                return;
+            }
 
             int expectedCols = Enum.GetValues(typeof(Lang)).Length + 1;
-            string text = asset.text.TrimStart('\uFEFF'); // xử lý UTF-8 BOM nếu có
+            string text = asset.text.TrimStart('\uFEFF').Replace("\r\n", "\n");
             foreach (var rawLine in text.Split('\n'))
             {
                 var line = rawLine.Trim();
                 if (line.Length == 0 || line.StartsWith("#")) continue;
                 var cols = line.Split('|');
-                if (cols.Length >= expectedCols && !string.IsNullOrEmpty(cols[0]))
-                    _table[cols[0].Trim()] = cols;
+                if (cols.Length != expectedCols || string.IsNullOrWhiteSpace(cols[0]))
+                {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    Debug.LogWarning($"[Localization] Skipped malformed line (cols={cols.Length}): {line}");
+#endif
+                    continue;
+                }
+                for (int i = 1; i < cols.Length; i++)
+                    cols[i] = cols[i].Replace("\\n", "\n");
+
+                string key = cols[0].Trim();
+                if (!_table.ContainsKey(key))
+                    _table[key] = cols;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                else
+                    Debug.LogWarning($"[Localization] Duplicate key ignored: {key}");
+#endif
             }
         }
     }

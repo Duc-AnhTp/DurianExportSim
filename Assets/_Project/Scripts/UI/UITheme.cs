@@ -1,8 +1,11 @@
 using UnityEngine;
+#if TMP_PRESENT || UNITY_EDITOR || UNITY_STANDALONE || UNITY_WEBGL
+using TMPro;
+#endif
 
 namespace Game.UI
 {
-    // Bảng màu Executive Dark Emerald & Durian Gold + Procedural Rounded Sprites & Font đa ngôn ngữ
+    // Bảng màu Executive Dark Emerald & Durian Gold + WCAG AA contrast helpers + Font đa ngôn ngữ
     public static class UITheme
     {
         public static readonly Color BgDeep       = Hex("#091411");
@@ -17,6 +20,7 @@ namespace Game.UI
         public static readonly Color Cyan         = Hex("#38BDF8");
         public static readonly Color Amber        = Hex("#F59E0B");
         public static readonly Color Crimson      = Hex("#EF4444");
+        public static readonly Color CrimsonText  = Hex("#F87171"); // WCAG AA >= 4.5:1 trên CrimsonBg (#3B161A)
         public static readonly Color CrimsonBg    = Hex("#3B161A");
         public static readonly Color TextPrimary  = Hex("#F1F7F4");
         public static readonly Color TextMuted    = Hex("#8FAEA3");
@@ -26,12 +30,38 @@ namespace Game.UI
         static Sprite _circle;
         static Font _font;
         static Font _customFont;
+#if TMP_PRESENT || UNITY_EDITOR || UNITY_STANDALONE || UNITY_WEBGL
+        static TMP_FontAsset _tmpFont;
+        public static void SetTmpFont(TMP_FontAsset font) => _tmpFont = font;
+        public static TMP_FontAsset GetTmpFont() => _tmpFont;
+#endif
 
         public static Color Hex(string hex)
         {
             ColorUtility.TryParseHtmlString(hex, out var c);
             return c;
         }
+
+        // Tỷ lệ tương phản WCAG 2.1 (relative luminance)
+        public static float ContrastRatio(Color fg, Color bg)
+        {
+            float l1 = RelativeLuminance(fg);
+            float l2 = RelativeLuminance(bg);
+            float light = Mathf.Max(l1, l2);
+            float dark = Mathf.Min(l1, l2);
+            return (light + 0.05f) / (dark + 0.05f);
+        }
+
+        static float RelativeLuminance(Color c)
+        {
+            float r = Linearize(c.r);
+            float g = Linearize(c.g);
+            float b = Linearize(c.b);
+            return 0.2126f * r + 0.7152f * g + 0.0722f * b;
+        }
+
+        static float Linearize(float srgb) =>
+            srgb <= 0.04045f ? srgb / 12.92f : Mathf.Pow((srgb + 0.055f) / 1.055f, 2.4f);
 
         // Cho phép gắn Font đóng gói sẵn (ví dụ NotoSans + CJK) để bảo đảm hiển thị ổn định trên WebGL và mọi OS
         public static void SetCustomFont(Font font)
