@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/_Project/Scripts/Core/*.cs" />
+    <Compile Include="../Shared/*.cs" />
   </ItemGroup>
 </Project>

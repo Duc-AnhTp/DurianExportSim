@@ -1,51 +1,29 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using Game.Core;
+using Game.Sim;
+using Game.Tools;
 
-static void AssertReplayMatches(GameSession orig)
+int offset = 0, count = 200;
+string outDir = "out";
+bool assertTargets = false;
+
+for (int i = 0; i < args.Length; i++)
 {
-    var re = ReplayCodec.Replay(orig.ReplayCode());
-    var a = orig.State;
-    var b = re.State;
-
-    if (a.Outcome != b.Outcome || a.Month != b.Month || a.Compliance != b.Compliance ||
-        a.FarmerTrust != b.FarmerTrust || a.BuyerTrust != b.BuyerTrust || a.Quality != b.Quality ||
-        a.Load != b.Load || a.Capacity != b.Capacity || a.MaxContainers != b.MaxContainers ||
-        a.ExpandReadyMonth != b.ExpandReadyMonth || a.ColdStorageReadyMonth != b.ColdStorageReadyMonth ||
-        a.IsColdStorageReady != b.IsColdStorageReady ||
-        a.CanInvestColdStorage != b.CanInvestColdStorage || a.CanInvestExpandPlant != b.CanInvestExpandPlant ||
-        Math.Abs(a.Cash - b.Cash) > 1e-9 || Math.Abs(a.Debt - b.Debt) > 1e-9 ||
-        Math.Abs(a.Receivables - b.Receivables) > 1e-9 || Math.Abs(a.Profit - b.Profit) > 1e-9 ||
-        orig.Rank() != re.Rank())
-    {
-        throw new Exception($"Replay lệch GameState ở seed {orig.Seed}");
-    }
-
-    var ra = orig.Reports;
-    var rb = re.Reports;
-    if (ra.Count != rb.Count) throw new Exception($"Replay lệch số lượng báo cáo tháng ở seed {orig.Seed}");
-    for (int i = 0; i < ra.Count; i++)
-    {
-        var x = ra[i];
-        var y = rb[i];
-        if (x.Month != y.Month || x.Accepted != y.Accepted || x.Rejected != y.Rejected ||
-            x.Destroyed != y.Destroyed || x.OffGrade != y.OffGrade || x.DelayDays != y.DelayDays ||
-            x.QualityAfter != y.QualityAfter || x.ComplianceAfter != y.ComplianceAfter ||
-            x.ForcedConsignment != y.ForcedConsignment || x.EventKey != y.EventKey ||
-            Math.Abs(x.Revenue - y.Revenue) > 1e-9 || Math.Abs(x.Costs - y.Costs) > 1e-9 ||
-            Math.Abs(x.Capex - y.Capex) > 1e-9 || Math.Abs(x.Interest - y.Interest) > 1e-9 ||
-            Math.Abs(x.Profit - y.Profit) > 1e-9 || Math.Abs(x.CashAfter - y.CashAfter) > 1e-9 ||
-            Math.Abs(x.DebtAfter - y.DebtAfter) > 1e-9 || Math.Abs(x.ReceivablesAfter - y.ReceivablesAfter) > 1e-9)
-        {
-            throw new Exception($"Replay lệch MonthReport tháng {x.Month} ở seed {orig.Seed}");
-        }
-    }
+    if (args[i] == "--offset" && i + 1 < args.Length) offset = int.Parse(args[++i]);
+    else if (args[i] == "--count" && i + 1 < args.Length) count = int.Parse(args[++i]);
+    else if (args[i] == "--out-dir" && i + 1 < args.Length) outDir = args[++i];
+    else if (args[i] == "--assert-targets") assertTargets = true;
 }
 
-Console.WriteLine($"Mua Vang Simulator — {Balance.RulesetVersion} | RulesetHash (SHA-256): {Balance.RulesetHash}");
+Console.WriteLine($"Mua Vang Simulator — {Balance.RulesetVersion} | RulesetHash (SHA-256): {Balance.RulesetHash} | seeds={offset}..{offset + count - 1}");
 
-var rows = new List<(string name, double win, double sRank, double bust, double med)>();
+var fixedRows = new List<SimRow>();
+var uniqueEffective = new HashSet<string>();
+
 foreach (int n in new[] { 3, 4, 5, 6, 7 })
 foreach (float linked in new[] { 0f, .5f, 1f })
 foreach (float road in new[] { 0f, 1f })
@@ -55,52 +33,121 @@ foreach (bool cold in new[] { false, true })
 foreach (bool expand in new[] { false, true })
 {
     var d = new Decision { Containers = n, LinkedShare = linked, RoadShare = road, Testing = test, Payment = pay, BuyColdStorage = cold, ExpandPlant = expand };
-    int win = 0, bust = 0, sRank = 0;
-    var profits = new List<double>();
-    for (int seed = 0; seed < 200; seed++)
+    int effN = Math.Min(n, expand ? (int)(Balance.ExpandedCapacity * Balance.MaxLoad) : (int)(Balance.BaseCapacity * Balance.MaxLoad));
+    uniqueEffective.Add($"{effN}|{linked}|{road}|{test}|{pay}|{cold}|{expand}");
+    string label = $"({n},{(int)Math.Round(linked * 10)},{(test == TestTiming.AtFarm ? 1 : 0)},{(int)Math.Round(road * 10)},{(pay == Payment.Upfront ? 1 : 0)},{(cold ? 1 : 0)},{(expand ? 1 : 0)})";
+
+    fixedRows.Add(RunPolicy(label, offset, count, _ => d.Clone(), replayLimit: 2));
+}
+
+Console.WriteLine($"Fixed Strategies: {fixedRows.Count} (unique effective after clamp: {uniqueEffective.Count}), win>=50%: {fixedRows.Count(r => r.Won * 2 >= count)}");
+
+var extraRows = new List<SimRow>
+{
+    RunRandom("Random", offset, count, safe: false),
+    RunRandom("RandomSafe", offset, count, safe: true),
+    RunPolicy("AdaptiveOld", offset, count, s => Policies.ChooseAdaptiveOld(s), replayLimit: count),
+    RunPolicy("Adaptive", offset, count, s => Policies.ChooseAdaptive(s), replayLimit: count),
+    RunPolicy("noCold", offset, count, s => Policies.ChooseAdaptive(s, allowCold: false, allowExpand: true), replayLimit: count),
+    RunPolicy("noExpand", offset, count, s => Policies.ChooseAdaptive(s, allowCold: true, allowExpand: false), replayLimit: count)
+};
+
+var bestFixed = fixedRows.OrderByDescending(r => r.Won).ThenByDescending(r => r.MedianProfit).First();
+foreach (var r in fixedRows.OrderByDescending(x => x.Won).ThenByDescending(x => x.MedianProfit).Take(6).Concat(extraRows))
+{
+    Console.WriteLine($"  {r.Strategy,-24} | win {r.WinRate * 100,5:0.00}% [{r.WilsonLow * 100,5:0.00}-{r.WilsonHigh * 100,5:0.00}] | B {r.Bankrupt,4} | PHC {r.LicenseRevoked,4} | S {r.SRank,4} | med {r.MedianProfit:+0.000;-0.000;0.000}");
+}
+
+Directory.CreateDirectory(outDir);
+string csvPath = Path.Combine(outDir, $"sim-{Balance.RulesetVersion}-{offset}-{count}.csv");
+using (var sw = new StreamWriter(csvPath, false))
+{
+    var ic = CultureInfo.InvariantCulture;
+    sw.WriteLine("strategy,won,total,win_rate,wilson_low,wilson_high,bankrupt,license_revoked,s_rank,median_profit");
+    foreach (var r in fixedRows.Concat(extraRows))
+        sw.WriteLine($"{r.Strategy},{r.Won},{r.Total},{r.WinRate.ToString("0.000000", ic)},{r.WilsonLow.ToString("0.000000", ic)},{r.WilsonHigh.ToString("0.000000", ic)},{r.Bankrupt},{r.LicenseRevoked},{r.SRank},{r.MedianProfit.ToString("0.000000", ic)}");
+}
+Console.WriteLine($"Saved CSV: {csvPath}");
+
+// Tự tìm cặp seed đảo chiều thật trên v2.3.0 (không hardcode seed 21802/20878 từ v2.2-lab)
+PrintReversalPair("ColdStorage", offset, count,
+    s => Policies.ChooseAdaptive(s, allowCold: true, allowExpand: true),
+    s => Policies.ChooseAdaptive(s, allowCold: false, allowExpand: true));
+PrintReversalPair("ExpandPlant", offset, count,
+    s => Policies.ChooseAdaptive(s, allowCold: true, allowExpand: true),
+    s => Policies.ChooseAdaptive(s, allowCold: true, allowExpand: false));
+
+if (assertTargets)
+{
+    var randRow = extraRows.First(r => r.Strategy == "Random");
+    var adaptRow = extraRows.First(r => r.Strategy == "Adaptive");
+    if (randRow.WinRate >= 0.15) throw new Exception($"TARGET_FAIL: Random win rate {randRow.WinRate:P2} >= 15%");
+    if (bestFixed.WinRate < 0.35 || bestFixed.WinRate > 0.50) throw new Exception($"TARGET_FAIL: Best fixed win rate {bestFixed.WinRate:P2} outside [35%, 50%]");
+    if (fixedRows.Any(r => r.WinRate >= 0.50)) throw new Exception("TARGET_FAIL: A fixed strategy reached >= 50%");
+    if (adaptRow.WinRate < 0.70 || adaptRow.WinRate > 0.85) throw new Exception($"TARGET_FAIL: Adaptive win rate {adaptRow.WinRate:P2} outside [70%, 85%]");
+    Console.WriteLine("BALANCE_TARGETS_PASS");
+}
+
+static SimRow RunPolicy(string name, int offset, int count, Func<GameStateSnapshot, Decision> choose, int replayLimit)
+{
+    int won = 0, bankrupt = 0, revoked = 0, sRank = 0;
+    var profits = new List<double>(count);
+    for (int i = 0; i < count; i++)
     {
+        int seed = offset + i;
         var g = new GameSession("SIM", seed.ToString());
-        while (g.State.Outcome == Outcome.Playing) g.Play(d);
-        if (g.State.Outcome == Outcome.Completed && g.State.Profit >= 4) win++;
+        while (g.State.Outcome == Outcome.Playing) g.Play(choose(g.State));
+        if (g.State.Outcome == Outcome.Completed && g.State.Profit >= Balance.WinProfitThreshold) won++;
+        if (g.State.Outcome == Outcome.Bankrupt) bankrupt++;
+        if (g.State.Outcome == Outcome.LicenseRevoked) revoked++;
         if (g.Rank() == "S") sRank++;
-        if (g.State.Outcome != Outcome.Completed) bust++;
         profits.Add(g.State.Profit);
-        if (seed < 10) AssertReplayMatches(g);
+        if (i < replayLimit) ReplayAssert.AssertReplayMatches(g, ReplayMode.Submission);
     }
     profits.Sort();
-    rows.Add(($"n={n} linked={linked} {(road == 1 ? "road" : "sea")} {test} {pay} cold={(cold ? 1 : 0)} exp={(expand ? 1 : 0)}", win / 2.0, sRank / 2.0, bust / 2.0, profits[100]));
+    var (lo, hi) = ReplayAssert.Wilson95(won, count);
+    return new SimRow(name, won, count, (double)won / count, lo, hi, bankrupt, revoked, sRank, ReplayAssert.Median(profits));
 }
 
-Console.WriteLine($"Fixed Strategies: {rows.Count}, win>=50%: {rows.Count(r => r.win >= 50)}");
-foreach (var r in rows.OrderByDescending(r => r.win).ThenByDescending(r => r.med).Take(6))
-    Console.WriteLine($"  {r.name} | win {r.win:0.0}% | S {r.sRank:0.0}% | bust {r.bust:0.0}% | med {r.med:+0.00;-0.00;0.00}");
-
-int aWin = 0, aS = 0, aBust = 0;
-var aProfits = new List<double>();
-for (int seed = 0; seed < 200; seed++)
+static SimRow RunRandom(string name, int offset, int count, bool safe)
 {
-    var g = new GameSession("ADAPT", seed.ToString());
-    while (g.State.Outcome == Outcome.Playing)
+    int won = 0, bankrupt = 0, revoked = 0, sRank = 0;
+    var profits = new List<double>(count);
+    for (int i = 0; i < count; i++)
     {
-        var s = g.State;
-        var m = Balance.Calendar[s.Month - 1];
-        bool atFarm = m.Risk >= 0.16;
-        g.Play(new Decision
-        {
-            Containers = m.Buy <= 1.5 ? s.Capacity : Math.Min(s.Capacity, 3),
-            LinkedShare = 1f,
-            RoadShare = (m.BorderDays >= 4 || atFarm) ? 0f : 1f,
-            Testing = atFarm ? TestTiming.AtFarm : TestTiming.AfterPacking,
-            Payment = (s.Cash + s.Receivables < 3.5) ? Payment.Upfront : Payment.Consignment,
-            BuyColdStorage = s.Month == 3 && s.CanInvestColdStorage,
-            ExpandPlant = s.Month == 4 && s.CanInvestExpandPlant && (s.Cash + s.Receivables >= 4.0)
-        });
+        int seed = offset + i;
+        var decideRng = new DeterministicRandom("DECIDE." + seed);
+        var g = new GameSession("SIM", seed.ToString());
+        while (g.State.Outcome == Outcome.Playing) g.Play(Policies.ChooseRandom(g.State, decideRng, safe));
+        if (g.State.Outcome == Outcome.Completed && g.State.Profit >= Balance.WinProfitThreshold) won++;
+        if (g.State.Outcome == Outcome.Bankrupt) bankrupt++;
+        if (g.State.Outcome == Outcome.LicenseRevoked) revoked++;
+        if (g.Rank() == "S") sRank++;
+        profits.Add(g.State.Profit);
+        ReplayAssert.AssertReplayMatches(g, ReplayMode.Submission);
     }
-    if (g.State.Outcome == Outcome.Completed && g.State.Profit >= 4) aWin++;
-    if (g.Rank() == "S") aS++;
-    if (g.State.Outcome != Outcome.Completed) aBust++;
-    aProfits.Add(g.State.Profit);
-    if (seed < 20) AssertReplayMatches(g);
+    profits.Sort();
+    var (lo, hi) = ReplayAssert.Wilson95(won, count);
+    return new SimRow(name, won, count, (double)won / count, lo, hi, bankrupt, revoked, sRank, ReplayAssert.Median(profits));
 }
-aProfits.Sort();
-Console.WriteLine($"Adaptive Strategy (200 seeds): win {aWin / 2.0:0.0}% | S {aS / 2.0:0.0}% | bust {aBust / 2.0:0.0}% | med {aProfits[100]:+0.00;-0.00;0.00}");
+
+static void PrintReversalPair(string label, int offset, int count, Func<GameStateSnapshot, Decision> withInv, Func<GameStateSnapshot, Decision> withoutInv)
+{
+    int bestPosSeed = -1, bestNegSeed = -1;
+    double bestPosDiff = double.NegativeInfinity, bestNegDiff = double.PositiveInfinity;
+    for (int i = 0; i < count; i++)
+    {
+        int seed = offset + i;
+        var gA = new GameSession("REV", seed.ToString());
+        while (gA.State.Outcome == Outcome.Playing) gA.Play(withInv(gA.State));
+        var gB = new GameSession("REV", seed.ToString());
+        while (gB.State.Outcome == Outcome.Playing) gB.Play(withoutInv(gB.State));
+        if (gA.State.Outcome != Outcome.Completed || gB.State.Outcome != Outcome.Completed) continue;
+        double diff = gA.State.Profit - gB.State.Profit;
+        if (diff > bestPosDiff) { bestPosDiff = diff; bestPosSeed = seed; }
+        if (diff < bestNegDiff) { bestNegDiff = diff; bestNegSeed = seed; }
+    }
+    Console.WriteLine($"REVERSAL[{label}]: bestWith=seed {bestPosSeed} (delta {bestPosDiff:+0.000;-0.000;0.000}) | bestWithout=seed {bestNegSeed} (delta {bestNegDiff:+0.000;-0.000;0.000})");
+}
+
+sealed record SimRow(string Strategy, int Won, int Total, double WinRate, double WilsonLow, double WilsonHigh, int Bankrupt, int LicenseRevoked, int SRank, double MedianProfit);

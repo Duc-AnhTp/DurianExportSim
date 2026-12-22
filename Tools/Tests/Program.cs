@@ -1,6 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Game.Core;
+using Game.Tools;
+
+int cliExit = TeacherVerifyCli.RunIfRequested(args);
+if (cliExit >= 0) return cliExit;
+
+Console.WriteLine($"Mua Vang Tests — {Balance.RulesetVersion} | RulesetHash: {Balance.RulesetHash}");
 
 int passed = 0;
 void Check(string name, bool cond)
@@ -17,55 +25,30 @@ void CheckThrows<TEx>(string name, Action act) where TEx : Exception
     throw new Exception("FAIL (expected " + typeof(TEx).Name + "): " + name);
 }
 
-bool SnapshotsEqual(GameStateSnapshot a, GameStateSnapshot b) =>
-    a.Outcome == b.Outcome && a.Month == b.Month && a.Compliance == b.Compliance &&
-    a.FarmerTrust == b.FarmerTrust && a.BuyerTrust == b.BuyerTrust && a.Quality == b.Quality &&
-    a.Load == b.Load && a.Capacity == b.Capacity && a.MaxContainers == b.MaxContainers &&
-    a.ExpandReadyMonth == b.ExpandReadyMonth && a.ColdStorageReadyMonth == b.ColdStorageReadyMonth &&
-    a.IsColdStorageReady == b.IsColdStorageReady &&
-    a.CanInvestColdStorage == b.CanInvestColdStorage && a.CanInvestExpandPlant == b.CanInvestExpandPlant &&
-    Math.Abs(a.Cash - b.Cash) < 1e-9 && Math.Abs(a.Debt - b.Debt) < 1e-9 &&
-    Math.Abs(a.Receivables - b.Receivables) < 1e-9 && Math.Abs(a.Profit - b.Profit) < 1e-9;
-
-bool ReportsEqual(IReadOnlyList<MonthReportSnapshot> ra, IReadOnlyList<MonthReportSnapshot> rb)
-{
-    if (ra.Count != rb.Count) return false;
-    for (int i = 0; i < ra.Count; i++)
-    {
-        var x = ra[i]; var y = rb[i];
-        if (x.Month != y.Month || x.Accepted != y.Accepted || x.Rejected != y.Rejected ||
-            x.Destroyed != y.Destroyed || x.OffGrade != y.OffGrade || x.DelayDays != y.DelayDays ||
-            x.QualityAfter != y.QualityAfter || x.ComplianceAfter != y.ComplianceAfter ||
-            x.ForcedConsignment != y.ForcedConsignment || x.EventKey != y.EventKey ||
-            Math.Abs(x.Revenue - y.Revenue) > 1e-9 || Math.Abs(x.Costs - y.Costs) > 1e-9 ||
-            Math.Abs(x.Capex - y.Capex) > 1e-9 || Math.Abs(x.Interest - y.Interest) > 1e-9 ||
-            Math.Abs(x.Profit - y.Profit) > 1e-9 || Math.Abs(x.CashAfter - y.CashAfter) > 1e-9 ||
-            Math.Abs(x.DebtAfter - y.DebtAfter) > 1e-9 || Math.Abs(x.ReceivablesAfter - y.ReceivablesAfter) > 1e-9)
-            return false;
-    }
-    return true;
-}
-
 // 1. RNG: Cùng Seed, nhiều MSSV -> trùng khít toàn bộ trạng thái và báo cáo từng tháng
 var g1 = new GameSession("0204168", "SEED123");
 var g2 = new GameSession("0204169", "SEED123");
 var std = new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 0.5f, Testing = TestTiming.AtFarm, Payment = Payment.Upfront };
 while (g1.State.Outcome == Outcome.Playing) { g1.Play(std); g2.Play(std); }
-Check("RNG_SameSeed_FullStateIdentical", SnapshotsEqual(g1.State, g2.State));
-Check("RNG_SameSeed_AllMonthlyReportsIdentical", ReportsEqual(g1.Reports, g2.Reports));
+ReplayAssert.AssertSnapshotsEqual(g1.State, g2.State, "RNG_SameSeed");
+ReplayAssert.AssertReportsEqual(g1.Reports, g2.Reports, "RNG_SameSeed");
+Check("RNG_SameSeed_FullStateAndReportsIdentical", true);
 
 // 2. CashFlow: Thu công nợ cũ, vay khi thiếu, trả nợ phần vượt 2 tỷ
 var gCf = new GameSession("SV_CF", "10");
 var rCf1 = gCf.Play(new Decision { Containers = 2, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
-Check("CashFlow_ConsignmentCreatesReceivables", rCf1.Accepted == 0 || gCf.State.Receivables > 0);
+Check("CashFlow_ConsignmentCreatesReceivablesWhenAccepted", rCf1.Accepted == 0 || gCf.State.Receivables > 0);
 double prevRec = gCf.State.Receivables;
 var rCf2 = gCf.Play(new Decision { Containers = 0, Payment = Payment.Upfront });
-Check("CashFlow_ReceivablesCollectedStartOfNextMonth", gCf.State.Receivables == 0 && Math.Abs(rCf2.CashAfter - (rCf1.CashAfter + prevRec - Balance.FixedCost)) < 1e-6);
+Check("CashFlow_ReceivablesCollectedStartOfNextMonth",
+    gCf.State.Receivables == 0 &&
+    Math.Abs(rCf2.CashAfter - (rCf1.CashAfter + prevRec - Balance.FixedCost)) < 1e-6);
 
-// 3. Bankruptcy: Vay vượt 4 tỷ ở bước chi phí -> phá sản ngay
+// 3. Bankruptcy: Vay vượt 4 tỷ ở bước chi phí -> phá sản ngay, chưa tất toán
 var gBust = new GameSession("SV_BUST", "1");
-gBust.Play(new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true });
-Check("Bankruptcy_ImmediateWhenDebtExceeds4B", gBust.State.Outcome == Outcome.Bankrupt && gBust.State.Debt > Balance.DebtLimit && gBust.Rank() == "F");
+var rBust = gBust.Play(new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true });
+Check("Bankruptcy_ImmediateWhenDebtExceeds4B",
+    gBust.State.Outcome == Outcome.Bankrupt && gBust.State.Debt > Balance.DebtLimit && gBust.Rank() == "F" && rBust.Unsettled && rBust.Revenue == 0);
 
 // 4. Investment: Expand sẵn sàng tháng sau, Cold sẵn sàng sau 2 tháng, chặn đầu tư tháng 12
 var gInv = new GameSession("SV_INV", "42");
@@ -75,42 +58,111 @@ Check("Investment_ColdNotReadyInMonth2", !gInv.State.IsColdStorageReady);
 gInv.Play(new Decision { Containers = 1 });
 Check("Investment_ColdReadyInMonth3", gInv.State.Month == 3 && gInv.State.IsColdStorageReady);
 
-var gLate = new GameSession("SV_LATE", "99");
-for (int i = 0; i < 11 && gLate.State.Outcome == Outcome.Playing; i++)
-    gLate.Play(new Decision { Containers = 2, LinkedShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Upfront });
-if (gLate.State.Outcome == Outcome.Playing)
+// Tìm động seed đầu tiên trong 0..999 hoàn tất T12 với Accepted > 0 và ReceivablesAfter > 0 (tránh hardcode seed 20000 bị Bankrupt T12)
+GameSession gLate = null;
+for (int s = 0; s < 1000; s++)
 {
-    Check("Investment_BlockedInMonth12", !gLate.State.CanInvestExpandPlant && !gLate.State.CanInvestColdStorage);
-    var rep12 = gLate.Play(new Decision { Containers = 2, BuyColdStorage = true, ExpandPlant = true });
-    Check("Investment_ZeroCapexInMonth12", Math.Abs(rep12.Capex) < 1e-9);
+    var cand = new GameSession("SV_LATE", s.ToString());
+    for (int i = 0; i < 11 && cand.State.Outcome == Outcome.Playing; i++)
+        cand.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
+    if (cand.State.Outcome == Outcome.Playing && cand.State.Month == 12)
+    {
+        var probe = ReplayCodec.Replay(cand.ReplayCode(), ReplayMode.Draft);
+        var p12 = probe.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment, BuyColdStorage = true, ExpandPlant = true });
+        if (probe.State.Outcome == Outcome.Completed && p12.Accepted > 0 && p12.ReceivablesAfter > 0)
+        {
+            gLate = cand;
+            break;
+        }
+    }
 }
+Check("T12_ReachedAndNotSkipped", gLate != null && gLate.State.Outcome == Outcome.Playing && gLate.State.Month == 12);
+Check("Investment_BlockedInMonth12", !gLate.State.CanInvestExpandPlant && !gLate.State.CanInvestColdStorage);
+var rep12 = gLate.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment, BuyColdStorage = true, ExpandPlant = true });
+Check("Investment_ZeroCapexInMonth12", Math.Abs(rep12.Capex) < 1e-9);
+Check("T12_LastMonthReceivablesNotAutoCollected", rep12.Accepted > 0 && rep12.ReceivablesAfter > 0 && Math.Abs(gLate.State.Receivables - rep12.ReceivablesAfter) < 1e-9);
 
-// 5. Events: Tra cứu theo khóa, không phụ thuộc index
+// 5. Events: Tra cứu theo khóa và phủ đủ 8/8 sự kiện trong 200 seed
 Check("Events_GetByKey_FarmerBreach", Events.GetByKey(Events.FarmerBreachKey).Key == Events.FarmerBreachKey);
 CheckThrows<InvalidOperationException>("Events_GetByKey_RejectUnknown", () => Events.GetByKey("non_existent_event"));
+var seenEvents = new HashSet<string>();
+for (int s = 0; s < 200; s++)
+{
+    var g = new GameSession("EV", s.ToString());
+    while (g.State.Outcome == Outcome.Playing)
+    {
+        var r = g.Play(new Decision { Containers = 2, LinkedShare = 0.5f, RoadShare = 0.5f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
+        if (!string.IsNullOrEmpty(r.EventKey)) seenEvents.Add(r.EventKey);
+    }
+}
+Check("Events_All8TriggeredWithin200Seeds", Events.All.All(e => seenEvents.Contains(e.Key)));
 
-// 6. Revenue: Doanh thu xuất khẩu + tiền hàng dạt khi có container đạt chuẩn
+// 6. Revenue: Ép seed chắc chắn có Accepted > 0
 var gRev = new GameSession("SV_REV", "7");
-var rRev = gRev.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Upfront });
-Check("Revenue_PositiveWhenAccepted", rRev.Accepted == 0 || rRev.Revenue > rRev.Accepted * Balance.OffGradeDump);
+var rRev = gRev.Play(new Decision { Containers = 4, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Upfront });
+Check("Revenue_HasAcceptedAndPositiveExport", rRev.Accepted > 0 && rRev.ExportSales > 0 && rRev.OffGradeRevenue > 0);
 
-// 7. Replay: Kiểm chứng toàn bộ GameStateSnapshot + mọi MonthReportSnapshot & từ chối mã lỗi
-string code = g1.ReplayCode();
-var re = ReplayCodec.Replay(code);
-Check("Replay_FullStateMatch", SnapshotsEqual(g1.State, re.State) && g1.Rank() == re.Rank());
-Check("Replay_AllMonthlyReportsMatch", ReportsEqual(g1.Reports, re.Reports));
+// 7. Replay & Immutability & Bất biến dòng tiền 50 seed
+ReplayAssert.AssertReplayMatches(g1, ReplayMode.Submission);
 Check("Replay_HashLength12Hex", Balance.RulesetHash.Length == 12);
 CheckThrows<FormatException>("Replay_RejectEmpty", () => ReplayCodec.Replay(""));
-CheckThrows<FormatException>("Replay_RejectWrongVersion", () => ReplayCodec.Replay(code.Replace(Balance.RulesetVersion, "v1.0")));
-CheckThrows<FormatException>("Replay_RejectWrongHash", () => ReplayCodec.Replay(code.Replace(Balance.RulesetHash, "DEADBEEF1234")));
+CheckThrows<FormatException>("Replay_RejectWrongVersion", () => ReplayCodec.Replay(g1.ReplayCode().Replace(Balance.RulesetVersion, "v1.0")));
+CheckThrows<FormatException>("Replay_RejectWrongHash", () => ReplayCodec.Replay(g1.ReplayCode().Replace(Balance.RulesetHash, "DEADBEEF1234")));
 CheckThrows<FormatException>("Replay_RejectBadToken", () => ReplayCodec.Replay($"{Balance.RulesetVersion}|{Balance.RulesetHash}|SV|1|3ZF5D00"));
 
 var gZero = new GameSession("001", "001");
 gZero.Play(std);
-var reZero = ReplayCodec.Replay(gZero.ReplayCode());
+var reZero = ReplayCodec.Replay(gZero.ReplayCode(), ReplayMode.Draft);
 Check("Replay_PreservesLeadingZeroIdAndSeed", reZero.StudentId == "001" && reZero.Seed == "001");
 
-// 8. Immutability: History, Reports, Calendar, Events.All không thể bị sửa từ ngoài
+for (int s = 0; s < 50; s++)
+{
+    var g = new GameSession("INV", s.ToString());
+    while (g.State.Outcome == Outcome.Playing)
+    {
+        double prevDebt = g.State.Debt;
+        var r = g.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 0.5f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
+        if (!r.Unsettled)
+        {
+            double lhs = (r.CashAfter + r.ReceivablesAfter - r.DebtAfter) - (r.OpeningCash + r.PriorReceivablesCollected - prevDebt);
+            double rhs = r.Profit - 0.5 * r.Capex;
+            if (Math.Abs(lhs - rhs) >= 1e-9)
+                throw new Exception($"FAIL: CashBridge S{s} M{r.Month} lhs={lhs} rhs={rhs}");
+        }
+    }
+    ReplayAssert.AssertReplayMatches(g, ReplayMode.Submission);
+}
+Check("CashBridge_50SeedsAllMonthsInvariant", true);
+
+// 8. Fixtures check (dung sai chặt 1e-9 với chuỗi double "R" InvariantCulture)
+string fixturePath = LocChecks.ResolveRepoFile("Tools/Tests/Fixtures/replays.txt");
+if (File.Exists(fixturePath))
+{
+    int fc = 0;
+    var ic = System.Globalization.CultureInfo.InvariantCulture;
+    foreach (var raw in File.ReadAllLines(fixturePath))
+    {
+        var line = raw.Trim();
+        if (line.Length == 0 || line.StartsWith("#")) continue;
+        var parts = line.Split('|');
+        // label | v2.3.0 | HASH | ID | SEED | TURNS | outcome | rank | profit_R | cash_R | debt_R | receivables_R | compliance
+        if (parts.Length != 13) throw new Exception("Invalid fixture line (expected 13 fields): " + line);
+        string code = string.Join("|", parts.Skip(1).Take(5));
+        var res = ReplayCodec.VerifySubmission(code);
+        if (!res.IsValid) throw new Exception($"Fixture {parts[0]} invalid: {res.ErrorCode} {res.Message}");
+        var st = res.Session.State;
+        if (st.Outcome.ToString() != parts[6]) throw new Exception($"Fixture {parts[0]} outcome mismatch");
+        if (res.Session.Rank() != parts[7]) throw new Exception($"Fixture {parts[0]} rank mismatch");
+        if (Math.Abs(st.Profit - double.Parse(parts[8], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} profit mismatch");
+        if (Math.Abs(st.Cash - double.Parse(parts[9], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} cash mismatch");
+        if (Math.Abs(st.Debt - double.Parse(parts[10], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} debt mismatch");
+        if (Math.Abs(st.Receivables - double.Parse(parts[11], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} receivables mismatch");
+        if (st.Compliance != int.Parse(parts[12], ic)) throw new Exception($"Fixture {parts[0]} compliance mismatch");
+        fc++;
+    }
+    Check("Fixtures_Canonical10Match", fc == 10);
+}
+
 var hist = g1.GetHistoryCopy();
 hist[0].Containers = 9;
 Check("Immutability_HistoryCopyProtected", g1.GetHistoryCopy()[0].Containers == 3);
@@ -124,4 +176,10 @@ CoreContractTests.Run(
     (name, act) => CheckThrows<FormatException>(name, act),
     (name, act) => CheckThrows<Exception>(name, act));
 
+var locErrors = LocChecks.ValidateFile(LocChecks.ResolveRepoFile("Assets/_Project/Resources/loc.txt"));
+if (locErrors.Count > 0)
+    throw new Exception("FAIL: Loc_ProjectFileValid => " + string.Join("; ", locErrors.Take(10)));
+Check("Loc_ProjectFileValid", true);
+
 Console.WriteLine($"ALL {passed} TESTS PASSED!");
+return 0;
