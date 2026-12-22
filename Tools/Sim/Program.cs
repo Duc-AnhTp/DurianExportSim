@@ -11,13 +11,16 @@ int offset = 0, count = 200;
 string outDir = "out";
 bool assertTargets = false;
 
+var cliIc = CultureInfo.InvariantCulture;
 for (int i = 0; i < args.Length; i++)
 {
-    if (args[i] == "--offset" && i + 1 < args.Length) offset = int.Parse(args[++i]);
-    else if (args[i] == "--count" && i + 1 < args.Length) count = int.Parse(args[++i]);
+    if (args[i] == "--offset" && i + 1 < args.Length) offset = int.Parse(args[++i], NumberStyles.Integer, cliIc);
+    else if (args[i] == "--count" && i + 1 < args.Length) count = int.Parse(args[++i], NumberStyles.Integer, cliIc);
     else if (args[i] == "--out-dir" && i + 1 < args.Length) outDir = args[++i];
     else if (args[i] == "--assert-targets") assertTargets = true;
 }
+if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count), $"--count must be > 0 (got {count})");
+if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset), $"--offset must be >= 0 (got {offset})");
 
 Console.WriteLine($"Mua Vang Simulator — {Balance.RulesetVersion} | RulesetHash (SHA-256): {Balance.RulesetHash} | seeds={offset}..{offset + count - 1}");
 

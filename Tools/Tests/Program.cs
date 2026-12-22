@@ -58,29 +58,27 @@ Check("Investment_ColdNotReadyInMonth2", !gInv.State.IsColdStorageReady);
 gInv.Play(new Decision { Containers = 1 });
 Check("Investment_ColdReadyInMonth3", gInv.State.Month == 3 && gInv.State.IsColdStorageReady);
 
-// Tìm động seed đầu tiên trong 0..999 hoàn tất T12 với Accepted > 0 và ReceivablesAfter > 0 (tránh hardcode seed 20000 bị Bankrupt T12)
-GameSession gLate = null;
-for (int s = 0; s < 1000; s++)
-{
-    var cand = new GameSession("SV_LATE", s.ToString());
-    for (int i = 0; i < 11 && cand.State.Outcome == Outcome.Playing; i++)
-        cand.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
-    if (cand.State.Outcome == Outcome.Playing && cand.State.Month == 12)
-    {
-        var probe = ReplayCodec.Replay(cand.ReplayCode(), ReplayMode.Draft);
-        var p12 = probe.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment, BuyColdStorage = true, ExpandPlant = true });
-        if (probe.State.Outcome == Outcome.Completed && p12.Accepted > 0 && p12.ReceivablesAfter > 0)
-        {
-            gLate = cand;
-            break;
-        }
-    }
-}
-Check("T12_ReachedAndNotSkipped", gLate != null && gLate.State.Outcome == Outcome.Playing && gLate.State.Month == 12);
+// Khóa T12 seed "23" (đã kiểm chứng trên mirror độc lập: Completed, Accepted=2, ReceivablesAfter=2.6183424, PHC=92)
+// Đồng thời kiểm riêng ca phá sản ở T12 (seed "20000": Bankrupt, Unsettled=true, PeakDebt=5.36) — không tìm seed động để né lỗi
+const string T12ValidSeed = "23";
+Console.WriteLine($"T12_SEED={T12ValidSeed}");
+var gLate = new GameSession("SV_LATE", T12ValidSeed);
+for (int i = 0; i < 11; i++)
+    gLate.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
+Check("T12_ReachedAndNotSkipped", gLate.State.Outcome == Outcome.Playing && gLate.State.Month == 12);
 Check("Investment_BlockedInMonth12", !gLate.State.CanInvestExpandPlant && !gLate.State.CanInvestColdStorage);
 var rep12 = gLate.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment, BuyColdStorage = true, ExpandPlant = true });
+Check("T12_CompletedAfterTurn12", gLate.State.Outcome == Outcome.Completed);
 Check("Investment_ZeroCapexInMonth12", Math.Abs(rep12.Capex) < 1e-9);
 Check("T12_LastMonthReceivablesNotAutoCollected", rep12.Accepted > 0 && rep12.ReceivablesAfter > 0 && Math.Abs(gLate.State.Receivables - rep12.ReceivablesAfter) < 1e-9);
+
+var gLateBust = new GameSession("SV_LATE", "20000");
+MonthReportSnapshot repLateBust = null;
+while (gLateBust.State.Outcome == Outcome.Playing)
+    repLateBust = gLateBust.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
+Check("T12_Seed20000_BankruptUnsettledAtMonth12",
+    repLateBust != null && repLateBust.Month == 12 && repLateBust.Unsettled &&
+    gLateBust.State.Outcome == Outcome.Bankrupt && gLateBust.Rank() == "F" && repLateBust.PeakDebt > Balance.DebtLimit);
 
 // 5. Events: Tra cứu theo khóa và phủ đủ 8/8 sự kiện trong 200 seed
 Check("Events_GetByKey_FarmerBreach", Events.GetByKey(Events.FarmerBreachKey).Key == Events.FarmerBreachKey);
@@ -122,46 +120,43 @@ for (int s = 0; s < 50; s++)
     {
         double prevDebt = g.State.Debt;
         var r = g.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 0.5f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
-        if (!r.Unsettled)
-        {
-            double lhs = (r.CashAfter + r.ReceivablesAfter - r.DebtAfter) - (r.OpeningCash + r.PriorReceivablesCollected - prevDebt);
-            double rhs = r.Profit - 0.5 * r.Capex;
-            if (Math.Abs(lhs - rhs) >= 1e-9)
-                throw new Exception($"FAIL: CashBridge S{s} M{r.Month} lhs={lhs} rhs={rhs}");
-        }
+        double lhs = (r.CashAfter + r.ReceivablesAfter - r.DebtAfter) - (r.OpeningCash + r.PriorReceivablesCollected - prevDebt);
+        double rhs = r.Profit - 0.5 * r.Capex;
+        if (Math.Abs(lhs - rhs) >= 1e-9)
+            throw new Exception($"FAIL: CashBridge S{s} M{r.Month} unsettled={r.Unsettled} lhs={lhs} rhs={rhs}");
     }
     ReplayAssert.AssertReplayMatches(g, ReplayMode.Submission);
 }
 Check("CashBridge_50SeedsAllMonthsInvariant", true);
 
-// 8. Fixtures check (dung sai chặt 1e-9 với chuỗi double "R" InvariantCulture)
+// 8. Fixtures check (fail-closed: thiếu hoặc sai fixture bắt buộc fail, dung sai chặt 1e-9 với chuỗi double "R" InvariantCulture)
 string fixturePath = LocChecks.ResolveRepoFile("Tools/Tests/Fixtures/replays.txt");
-if (File.Exists(fixturePath))
+if (!File.Exists(fixturePath))
+    throw new FileNotFoundException("FAIL: Missing canonical fixture file: " + fixturePath);
+
+int fc = 0;
+var ic = System.Globalization.CultureInfo.InvariantCulture;
+foreach (var raw in File.ReadAllLines(fixturePath))
 {
-    int fc = 0;
-    var ic = System.Globalization.CultureInfo.InvariantCulture;
-    foreach (var raw in File.ReadAllLines(fixturePath))
-    {
-        var line = raw.Trim();
-        if (line.Length == 0 || line.StartsWith("#")) continue;
-        var parts = line.Split('|');
-        // label | v2.3.0 | HASH | ID | SEED | TURNS | outcome | rank | profit_R | cash_R | debt_R | receivables_R | compliance
-        if (parts.Length != 13) throw new Exception("Invalid fixture line (expected 13 fields): " + line);
-        string code = string.Join("|", parts.Skip(1).Take(5));
-        var res = ReplayCodec.VerifySubmission(code);
-        if (!res.IsValid) throw new Exception($"Fixture {parts[0]} invalid: {res.ErrorCode} {res.Message}");
-        var st = res.Session.State;
-        if (st.Outcome.ToString() != parts[6]) throw new Exception($"Fixture {parts[0]} outcome mismatch");
-        if (res.Session.Rank() != parts[7]) throw new Exception($"Fixture {parts[0]} rank mismatch");
-        if (Math.Abs(st.Profit - double.Parse(parts[8], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} profit mismatch");
-        if (Math.Abs(st.Cash - double.Parse(parts[9], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} cash mismatch");
-        if (Math.Abs(st.Debt - double.Parse(parts[10], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} debt mismatch");
-        if (Math.Abs(st.Receivables - double.Parse(parts[11], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} receivables mismatch");
-        if (st.Compliance != int.Parse(parts[12], ic)) throw new Exception($"Fixture {parts[0]} compliance mismatch");
-        fc++;
-    }
-    Check("Fixtures_Canonical10Match", fc == 10);
+    var line = raw.Trim();
+    if (line.Length == 0 || line.StartsWith("#")) continue;
+    var parts = line.Split('|');
+    // label | v2.3.0 | HASH | ID | SEED | TURNS | outcome | rank | profit_R | cash_R | debt_R | receivables_R | compliance
+    if (parts.Length != 13) throw new Exception("Invalid fixture line (expected 13 fields): " + line);
+    string code = string.Join("|", parts.Skip(1).Take(5));
+    var res = ReplayCodec.VerifySubmission(code);
+    if (!res.IsValid) throw new Exception($"Fixture {parts[0]} invalid: {res.ErrorCode} {res.Message}");
+    var st = res.Session.State;
+    if (st.Outcome.ToString() != parts[6]) throw new Exception($"Fixture {parts[0]} outcome mismatch");
+    if (res.Session.Rank() != parts[7]) throw new Exception($"Fixture {parts[0]} rank mismatch");
+    if (Math.Abs(st.Profit - double.Parse(parts[8], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} profit mismatch");
+    if (Math.Abs(st.Cash - double.Parse(parts[9], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} cash mismatch");
+    if (Math.Abs(st.Debt - double.Parse(parts[10], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} debt mismatch");
+    if (Math.Abs(st.Receivables - double.Parse(parts[11], ic)) > 1e-9) throw new Exception($"Fixture {parts[0]} receivables mismatch");
+    if (st.Compliance != int.Parse(parts[12], ic)) throw new Exception($"Fixture {parts[0]} compliance mismatch");
+    fc++;
 }
+Check("Fixtures_Canonical10Match", fc == 10);
 
 var hist = g1.GetHistoryCopy();
 hist[0].Containers = 9;

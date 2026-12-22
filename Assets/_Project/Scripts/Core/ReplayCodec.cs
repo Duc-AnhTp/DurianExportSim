@@ -66,6 +66,7 @@ namespace Game.Core
         public static string InspectVersion(string code)
         {
             if (string.IsNullOrEmpty(code) || code.Length > MaxReplayLength) return null;
+            if (char.IsWhiteSpace(code[0]) || char.IsWhiteSpace(code[code.Length - 1])) return null;
             int bar = code.IndexOf('|');
             return bar > 0 ? code.Substring(0, bar) : null;
         }

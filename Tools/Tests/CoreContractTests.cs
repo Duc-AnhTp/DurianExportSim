@@ -52,6 +52,10 @@ public static class CoreContractTests
         var legacy = ReplayCodec.VerifySubmission("v2.2.1|B5647C7D29BA|SV|1|3AP0C00");
         check("VerifySub_RejectLegacyV221", !legacy.IsValid && legacy.ErrorCode == "LEGACY_VERSION_V221");
         check("InspectVersion_LegacyV221", ReplayCodec.InspectVersion("v2.2.1|B5647C7D29BA|SV|1|3AP0C00") == "v2.2.1");
+        var leadingWs = ReplayCodec.VerifySubmission(" v2.2.1|B5647C7D29BA|SV|1|3AP0C00");
+        check("VerifySub_LeadingWhitespaceReportsInvalidWhitespace",
+            ReplayCodec.InspectVersion(" v2.2.1|B5647C7D29BA|SV|1|3AP0C00") == null &&
+            !leadingWs.IsValid && leadingWs.ErrorCode == "INVALID_WHITESPACE");
 
         // --- Task 3: Balance, Events, Models, RulesetHash (Audit #6, #13, #19) ---
         check("Balance_VersionIsV230", Balance.RulesetVersion == "v2.3.0");
@@ -73,6 +77,7 @@ public static class CoreContractTests
             Events.All[4].Key == "rain_damage" && Events.All[4].QualityPenalty == 12 &&
             Events.All[7].Key == "reefer_surge");
         check("Balance_HashDiffersFromV221", Balance.RulesetHash != "B5647C7D29BA" && Balance.RulesetHash.Length == 12);
+        check("Balance_HashMatchesV230Snapshot", Balance.RulesetHash == "42FC9702BF39");
         check("Models_NotesRemoved", typeof(MonthReportSnapshot).GetProperty("Notes") == null);
         check("Models_FourStepFieldsPresent",
             typeof(MonthReportSnapshot).GetProperty("PeakDebt") != null &&
@@ -160,5 +165,56 @@ public static class CoreContractTests
         check("Loc_RejectPlaceholderMismatch", LocChecks.ValidateText("k|Thang {0}|Month {1}|第{0}月", false).Any(e => e.Contains("PLACEHOLDER_MISMATCH")));
         check("Loc_AcceptBomCleanly", LocChecks.ValidateText("\uFEFFk|Thang {0}|Month {0}|第{0}月", false).Count == 0);
         check("Loc_RejectWrongExpandPrice", LocChecks.ValidateText("expand|Xưởng 1,8 tỷ · 4 lên 6 sau 1 tháng|Plant 1.8 B · 4 to 6 next month|扩建18亿越南盾 · 下月从4增至6", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("expand")));
+        check("Loc_RejectEnZhNumericDrift", LocChecks.ValidateText("ev_desc_farmer_breach|Giá mua tăng 9%.|Buy price rises 8%.|采购价上涨8%。", true).Count(e => e.Contains("NUMERIC_DRIFT") && e.Contains("ev_desc_farmer_breach")) == 2);
+        check("Loc_RejectZhBareYi", LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库24亿越南盾", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
+
+        // --- LocChecks file hygiene (BOM / CRLF / trailing LF) ---
+        string tmpDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MuaVangUnitTests-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(tmpDir);
+        try
+        {
+            string bomLoc = System.IO.Path.Combine(tmpDir, "bom_loc.txt");
+            System.IO.File.WriteAllBytes(bomLoc, new byte[] { 0xEF, 0xBB, 0xBF }.Concat(System.Text.Encoding.UTF8.GetBytes("k|a|b|c\r\n")).ToArray());
+            var bomErrs = LocChecks.ValidateFile(bomLoc, false);
+            check("Loc_FileRejectsBomAndCrlf", bomErrs.Any(e => e.Contains("ENCODING_BOM")) && bomErrs.Any(e => e.Contains("LINE_ENDING_CRLF")));
+
+            string noLfLoc = System.IO.Path.Combine(tmpDir, "nolf_loc.txt");
+            System.IO.File.WriteAllBytes(noLfLoc, System.Text.Encoding.UTF8.GetBytes("k|a|b|c"));
+            check("Loc_FileRejectsMissingTrailingLf", LocChecks.ValidateFile(noLfLoc, false).Any(e => e.Contains("MISSING_TRAILING_LF")));
+
+            // --- TeacherVerifyCli: BOM, quoted CSV, InvariantCulture, Unsettled ---
+            var parsed = TeacherVerifyCli.ParseCsvRow("\"001\",\"1\",\"v2.3.0|HASH|001|1|1AF0D00\"");
+            check("TeacherCli_ParseQuotedCsv", parsed != null && parsed.Count == 3 && parsed[0] == "001" && parsed[2].StartsWith("v2.3.0|"));
+            check("TeacherCli_RejectUnclosedQuote", TeacherVerifyCli.ParseCsvRow("\"001,1,bad") == null);
+
+            string bustCode = $"{Balance.RulesetVersion}|{Balance.RulesetHash}|001|1|5AP0D11";
+            string csvPath = System.IO.Path.Combine(tmpDir, "batch.csv");
+            var csvBytes = new byte[] { 0xEF, 0xBB, 0xBF }
+                .Concat(System.Text.Encoding.UTF8.GetBytes($"\"student_id\",\"seed\",\"replay_code\"\n\"001\",\"1\",\"{bustCode}\"\n"))
+                .ToArray();
+            System.IO.File.WriteAllBytes(csvPath, csvBytes);
+            var origOut = Console.Out;
+            var sw = new System.IO.StringWriter();
+            int exit;
+            try
+            {
+                Console.SetOut(sw);
+                exit = TeacherVerifyCli.RunIfRequested(new[] { "--verify-batch", csvPath });
+            }
+            finally
+            {
+                Console.SetOut(origOut);
+            }
+            string cliOut = sw.ToString();
+            check("TeacherCli_BomQuotedBatchValidWithUnsettledAndInvariant",
+                exit == 0 &&
+                cliOut.Contains("BATCH_SUMMARY: valid=1 invalid=0") &&
+                cliOut.Contains("Profit=-12.5650") &&
+                cliOut.Contains("Unsettled=True"));
+        }
+        finally
+        {
+            if (System.IO.Directory.Exists(tmpDir)) System.IO.Directory.Delete(tmpDir, true);
+        }
     }
 }

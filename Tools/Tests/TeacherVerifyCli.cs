@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using Game.Core;
 
 public static class TeacherVerifyCli
@@ -32,18 +35,19 @@ public static class TeacherVerifyCli
                 return 2;
             }
             int valid = 0, invalid = 0;
-            var lines = File.ReadAllLines(args[1]);
+            var lines = File.ReadAllLines(args[1], Encoding.UTF8);
             for (int i = 0; i < lines.Length; i++)
             {
-                var line = lines[i].Trim();
-                if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("student_id,", StringComparison.OrdinalIgnoreCase)) continue;
-                var cols = line.Split(',');
-                if (cols.Length < 3)
+                var line = (i == 0 ? lines[i].TrimStart('\uFEFF') : lines[i]).Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                var cols = ParseCsvRow(line);
+                if (cols == null || cols.Count < 3)
                 {
                     invalid++;
                     Console.WriteLine($"INVALID | line={i + 1} | BAD_CSV_ROW");
                     continue;
                 }
+                if (i == 0 && string.Equals(cols[0].Trim(), "student_id", StringComparison.OrdinalIgnoreCase)) continue;
                 var res = ReplayCodec.VerifySubmission(cols[2].Trim(), cols[0].Trim(), cols[1].Trim());
                 PrintResult($"line={i + 1}", res);
                 if (res.IsValid) valid++; else invalid++;
@@ -53,6 +57,40 @@ public static class TeacherVerifyCli
         }
 
         return -1;
+    }
+
+    public static List<string> ParseCsvRow(string line)
+    {
+        var cols = new List<string>();
+        var sb = new StringBuilder();
+        bool inQuotes = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            char c = line[i];
+            if (inQuotes)
+            {
+                if (c == '"')
+                {
+                    if (i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i++; }
+                    else inQuotes = false;
+                }
+                else sb.Append(c);
+            }
+            else if (c == '"')
+            {
+                if (sb.Length != 0) return null;
+                inQuotes = true;
+            }
+            else if (c == ',')
+            {
+                cols.Add(sb.ToString());
+                sb.Clear();
+            }
+            else sb.Append(c);
+        }
+        if (inQuotes) return null;
+        cols.Add(sb.ToString());
+        return cols;
     }
 
     static string GetOpt(string[] args, string flag)
@@ -70,11 +108,20 @@ public static class TeacherVerifyCli
             Console.WriteLine($"INVALID | {label} | Code={res.ErrorCode} | Version={res.DetectedVersion ?? "?"} | {res.Message}");
             return;
         }
+        var ic = CultureInfo.InvariantCulture;
         var s = res.Session.State;
         double peak = 0;
+        bool lastUnsettled = false;
         for (int i = 0; i < res.Session.Reports.Count; i++)
-            if (res.Session.Reports[i].PeakDebt > peak) peak = res.Session.Reports[i].PeakDebt;
+        {
+            var r = res.Session.Reports[i];
+            if (r.PeakDebt > peak) peak = r.PeakDebt;
+            if (i == res.Session.Reports.Count - 1) lastUnsettled = r.Unsettled;
+        }
 
-        Console.WriteLine($"VALID | {label} | ID={res.Session.StudentId} | Seed={res.Session.Seed} | Outcome={s.Outcome} | Rank={res.Session.Rank()} | Months={res.Session.Reports.Count} | Profit={s.Profit:0.0000} | Cash={s.Cash:0.0000} | Rec={s.Receivables:0.0000} | Debt={s.Debt:0.0000} | PeakDebt={peak:0.0000} | PHC={s.Compliance}");
+        Console.WriteLine(string.Format(ic,
+            "VALID | {0} | ID={1} | Seed={2} | Outcome={3} | Rank={4} | Months={5} | Profit={6:0.0000} | Cash={7:0.0000} | Rec={8:0.0000} | Debt={9:0.0000} | PeakDebt={10:0.0000} | PHC={11} | Unsettled={12}",
+            label, res.Session.StudentId, res.Session.Seed, s.Outcome, res.Session.Rank(),
+            res.Session.Reports.Count, s.Profit, s.Cash, s.Receivables, s.Debt, peak, s.Compliance, lastUnsettled));
     }
 }
