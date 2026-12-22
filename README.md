@@ -15,7 +15,10 @@ Mô phỏng giáo dục điều hành xuất khẩu sầu riêng **12 tháng** t
 - Đặc tả & kế hoạch: `docs/superpowers/specs/` và `docs/superpowers/plans/2026-12-23-mua-vang-release.md`.
 - Hướng dẫn người chơi / phòng máy: [HUONG-DAN.txt](HUONG-DAN.txt).
 - Biên bản môi trường & WDAC: [QA/EnvBaseline.md](QA/EnvBaseline.md).
+- Báo cáo cân bằng & `noExpand`: [QA/BalanceReport-v2.3.0.md](QA/BalanceReport-v2.3.0.md).
+- Quy trình dựng scene TMP & build Unity: [QA/UnitySetupRunbook.md](QA/UnitySetupRunbook.md).
 - Ma trận kiểm thử & Go/No-Go: [QA/Matrix.csv](QA/Matrix.csv), [QA/ReleaseChecklist.md](QA/ReleaseChecklist.md), [QA/RollbackRunbook.md](QA/RollbackRunbook.md).
+- CI `.NET 8` fail-closed: `.github/workflows/dotnet-ci.yml`.
 
 ## Lệnh kiểm thử & kiểm mã giảng viên (`.NET 8`)
 ```powershell

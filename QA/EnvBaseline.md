@@ -1,7 +1,7 @@
 # Biên bản Môi trường Thực tế (`QA/EnvBaseline.md`)
 
 **Ngày kiểm:** 2026-12-23  
-**Commit nền:** `e24698d98918e33adaa95943edc54f78b5ff28de` (nhánh `Duc-AnhTp/docs-mua-vang-release`, gốc từ `1595fa1b6be7182eca566f65b04088953a06890d` `v2.2.1`)
+**Commit nền:** `9d6011a4f5d56abd2933496c860588a578137b53` (đang thực hiện vòng 2 sửa review trên nhánh `Duc-AnhTp/docs-mua-vang-release`, gốc từ `1595fa1b6be7182eca566f65b04088953a06890d` `v2.2.1`)
 
 ## 1. Công cụ đã kiểm chứng trên máy
 
@@ -26,6 +26,9 @@
 - **Không** đổi `TargetFramework` của `Tools/Tests/Tests.csproj` và `Tools/Sim/Sim.csproj` khỏi `net8.0` trong repo chính.
 - Mọi kết quả test/sim C# chạy trong phiên này dùng project tạm `net10.0` ngoài repo (trong thư mục scratch) trỏ thẳng vào mã nguồn thật `Assets/_Project/Scripts/Core/*.cs` và `Tools/**/*.cs`, gọi qua `dotnet exec` (host `dotnet.exe` hợp lệ của Microsoft). Phải ghi chú rõ `verified on C# (dotnet 10.0.404 / net10.0 host), PENDING .NET 8 SDK verification`.
 - Không tạo `global.json` ép `8.0.400` khi máy chưa có SDK 8 (tránh khóa chết các lệnh kiểm biên dịch). Mẫu `global.json` đề xuất khi cài SDK 8 được lưu ở mục 3 bên dưới.
+
+- GitHub Actions workflow `.github/workflows/dotnet-ci.yml` đã sẵn sàng (fail-closed, `warnaserror`, `Tools/Tests` + `Tools/Sim` + `TeacherVerifyCli` smoke + artifact SHA-256). **Chưa chạy trên GitHub Actions** (cấm tự push/PR khi chưa có lệnh Chủ).
+- `Tools/Tests/Fixtures/replays.txt` đã tạo đủ 10 fixture từ nguồn kỳ vọng độc lập (Python IEEE-754 mirror đặc tả `v2.3.0`, `RulesetHash = 42FC9702BF39`); **chưa kiểm chéo trên C# `.NET 8` / Unity Editor / Player**.
 
 ## 3. Hành động cần IT / Chủ thực hiện khi cấp máy build chính thức
 
