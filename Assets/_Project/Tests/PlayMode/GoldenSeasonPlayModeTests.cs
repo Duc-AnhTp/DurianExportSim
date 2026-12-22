@@ -3,6 +3,7 @@ using System.Reflection;
 using Game.Core;
 using Game.UI;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
@@ -22,7 +23,7 @@ namespace Game.Tests.PlayMode
             Localization.Reload();
             _root = new GameObject("GameRoot_Test");
             _view = _root.AddComponent<GoldenSeasonView>();
-            yield return null; // cho phép Start() chạy
+            yield return null;
         }
 
         [UnityTearDown]
@@ -41,22 +42,25 @@ namespace Game.Tests.PlayMode
             typeof(GoldenSeasonView).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)?.Invoke(_view, null);
 
         [UnityTest]
-        public IEnumerator EventSystem_SingleInstanceWithInputModule()
+        public IEnumerator EventSystem_SingleInstanceWithInputModule_AndNoDebugView()
         {
             var all = Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             Assert.AreEqual(1, all.Length);
             Assert.NotNull(all[0].GetComponent<BaseInputModule>());
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Assert.AreEqual(0, Object.FindObjectsByType<DebugGameView>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length);
+#endif
             yield return null;
         }
 
         [UnityTest]
-        public IEnumerator TopLangBar_HeightAtLeast44_AndNoDuplicateStartLangs()
+        public IEnumerator TopLangBar_HeightAtLeast44_AndAboveAllOverlays_NoDuplicateStartLangs()
         {
             var bar = GetField<GameObject>("_langBarGlobal");
             Assert.NotNull(bar);
-            var rt = bar.GetComponent<RectTransform>();
-            Assert.GreaterOrEqual(rt.rect.height, 44f, "TopLangBar phải cao >= 44px");
-            Assert.IsNull(GameObject.Find("StartLangs"), "Không được còn thanh StartLangs trùng lặp");
+            Assert.GreaterOrEqual(bar.GetComponent<RectTransform>().rect.height, 44f);
+            Assert.IsNull(GameObject.Find("StartLangs"));
+            Assert.AreEqual(bar.transform.parent.childCount - 1, bar.transform.GetSiblingIndex());
             yield return null;
         }
 
@@ -68,80 +72,174 @@ namespace Game.Tests.PlayMode
             Assert.GreaterOrEqual(UITheme.ContrastRatio(UITheme.Cyan, UITheme.CardElevated), 4.5f);
             Assert.GreaterOrEqual(UITheme.ContrastRatio(UITheme.TextMuted, UITheme.BgDeep), 4.5f);
 
-            GetField<InputField>("_idInput").text = "001";
-            GetField<InputField>("_seedInput").text = "23";
-            Invoke("OnStartGame");
+            _view.StartSession("001", "23", gradedMode: false);
             yield return null;
 
             var btnCold = GetField<Button>("_btnCold");
-            var titleCold = GetField<Text>("_txtCold");
-            var statusCold = GetField<Text>("_txtColdStatus");
+            var titleCold = GetField<TextMeshProUGUI>("_txtCold");
+            var statusCold = GetField<TextMeshProUGUI>("_txtColdStatus");
             btnCold.onClick.Invoke();
             yield return null;
 
             var bg = btnCold.GetComponent<Image>().color;
-            Assert.GreaterOrEqual(UITheme.ContrastRatio(titleCold.color, bg), 4.5f, "Tên nút đầu tư khi chọn phải đạt WCAG AA");
-            Assert.GreaterOrEqual(UITheme.ContrastRatio(statusCold.color, bg), 4.5f, "Trạng thái nút đầu tư khi chọn phải đạt WCAG AA");
+            Assert.GreaterOrEqual(UITheme.ContrastRatio(titleCold.color, bg), 4.5f);
+            Assert.GreaterOrEqual(UITheme.ContrastRatio(statusCold.color, bg), 4.5f);
+
+            // Kiểm live trạng thái isReady (EmeraldDark) sau khi UpdateInvestCard render
+            typeof(GoldenSeasonView).GetMethod("UpdateInvestCard", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new object[] { btnCold, titleCold, statusCold, true, 1, false, false });
+            var readyBg = btnCold.GetComponent<Image>().color;
+            Assert.GreaterOrEqual(UITheme.ContrastRatio(titleCold.color, readyBg), 4.5f);
+            Assert.GreaterOrEqual(UITheme.ContrastRatio(statusCold.color, readyBg), 4.5f);
         }
 
         [UnityTest]
-        public IEnumerator EndModal_ReTranslatesOnLanguageSwitch()
+        public IEnumerator TopHud_BadgesAndHelp_DoNotOverlapTopLangBar()
         {
-            GetField<InputField>("_idInput").text = "FXB2";
-            GetField<InputField>("_seedInput").text = "1";
-            Invoke("OnStartGame");
+            var langBar = GetField<GameObject>("_langBarGlobal").GetComponent<RectTransform>();
+            var ovl = GetField<GameObject>("_badgeOverload").GetComponent<RectTransform>();
+            var red = GetField<GameObject>("_badgeRedLane").GetComponent<RectTransform>();
+            var hud = langBar.parent.Find("Dashboard/TopHUD") as RectTransform;
+            var help = hud.Find("BtnHudHelp") as RectTransform;
+            ovl.gameObject.SetActive(true);
+            red.gameObject.SetActive(true);
+            Canvas.ForceUpdateCanvases();
             yield return null;
 
+            Rect WorldRect(RectTransform rt)
+            {
+                var c = new Vector3[4];
+                rt.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+            Assert.IsFalse(WorldRect(red).Overlaps(WorldRect(ovl)));
+            Assert.IsFalse(WorldRect(ovl).Overlaps(WorldRect(help)));
+            Assert.IsFalse(WorldRect(help).Overlaps(WorldRect(langBar)));
+            Assert.IsFalse(WorldRect(ovl).Overlaps(WorldRect(langBar)));
+        }
+
+        [UnityTest]
+        public IEnumerator CloseMonth_DoubleSubmitLocked_OpensMonthReportFirst()
+        {
+            _view.StartSession("001", "23", gradedMode: false);
+            _view.SetContainersForTest(2);
+            yield return null;
+
+            _view.TryCloseMonth();
+            _view.TryCloseMonth();
+            yield return null;
+
+            Assert.AreEqual(1, _view.CompletedMonthsCount);
+            Assert.IsTrue(_view.IsMonthReportVisible);
+            Assert.IsFalse(_view.IsEndGameVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator RiskConfirm_TriggersOnStress_CancelPreservesMonth()
+        {
+            _view.StartSession("FXB2", "1", gradedMode: false);
             var d = new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true };
             typeof(GoldenSeasonView).GetField("_d", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_view, d);
-            Invoke("OnCloseMonth");
+            _view.TryCloseMonth();
             yield return null;
 
-            Assert.IsTrue(GetField<GameObject>("_endModal").activeSelf);
-            var endStats = GetField<Text>("_endStats").text;
-            Assert.IsTrue(endStats.Contains(Balance.RulesetVersion));
-            Assert.IsTrue(endStats.Contains(Balance.RulesetHash));
+            Assert.IsTrue(_view.IsRiskConfirmVisible);
+            Assert.AreEqual(0, _view.CompletedMonthsCount);
 
-            var titleVi = GetField<Text>("_endTitle").text;
+            var risk = GetField<RiskConfirmPopup>("_riskConfirm");
+            risk.Cancel();
+            yield return null;
+
+            Assert.IsFalse(_view.IsRiskConfirmVisible);
+            Assert.AreEqual(0, _view.CompletedMonthsCount);
+
+            _view.TryCloseMonth();
+            risk.Confirm();
+            yield return null;
+
+            Assert.AreEqual(1, _view.CompletedMonthsCount);
+            Assert.IsTrue(_view.IsMonthReportVisible);
+            var mr = GetField<MonthReportView>("_monthReport");
+            Assert.IsTrue(mr.RenderedLedgerText.Contains(Localization.T("unsettled")));
+        }
+
+        [UnityTest]
+        public IEnumerator EndGameView_NonScrolling_RichTextOff_LiveRelocalization()
+        {
+            _view.StartSession("FXB2", "1", gradedMode: true);
+            var d = new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true };
+            typeof(GoldenSeasonView).GetField("_d", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_view, d);
+            _view.TryCloseMonth();
+            GetField<RiskConfirmPopup>("_riskConfirm").Confirm();
+            yield return null;
+
+            var mr = GetField<MonthReportView>("_monthReport");
+            typeof(MonthReportView).GetMethod("CloseAndContinue", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(mr, null);
+            yield return null;
+
+            var end = GetField<EndGameView>("_endGame");
+            Assert.IsTrue(end.IsOpen);
+            Assert.IsFalse(end.HasVerticalScrollOnSubmissionCard);
+            Assert.IsFalse(end.ReplayField.richText);
+            Assert.IsTrue(end.SubmissionCardText.Contains("FXB2"));
+            Assert.IsTrue(end.SubmissionCardText.Contains(Balance.RulesetVersion));
+            Assert.IsTrue(end.SubmissionCardText.Contains(Balance.RulesetHash));
+
+            var titleVi = end.TitleText;
             Localization.Current = Lang.EN;
             Invoke("RefreshLocalization");
-            var titleEn = GetField<Text>("_endTitle").text;
+            var titleEn = end.TitleText;
             Localization.Current = Lang.ZH;
             Invoke("RefreshLocalization");
-            var titleZh = GetField<Text>("_endTitle").text;
+            var titleZh = end.TitleText;
 
             Assert.AreNotEqual(titleVi, titleEn);
             Assert.AreNotEqual(titleEn, titleZh);
-            Assert.AreEqual(Localization.T("copy_code"), GetField<Text>("_endCopyBtnTxt").text);
+            Assert.AreEqual(Localization.T("copy_code"), end.CopyButtonText);
         }
 
         [UnityTest]
-        public IEnumerator StartError_ReTranslatesOnLanguageSwitch()
+        public IEnumerator HelpPopup_FourCardsAndSkip_StartErrorRelocalizes()
         {
-            GetField<InputField>("_idInput").text = "";
-            Invoke("OnStartGame");
-            var errVi = GetField<Text>("_startErrorText").text;
-            Assert.IsNotEmpty(errVi);
+            var help = GetField<HelpPopup>("_helpPopup");
+            bool done = false;
+            help.ShowOnboarding(() => done = true);
+            Assert.IsTrue(help.IsOpen);
+            Assert.AreEqual(0, help.CurrentIndex);
+            help.ClickSkipForTest();
+            Assert.IsTrue(done);
+            Assert.IsFalse(help.IsOpen);
 
+            GetField<TMP_InputField>("_idInput").text = "";
+            Invoke("OnStartGame");
+            var errVi = GetField<TextMeshProUGUI>("_startErrorText").text;
+            Assert.IsNotEmpty(errVi);
             Localization.Current = Lang.EN;
             Invoke("RefreshLocalization");
-            var errEn = GetField<Text>("_startErrorText").text;
-            Assert.AreNotEqual(errVi, errEn);
+            Assert.AreNotEqual(errVi, GetField<TextMeshProUGUI>("_startErrorText").text);
             yield return null;
         }
 
         [UnityTest]
-        public IEnumerator ForecastOnly_DoesNotRebuildSparkline()
+        public IEnumerator ForecastOnly_ShowsOverloadSimultaneously_NoSparklineRebuild()
         {
-            GetField<InputField>("_idInput").text = "SV1";
-            GetField<InputField>("_seedInput").text = "23";
-            Invoke("OnStartGame");
+            _view.StartSession("SV1", "23", gradedMode: false);
+            _view.SetContainersForTest(5);
             yield return null;
 
+            Assert.IsTrue(_view.ForecastWarningText.Contains(Localization.T("est_warn_load")));
             var chart = GetField<SparklineChart>("_chart");
             int before = chart.RebuildVersion;
-            Invoke("RefreshForecastOnly");
+            _view.RefreshForecastOnly();
             Assert.AreEqual(before, chart.RebuildVersion);
+        }
+
+        [Test]
+        public void FormatThreshold_Shows4DecimalsNearBoundary()
+        {
+            Assert.AreEqual("3.9990", GoldenSeasonView.FormatThresholdNumber(3.999, 4.0));
+            Assert.AreEqual("4.0000", GoldenSeasonView.FormatThresholdNumber(4.0, 4.0));
+            Assert.AreEqual("2.50", GoldenSeasonView.FormatThresholdNumber(2.5, 4.0));
         }
     }
 }

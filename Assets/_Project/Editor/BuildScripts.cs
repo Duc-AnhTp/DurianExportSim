@@ -23,6 +23,7 @@ namespace Game.EditorTools
         public static void BuildWin64Mono()
         {
             ValidateSceneGate();
+            ProjectSetupValidator.ValidateBeforeBuild();
             GlyphCheck.VerifyOrThrow();
             FixtureVerifier.VerifyOrThrow();
 
@@ -53,6 +54,7 @@ namespace Game.EditorTools
         public static void BuildWebGL()
         {
             ValidateSceneGate();
+            ProjectSetupValidator.ValidateBeforeBuild();
             GlyphCheck.VerifyOrThrow();
             FixtureVerifier.VerifyOrThrow();
 

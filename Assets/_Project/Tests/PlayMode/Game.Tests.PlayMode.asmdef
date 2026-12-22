@@ -5,6 +5,7 @@
         "Game.Core",
         "Game.UI",
         "UnityEngine.UI",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
