@@ -25,6 +25,7 @@ namespace Game.UI
         GameObject _endModal;
         GameObject _langBarGlobal;
         bool _isSubmitting;
+        string _startErrorKey;
         Text _startErrorText;
 
         // Start screen inputs
@@ -88,10 +89,10 @@ namespace Game.UI
             }
         }
 
-        // Kiểm tra cả EventSystem lẫn InputModule để tránh liệt nút trên New Input System
+        // Kiểm tra cả EventSystem lẫn InputModule để tránh liệt nút trên New Input System (tương thích Unity 2022.2+ / Unity 6)
         void EnsureEventSystem()
         {
-            var es = FindObjectOfType<EventSystem>();
+            var es = FindFirstObjectByType<EventSystem>();
             if (es == null)
             {
                 var go = new GameObject("EventSystem", typeof(EventSystem));
@@ -138,7 +139,7 @@ namespace Game.UI
         {
             _langBarGlobal = new GameObject("TopLangBar", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             _langBarGlobal.transform.SetParent(root, false);
-            SetRect(_langBarGlobal, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-236, -54), new Vector2(-24, -18));
+            SetRect(_langBarGlobal, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-264, -62), new Vector2(-24, -18));
             var lrl = _langBarGlobal.GetComponent<HorizontalLayoutGroup>();
             lrl.spacing = 6; lrl.childForceExpandWidth = true; lrl.childForceExpandHeight = true;
             _langButtons.Clear();
@@ -149,7 +150,6 @@ namespace Game.UI
                 {
                     Current = captured;
                     RefreshLocalization();
-                    RefreshDashboard();
                 });
                 _langButtons.Add(btn);
             }
@@ -385,17 +385,6 @@ namespace Game.UI
             var card = CreatePanel(_startOverlay.transform, "StartCard", UITheme.PanelBg, true);
             SetRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340, -270), new Vector2(340, 270));
 
-            var lRow = new GameObject("StartLangs", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            lRow.transform.SetParent(card.transform, false);
-            SetRect(lRow, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-210, -52), new Vector2(-24, -20));
-            var h = lRow.GetComponent<HorizontalLayoutGroup>();
-            h.spacing = 6; h.childForceExpandWidth = true; h.childForceExpandHeight = true;
-            foreach (Lang l in Enum.GetValues(typeof(Lang)))
-            {
-                Lang captured = l;
-                CreateButton(lRow.transform, l.ToString(), UITheme.CardBg, UITheme.TextPrimary, 13, () => { Current = captured; RefreshLocalization(); });
-            }
-
             _startTitle = CreateText(card.transform, "", 32, FontStyle.Bold, UITheme.Gold, TextAnchor.MiddleCenter);
             SetRect(_startTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -124), new Vector2(-24, -68));
             _startSub = CreateText(card.transform, "", 16, FontStyle.Normal, UITheme.TextMuted, TextAnchor.MiddleCenter);
@@ -510,15 +499,18 @@ namespace Game.UI
             var idErr = TokenValidation.ValidateStudentId(_idInput.text);
             if (idErr != TokenError.None)
             {
-                _startErrorText.text = T(idErr == TokenError.Empty ? "input_error_empty" : idErr == TokenError.TooLong ? "input_error_too_long" : "id_invalid");
+                _startErrorKey = idErr == TokenError.Empty ? "input_error_empty" : idErr == TokenError.TooLong ? "input_error_too_long" : "id_invalid";
+                _startErrorText.text = T(_startErrorKey);
                 return;
             }
             var seedErr = TokenValidation.ValidateSeed(_seedInput.text);
             if (seedErr != TokenError.None)
             {
-                _startErrorText.text = T(seedErr == TokenError.Empty ? "input_error_empty" : seedErr == TokenError.TooLong ? "input_error_too_long" : "seed_invalid");
+                _startErrorKey = seedErr == TokenError.Empty ? "input_error_empty" : seedErr == TokenError.TooLong ? "input_error_too_long" : "seed_invalid";
+                _startErrorText.text = T(_startErrorKey);
                 return;
             }
+            _startErrorKey = null;
             _startErrorText.text = "";
             _isSubmitting = false;
             _game = new GameSession(_idInput.text, _seedInput.text);
@@ -573,9 +565,20 @@ namespace Game.UI
 
         void ShowEndModal()
         {
+            _endModal.SetActive(true);
+            RefreshEndModalText();
+        }
+
+        void RefreshEndModalText()
+        {
+            if (_game == null || _endModal == null || !_endModal.activeSelf) return;
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
             var s = _game.State;
             string rank = _game.Rank();
-            _endModal.SetActive(true);
+            double peakDebt = 0;
+            for (int i = 0; i < _game.Reports.Count; i++)
+                if (_game.Reports[i].PeakDebt > peakDebt) peakDebt = _game.Reports[i].PeakDebt;
+
             _endTitle.text = T("end_title");
             _endOutcome.text = T(s.Outcome.ToString());
             _endOutcome.color = s.Outcome == Outcome.Completed ? UITheme.Emerald : UITheme.CrimsonText;
@@ -583,11 +586,12 @@ namespace Game.UI
             _endRankCircle.color = rank == "S" ? UITheme.Gold : rank == "A" ? UITheme.Emerald : rank == "B" ? UITheme.Cyan : rank == "C" ? UITheme.Amber : UITheme.Crimson;
             _endRankComment.text = T("rank_" + rank);
             _endStats.supportRichText = false;
-            _endStats.text = $"{T("student_id")}: {_game.StudentId}   |   {T("seed_badge_label")}: {_game.Seed}\n" +
-                             $"{T("profit")}: {FormatThresholdNumber(s.Profit, Balance.WinProfitThreshold)} {T("unit_bil")}   |   {T("cash")}: {s.Cash:0.00} {T("unit_bil")}   |   {T("compliance")}: {s.Compliance}/100";
+            _endStats.text = $"{T("student_id")}: {_game.StudentId}   |   {T("seed_badge_label")}: {_game.Seed}   |   {Balance.RulesetVersion} ({Balance.RulesetHash})\n" +
+                             $"{T("profit")}: {FormatThresholdNumber(s.Profit, Balance.WinProfitThreshold)} {T("unit_bil")}   |   {T("cash")}: {s.Cash.ToString("0.00", ic)} {T("unit_bil")}   |   {T("receivable")}: {s.Receivables.ToString("0.00", ic)} {T("unit_bil")}\n" +
+                             $"{T("debt")}: {s.Debt.ToString("0.00", ic)}   |   {T("peak")}: {FormatThresholdNumber(peakDebt, Balance.DebtLimit)} {T("unit_bil")}   |   {T("compliance")}: {s.Compliance}/100";
             _endReplayTitle.text = T("replay_title");
             _endReplayCode.text = _game.ReplayCode();
-            _endCopyBtnTxt.text = T("copy_code");
+            if (_copiedTimer <= 0f) _endCopyBtnTxt.text = T("copy_code");
             _endRestartBtnTxt.text = T("restart");
         }
 
@@ -600,6 +604,8 @@ namespace Game.UI
             _seedHint.text = T("seed_hint");
             _startBtnText.text = T("start");
             _randBtnText.text = T("random_seed");
+            if (_startErrorText != null)
+                _startErrorText.text = string.IsNullOrEmpty(_startErrorKey) ? "" : T(_startErrorKey);
 
             _hudTitle.text = T("game_title");
             _kpiCashLbl.text = T("cash");
@@ -633,7 +639,14 @@ namespace Game.UI
             _ldgHistoryTitle.text = T("history_title");
 
             for (int i = 0; i < _langButtons.Count; i++)
-                _langButtons[i].GetComponent<Image>().color = (int)Current == i ? UITheme.Gold : UITheme.CardBg;
+            {
+                bool active = (int)Current == i;
+                _langButtons[i].GetComponent<Image>().color = active ? UITheme.Gold : UITheme.CardBg;
+                _langButtons[i].GetComponentInChildren<Text>().color = active ? UITheme.TextDark : UITheme.TextPrimary;
+            }
+
+            if (_game != null) RefreshDashboard();
+            RefreshEndModalText();
         }
 
         void RefreshDashboard()
@@ -649,11 +662,12 @@ namespace Game.UI
                 else _monthPills[i].color = UITheme.BorderSubtle;
             }
 
-            _kpiCashVal.text = $"{s.Cash:0.00} {T("unit_bil")}";
-            _kpiDebtVal.text = F("debt_limit_fmt", s.Debt);
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            _kpiCashVal.text = $"{s.Cash.ToString("0.00", ic)} {T("unit_bil")}";
+            _kpiDebtVal.text = string.Format(ic, T("debt_limit_fmt"), s.Debt);
             _kpiDebtVal.color = s.Debt > 2.8 ? UITheme.CrimsonText : s.Debt > 1.5 ? UITheme.Amber : UITheme.TextPrimary;
-            _kpiRecVal.text = $"{s.Receivables:0.00} {T("unit_bil")}";
-            _kpiProfitVal.text = $"{s.Profit:+0.00;-0.00;0.00} {T("unit_bil")}";
+            _kpiRecVal.text = $"{s.Receivables.ToString("0.00", ic)} {T("unit_bil")}";
+            _kpiProfitVal.text = $"{s.Profit.ToString("+0.00;-0.00;0.00", ic)} {T("unit_bil")}";
             _kpiProfitVal.color = s.Profit >= Balance.WinProfitThreshold ? UITheme.Emerald : s.Profit >= 0 ? UITheme.Gold : UITheme.CrimsonText;
 
             SetMeter(_lblCompliance, _barCompliance, T("compliance"), s.Compliance, s.Compliance < 50 ? UITheme.Crimson : s.Compliance < 75 ? UITheme.Amber : UITheme.Emerald);
@@ -663,13 +677,12 @@ namespace Game.UI
             SetMeter(_lblLoad, _barLoad, T("load"), Mathf.Min(130, s.Load), s.Load > 100 ? UITheme.Amber : UITheme.Cyan, 130f);
 
             _badgeRedLane.SetActive(s.Compliance < 50);
-            _badgeOverload.SetActive(_d.Containers > s.Capacity);
 
             var m = Balance.Calendar[Mathf.Clamp(s.Month - 1, 0, Balance.Months - 1)];
             _mktNews.text = T("news_m" + s.Month);
-            _mktPrice.text = $"{T("price")}:  {m.Buy:0.00} → {m.Sell:0.00} {T("unit_bil")}";
+            _mktPrice.text = $"{T("price")}:  {m.Buy.ToString("0.00", ic)} → {m.Sell.ToString("0.00", ic)} {T("unit_bil")}";
             _mktBorder.text = $"{T("border")}:  {F("days_fmt", m.BorderDays)}";
-            _mktRisk.text = $"{T("risk")}:  {m.Risk:P0}";
+            _mktRisk.text = $"{T("risk")}:  {m.Risk.ToString("P0", ic)}";
 
             if (_lastReport != null && !string.IsNullOrEmpty(_lastReport.EventKey))
             {
@@ -703,16 +716,16 @@ namespace Game.UI
             if (_lastReport != null)
             {
                 string sign = _lastReport.Profit >= 0 ? "+" : "";
-                string delayTxt = (_lastReport.Accepted > 0 || _lastReport.Destroyed > 0)
-                    ? F("days_fmt", _lastReport.DelayDaysExact.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))
+                string delayTxt = _lastReport.Accepted > 0
+                    ? F("days_fmt", _lastReport.DelayDaysExact.ToString("0.0", ic))
                     : T("delay_empty_dash");
                 _ldgSummary.text =
                     $"<b>{F("report_title", _lastReport.Month)}</b>\n" +
                     $"{T("accepted")}: <b>{_lastReport.Accepted}</b> | {T("rejected")}: {_lastReport.Rejected} | {T("destroyed")}: {_lastReport.Destroyed} | {delayTxt}\n" +
                     (_lastReport.Unsettled ? $"{T("unsettled")}\n" : "") +
-                    $"{T("ledger_rev")}:  +{_lastReport.Revenue:0.00} {T("unit_bil")}\n" +
-                    $"{T("ledger_cost")}:  -{_lastReport.Costs:0.00} {T("unit_bil")}\n" +
-                    (_lastReport.Capex > 0 ? $"{T("ledger_capex")}:  -{_lastReport.Capex:0.00} {T("unit_bil")}\n" : "") +
+                    $"{T("ledger_rev")}:  +{_lastReport.Revenue.ToString("0.00", ic)} {T("unit_bil")}\n" +
+                    $"{T("ledger_cost")}:  -{_lastReport.Costs.ToString("0.00", ic)} {T("unit_bil")}\n" +
+                    (_lastReport.Capex > 0 ? $"{T("ledger_capex")}:  -{_lastReport.Capex.ToString("0.00", ic)} {T("unit_bil")}\n" : "") +
                     $"{T("ledger_profit")}:  <b>{sign}{FormatThresholdNumber(_lastReport.Profit, 0)} {T("unit_bil")}</b>\n" +
                     $"{T("quality")}: {_lastReport.QualityAfter}%   |   {T("compliance")}: {_lastReport.ComplianceAfter}";
             }
@@ -723,7 +736,7 @@ namespace Game.UI
             {
                 var rep = reps[i];
                 string ev = string.IsNullOrEmpty(rep.EventKey) ? "" : " · " + T(rep.EventKey);
-                lines.Add($"{F("month_short", rep.Month)}: {T("history_ok_short")} {rep.Accepted} | {T("history_pnl_short")} {rep.Profit:+0.00;-0.00;0.00} | {T("cash")} {rep.CashAfter:0.00}{ev}");
+                lines.Add($"{F("month_short", rep.Month)}: {T("history_ok_short")} {rep.Accepted} | {T("history_pnl_short")} {rep.Profit.ToString("+0.00;-0.00;0.00", ic)} | {T("cash")} {rep.CashAfter.ToString("0.00", ic)}{ev}");
             }
             _ldgHistoryBody.text = string.Join("\n", lines);
         }
@@ -757,8 +770,8 @@ namespace Game.UI
             StyleToggle(_btnPayNow, effectivePay == Payment.Upfront);
             StyleToggle(_btnPayConsign, effectivePay == Payment.Consignment);
 
-            UpdateInvestCard(_btnCold, _txtColdStatus, s.IsColdStorageReady, s.ColdStorageReadyMonth, s.CanInvestColdStorage, _d.BuyColdStorage);
-            UpdateInvestCard(_btnExpand, _txtExpandStatus, s.Capacity > Balance.BaseCapacity, s.ExpandReadyMonth, s.CanInvestExpandPlant, _d.ExpandPlant);
+            UpdateInvestCard(_btnCold, _txtCold, _txtColdStatus, s.IsColdStorageReady, s.ColdStorageReadyMonth, s.CanInvestColdStorage, _d.BuyColdStorage);
+            UpdateInvestCard(_btnExpand, _txtExpand, _txtExpandStatus, s.Capacity > Balance.BaseCapacity, s.ExpandReadyMonth, s.CanInvestExpandPlant, _d.ExpandPlant);
 
             _estText.text = F("est_outflow", est.EstimatedOutflow, est.AvailableCash) + " · " + F("quality_est", est.ProjectedQuality);
             var warns = new List<string>();
@@ -773,30 +786,35 @@ namespace Game.UI
             _btnCloseMonth.interactable = !_isSubmitting && s.Outcome == Outcome.Playing;
         }
 
-        void UpdateInvestCard(Button btn, Text status, bool isReady, int readyMonth, bool canInvest, bool selected)
+        // WCAG AA: TextPrimary trên EmeraldDark = 4.95:1, TextDark trên Gold = 10.34:1
+        void UpdateInvestCard(Button btn, Text title, Text status, bool isReady, int readyMonth, bool canInvest, bool selected)
         {
             btn.interactable = canInvest;
             if (isReady)
             {
                 status.text = "✓ " + T("status_ready");
-                status.color = UITheme.Emerald;
+                title.color = UITheme.TextPrimary;
+                status.color = UITheme.TextPrimary;
                 btn.GetComponent<Image>().color = UITheme.EmeraldDark;
             }
             else if (readyMonth > 0)
             {
                 status.text = F("status_building", readyMonth);
+                title.color = UITheme.TextPrimary;
                 status.color = UITheme.Cyan;
                 btn.GetComponent<Image>().color = UITheme.CardElevated;
             }
             else if (!canInvest)
             {
                 status.text = T("status_too_late");
+                title.color = UITheme.TextMuted;
                 status.color = UITheme.TextMuted;
                 btn.GetComponent<Image>().color = UITheme.BgDeep;
             }
             else
             {
                 status.text = selected ? "✓ " + T("selected") : "";
+                title.color = selected ? UITheme.TextDark : UITheme.TextPrimary;
                 status.color = UITheme.TextDark;
                 btn.GetComponent<Image>().color = selected ? UITheme.Gold : UITheme.CardBg;
             }
