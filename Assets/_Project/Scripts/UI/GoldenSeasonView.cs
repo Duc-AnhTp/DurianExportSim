@@ -95,37 +95,61 @@ namespace Game.UI
             ShowStartScreen();
         }
 
-        // Kiểm tra EventSystem & InputModule tương thích Unity 2022.2+ và Unity 6; không xóa module hợp lệ đang gán trong scene
+        // Kiểm tra EventSystem & InputModule tương thích Unity 2022.2+ và Unity 6; cảnh báo nếu có >1 EventSystem hoặc module sai backend
         void EnsureEventSystem()
         {
-            var es = FindFirstObjectByType<EventSystem>();
-            if (es == null)
-            {
-                var go = new GameObject("EventSystem", typeof(EventSystem));
-                es = go.GetComponent<EventSystem>();
-            }
+            var all = FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (all.Length > 1)
+                Debug.LogWarning($"[GoldenSeasonView] Found {all.Length} EventSystems in scene; expected 1.");
 
-            if (es.GetComponent<BaseInputModule>() != null) return;
+            var es = all.Length > 0
+                ? all[0]
+                : new GameObject("EventSystem", typeof(EventSystem)).GetComponent<EventSystem>();
+
+            var existingModules = es.GetComponents<BaseInputModule>();
+            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
 
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
-            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
-            if (newInputType != null)
+            bool hasValid = false;
+            for (int i = 0; i < existingModules.Length; i++)
             {
-                es.gameObject.AddComponent(newInputType);
-                return;
+                if (newInputType != null && existingModules[i].GetType() == newInputType)
+                {
+                    hasValid = true;
+                }
+                else
+                {
+                    Debug.LogWarning($"[GoldenSeasonView] Removing mismatched InputModule '{existingModules[i].GetType().Name}' under New Input System.");
+                    Destroy(existingModules[i]);
+                }
+            }
+            if (!hasValid)
+            {
+                if (newInputType != null) es.gameObject.AddComponent(newInputType);
+                else Debug.LogError("[GoldenSeasonView] InputSystemUIInputModule type not found while ENABLE_INPUT_SYSTEM is active without Legacy Input Manager.");
             }
 #elif ENABLE_LEGACY_INPUT_MANAGER && !ENABLE_INPUT_SYSTEM
-            es.gameObject.AddComponent<StandaloneInputModule>();
-            return;
-#else
-            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
-            if (newInputType != null)
+            bool hasValid = false;
+            for (int i = 0; i < existingModules.Length; i++)
             {
-                es.gameObject.AddComponent(newInputType);
-                return;
+                if (existingModules[i] is StandaloneInputModule)
+                {
+                    hasValid = true;
+                }
+                else
+                {
+                    Debug.LogWarning($"[GoldenSeasonView] Removing mismatched InputModule '{existingModules[i].GetType().Name}' under Legacy Input Manager.");
+                    Destroy(existingModules[i]);
+                }
+            }
+            if (!hasValid) es.gameObject.AddComponent<StandaloneInputModule>();
+#else
+            if (existingModules.Length == 0)
+            {
+                if (newInputType != null) es.gameObject.AddComponent(newInputType);
+                else es.gameObject.AddComponent<StandaloneInputModule>();
             }
 #endif
-            es.gameObject.AddComponent<StandaloneInputModule>();
         }
 
         void BuildUI()
@@ -302,7 +326,7 @@ namespace Game.UI
 
             // ScrollRect giữa màn hình (chống tràn ở 1280x720 và 21:9); Footer Forecast + Close ghim đáy cố định
             var sr = UIFactory.ScrollArea(p.transform, "DecisionScroll", out var content);
-            UIFactory.SetRect(sr.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 178), new Vector2(-20, -48));
+            UIFactory.SetRect(sr.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 218), new Vector2(-20, -48));
 
             var cCard = UIFactory.Panel(content, "ContCard", UITheme.CardBg, true);
             cCard.AddComponent<LayoutElement>().minHeight = 86f;
@@ -362,13 +386,22 @@ namespace Game.UI
             UIFactory.SetRect(_predictText.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 6), new Vector2(-14, -6));
             _predictBox.SetActive(false);
 
-            // Footer ghim đáy: Forecast đồng thời + CTA Chốt tháng
+            // Footer ghim đáy: Forecast đồng thời (tăng chiều cao + auto-size + RectMask2D chống tràn đè BtnCloseMonth) + CTA Chốt tháng
             var estBox = UIFactory.Panel(p.transform, "EstBox", UITheme.CardBg, true);
-            UIFactory.SetRect(estBox, new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 84), new Vector2(-20, 168));
+            estBox.AddComponent<RectMask2D>();
+            UIFactory.SetRect(estBox, new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 84), new Vector2(-20, 208));
             _estText = UIFactory.Tmp(estBox.transform, "", 13, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
-            UIFactory.SetRect(_estText.gameObject, new Vector2(0, 0.50f), new Vector2(1, 1), new Vector2(14, 0), new Vector2(-14, -4));
+            _estText.enableAutoSizing = true;
+            _estText.fontSizeMin = 9.5f;
+            _estText.fontSizeMax = 13f;
+            _estText.overflowMode = TextOverflowModes.Ellipsis;
+            UIFactory.SetRect(_estText.gameObject, new Vector2(0, 0.56f), new Vector2(1, 1), new Vector2(14, 2), new Vector2(-14, -4));
             _estWarnText = UIFactory.Tmp(estBox.transform, "", 13, FontStyles.Bold, UITheme.Amber, TextAlignmentOptions.MidlineLeft, false);
-            UIFactory.SetRect(_estWarnText.gameObject, new Vector2(0, 0), new Vector2(1, 0.52f), new Vector2(14, 4), new Vector2(-14, 0));
+            _estWarnText.enableAutoSizing = true;
+            _estWarnText.fontSizeMin = 9.5f;
+            _estWarnText.fontSizeMax = 12.5f;
+            _estWarnText.overflowMode = TextOverflowModes.Ellipsis;
+            UIFactory.SetRect(_estWarnText.gameObject, new Vector2(0, 0), new Vector2(1, 0.56f), new Vector2(14, 4), new Vector2(-14, -2));
 
             _btnCloseMonth = UIFactory.Button(p.transform, "BtnCloseMonth", "", UITheme.Gold, UITheme.TextDark, 20, TryCloseMonth);
             _closeBtnText = _btnCloseMonth.GetComponentInChildren<TextMeshProUGUI>();
@@ -721,7 +754,7 @@ namespace Game.UI
             _kpiCashVal.text = $"{s.Cash.ToString("0.00", ic)} {T("unit_bil")}";
             string debtFmt = FormatThresholdNumber(s.Debt, Balance.DebtLimit);
             _kpiDebtVal.text = $"{debtFmt} / {Balance.DebtLimit.ToString("0.00", ic)} {T("unit_bil")}";
-            _kpiDebtVal.color = s.Debt > 2.8 ? UITheme.CrimsonText : s.Debt > 1.5 ? UITheme.Amber : UITheme.TextPrimary;
+            _kpiDebtVal.color = s.Debt > Balance.DebtLimit * 0.70 ? UITheme.CrimsonText : s.Debt > Balance.DebtLimit * 0.375 ? UITheme.Amber : UITheme.TextPrimary;
             _kpiRecVal.text = $"{s.Receivables.ToString("0.00", ic)} {T("unit_bil")}";
             double profitThreshold = Math.Abs(s.Profit - Balance.RankSProfit) < 0.01 ? Balance.RankSProfit
                 : Math.Abs(s.Profit - Balance.RankAProfit) < 0.01 ? Balance.RankAProfit
@@ -871,12 +904,11 @@ namespace Game.UI
                 + " · " + F("quality_est", est.ProjectedQuality)
                 + " · " + beText;
 
-            string stressExtra = Math.Abs(est.StressPeakDebt - Balance.DebtLimit) < 0.01 ? $" ({stressDebtFmt})" : "";
             var warns = new List<string>();
             if (est.LiquidityWarning)
-                warns.Add(F("est_warn_debt", est.ProjectedDebt));
+                warns.Add(F("est_warn_debt", projDebtFmt));
             if (est.StressLiquidityWarning || est.LiquidityWarning)
-                warns.Add(F("stress", est.StressPeakDebt) + stressExtra);
+                warns.Add(F("stress", stressDebtFmt));
             if (est.OverloadWarning)
                 warns.Add(T("est_warn_load"));
             _estWarnText.color = (est.StressLiquidityWarning || est.LiquidityWarning) ? UITheme.CrimsonText : UITheme.Amber;

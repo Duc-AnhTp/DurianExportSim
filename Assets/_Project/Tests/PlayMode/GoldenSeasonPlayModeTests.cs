@@ -99,8 +99,10 @@ namespace Game.Tests.PlayMode
             var langBar = GetField<GameObject>("_langBarGlobal").GetComponent<RectTransform>();
             var ovl = GetField<GameObject>("_badgeOverload").GetComponent<RectTransform>();
             var red = GetField<GameObject>("_badgeRedLane").GetComponent<RectTransform>();
+            var hudMonth = GetField<TextMeshProUGUI>("_hudMonth").GetComponent<RectTransform>();
             var hud = langBar.parent.Find("Dashboard/TopHUD") as RectTransform;
             var help = hud.Find("BtnHudHelp") as RectTransform;
+            var pills = hud.Find("MonthPills") as RectTransform;
             ovl.gameObject.SetActive(true);
             red.gameObject.SetActive(true);
             Canvas.ForceUpdateCanvases();
@@ -116,6 +118,8 @@ namespace Game.Tests.PlayMode
             Assert.IsFalse(WorldRect(ovl).Overlaps(WorldRect(help)));
             Assert.IsFalse(WorldRect(help).Overlaps(WorldRect(langBar)));
             Assert.IsFalse(WorldRect(ovl).Overlaps(WorldRect(langBar)));
+            Assert.IsFalse(WorldRect(hudMonth).Overlaps(WorldRect(red)));
+            Assert.IsFalse(WorldRect(pills).Overlaps(WorldRect(red)));
         }
 
         [UnityTest]
@@ -306,6 +310,77 @@ namespace Game.Tests.PlayMode
             Assert.AreEqual("3.9990", GoldenSeasonView.FormatThresholdNumber(3.999, 4.0));
             Assert.AreEqual("4.0000", GoldenSeasonView.FormatThresholdNumber(4.0, 4.0));
             Assert.AreEqual("2.50", GoldenSeasonView.FormatThresholdNumber(2.5, 4.0));
+        }
+
+        [UnityTest]
+        public IEnumerator EstBox_ThreeWarningsSimultaneous_NoOverlapAndConsistentRounding()
+        {
+            _view.StartSession("FXB2", "1", gradedMode: false);
+            var d = new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true };
+            typeof(GoldenSeasonView).GetField("_d", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_view, d);
+            _view.RefreshForecastOnly();
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            var estText = GetField<TextMeshProUGUI>("_estText");
+            var estWarn = GetField<TextMeshProUGUI>("_estWarnText");
+            var closeBtn = GetField<Button>("_btnCloseMonth");
+            var estBox = estText.transform.parent as RectTransform;
+            Assert.NotNull(estBox.GetComponent<RectMask2D>());
+
+            string warn = estWarn.text;
+            Assert.IsTrue(warn.Contains(Localization.T("est_warn_load")));
+            Assert.IsTrue(warn.Contains(" | "));
+            Assert.IsFalse(warn.Contains(" ("));
+
+            Rect WorldRect(RectTransform rt)
+            {
+                var c = new Vector3[4];
+                rt.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+            Assert.IsFalse(WorldRect(estBox).Overlaps(WorldRect(closeBtn.GetComponent<RectTransform>())));
+            Assert.IsFalse(WorldRect(estText.GetComponent<RectTransform>()).Overlaps(WorldRect(estWarn.GetComponent<RectTransform>())));
+        }
+
+        [UnityTest]
+        public IEnumerator PopupCancel_OnlyClosesTopMost_AndRespectsReviewMode()
+        {
+            _view.StartSession("001", "23", gradedMode: false);
+            _view.SetContainersForTest(2);
+            _view.TryCloseMonth();
+            yield return null;
+
+            var mr = GetField<MonthReportView>("_monthReport");
+            var help = GetField<HelpPopup>("_helpPopup");
+            var mrRoot = typeof(MonthReportView).GetField("_root", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(mr) as GameObject;
+            var helpRoot = typeof(HelpPopup).GetField("_root", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(help) as GameObject;
+
+            Assert.IsNull(_root.GetComponent<ICancelHandler>());
+            Assert.NotNull(mrRoot.GetComponent<ICancelHandler>());
+            Assert.NotNull(helpRoot.GetComponent<ICancelHandler>());
+
+            // Non-review MonthReport must ignore Cancel
+            var mrBtn = mrRoot.GetComponentInChildren<Button>().gameObject;
+            ExecuteEvents.ExecuteHierarchy<ICancelHandler>(mrBtn, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
+            Assert.IsTrue(mr.IsOpen);
+
+            // Re-open in review mode, stack Help on top: Cancel closes ONLY Help first
+            typeof(MonthReportView).GetMethod("CloseAndContinue", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(mr, null);
+            var rep = typeof(GoldenSeasonView).GetField("_lastReport", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_view) as MonthReportSnapshot;
+            mr.Show(rep, new Decision { Containers = 2 }, isReviewMode: true, onContinue: null);
+            help.ShowOnboarding();
+            yield return null;
+
+            var helpBtn = helpRoot.GetComponentInChildren<Button>().gameObject;
+            ExecuteEvents.ExecuteHierarchy<ICancelHandler>(helpBtn, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
+            Assert.IsFalse(help.IsOpen);
+            Assert.IsTrue(mr.IsOpen);
+
+            // Next Cancel closes review MonthReport
+            mrBtn = mrRoot.GetComponentInChildren<Button>().gameObject;
+            ExecuteEvents.ExecuteHierarchy<ICancelHandler>(mrBtn, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
+            Assert.IsFalse(mr.IsOpen);
         }
     }
 }

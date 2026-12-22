@@ -56,6 +56,10 @@ public static class CoreContractTests
         check("VerifySub_LeadingWhitespaceReportsInvalidWhitespace",
             ReplayCodec.InspectVersion(" v2.2.1|B5647C7D29BA|SV|1|3AP0C00") == null &&
             !leadingWs.IsValid && leadingWs.ErrorCode == "INVALID_WHITESPACE");
+        var leadingTab = ReplayCodec.VerifySubmission("\tv2.3.0|" + Balance.RulesetHash + "|SV|1|3AP0C00");
+        check("VerifySub_LeadingTabReportsInvalidWhitespace",
+            ReplayCodec.InspectVersion("\tv2.3.0|" + Balance.RulesetHash + "|SV|1|3AP0C00") == null &&
+            !leadingTab.IsValid && leadingTab.ErrorCode == "INVALID_WHITESPACE");
 
         // --- Task 3: Balance, Events, Models, RulesetHash (Audit #6, #13, #19) ---
         check("Balance_VersionIsV230", Balance.RulesetVersion == "v2.3.0");
@@ -167,7 +171,9 @@ public static class CoreContractTests
         check("Loc_RejectWrongExpandPrice", LocChecks.ValidateText("expand|Xưởng 1,8 tỷ · 4 lên 6 sau 1 tháng|Plant 1.8 B · 4 to 6 next month|扩建18亿越南盾 · 下月从4增至6", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("expand")));
         check("Loc_RejectEnZhNumericDrift", LocChecks.ValidateText("ev_desc_farmer_breach|Giá mua tăng 9%.|Buy price rises 8%.|采购价上涨8%。", true).Count(e => e.Contains("NUMERIC_DRIFT") && e.Contains("ev_desc_farmer_breach")) == 2);
         check("Loc_RejectZhBareYi", LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库24亿越南盾", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
+        check("Loc_RejectZhStrayBareYiEvenWithTenBillion", LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库 2.40 十亿越南盾，另加5亿罚款", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
         check("Loc_AcceptZhTenBillionWithConversion", !LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库 2.40 十亿越南盾（24亿）", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
+        check("Loc_AcceptZhTenBillionWithSlashConversion", !LocChecks.ValidateText("rank_A|Từ 5.00 tỷ|At least 5.00 B|（≥5.00 十亿越南盾 / 50亿）", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
         check("Loc_AcceptZhExpandWithoutSpaceBeforeNumber", !LocChecks.ValidateText("expand|Xưởng 1.00 tỷ|Plant 1.00 B|扩建1.00 十亿越南盾（10亿）", true).Any(e => e.Contains("expand")));
         check("Loc_RejectMissing400InGoalAndHow3",
             LocChecks.ValidateText("goal|Đi hết 12 tháng và lãi từ 5.00 tỷ|Finish with 5.00 B|满12个月利润5.00 十亿越南盾", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("goal")) &&
@@ -219,6 +225,23 @@ public static class CoreContractTests
                 cliOut.Contains("BATCH_SUMMARY: valid=1 invalid=0") &&
                 cliOut.Contains("Profit=-12.5650") &&
                 cliOut.Contains("Unsettled=True"));
+
+            string badCsvPath = System.IO.Path.Combine(tmpDir, "bad_cols.csv");
+            System.IO.File.WriteAllText(badCsvPath, $"student_id,seed,replay_code\n001,1,{bustCode},\n001,1,{bustCode},extra\n");
+            var badSw = new System.IO.StringWriter();
+            int badExit;
+            try
+            {
+                Console.SetOut(badSw);
+                badExit = TeacherVerifyCli.RunIfRequested(new[] { "--verify-batch", badCsvPath });
+            }
+            finally
+            {
+                Console.SetOut(origOut);
+            }
+            string badOut = badSw.ToString();
+            check("TeacherCli_RejectTrailingCommaAndExtraColumns",
+                badExit == 1 && badOut.Contains("BAD_CSV_ROW") && badOut.Contains("BATCH_SUMMARY: valid=0 invalid=2"));
         }
         finally
         {

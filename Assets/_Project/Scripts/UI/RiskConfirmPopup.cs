@@ -8,7 +8,7 @@ using static Game.UI.Localization;
 namespace Game.UI
 {
     // Hộp xác nhận rủi ro thanh khoản trước khi chốt tháng khi StressPeakDebt > DebtLimit
-    public sealed class RiskConfirmPopup : MonoBehaviour, ICancelHandler
+    public sealed class RiskConfirmPopup : MonoBehaviour
     {
         GameObject _root;
         TextMeshProUGUI _title, _detail, _prompt, _cancelTxt, _confirmTxt;
@@ -50,17 +50,8 @@ namespace Game.UI
             _confirmTxt = _confirmBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_confirmBtn.gameObject, new Vector2(0.5f, 0), new Vector2(1, 0), new Vector2(8, 26), new Vector2(-28, 76));
 
+            UIFactory.AttachCancelTarget(_root, Cancel, () => IsOpen);
             _root.SetActive(false);
-        }
-
-        void Update()
-        {
-            if (IsOpen && UIFactory.IsCancelPressed()) Cancel();
-        }
-
-        public void OnCancel(BaseEventData eventData)
-        {
-            if (IsOpen) Cancel();
         }
 
         public void Show(double stressPeakDebt, Action onConfirm, Action onCancel)
@@ -93,8 +84,9 @@ namespace Game.UI
             _onConfirm = null;
             _onCancel = null;
             if (_root != null) _root.SetActive(false);
-            if (_previousSelected != null && EventSystem.current != null)
-                EventSystem.current.SetSelectedGameObject(_previousSelected);
+            var prev = _previousSelected;
+            _previousSelected = null;
+            UIFactory.RestoreSelection(prev);
         }
 
         public void RefreshLocalization()

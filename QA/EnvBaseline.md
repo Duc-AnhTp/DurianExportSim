@@ -1,7 +1,7 @@
 # Biên bản Môi trường Thực tế (`QA/EnvBaseline.md`)
 
 **Ngày kiểm:** 2026-12-23  
-**Commit nền:** `7101a37` (đang triển khai P3 UI/TMP/Font + sửa review `7101a37` trên nhánh `Duc-AnhTp/docs-mua-vang-release`, gốc từ `1595fa1b6be7182eca566f65b04088953a06890d` `v2.2.1`)
+**Commit nền:** `dd5bbd6` (đang sửa các phát hiện từ `review-report-dd5bbd6.md` trên nhánh `Duc-AnhTp/docs-mua-vang-release`, gốc từ `1595fa1b6be7182eca566f65b04088953a06890d` `v2.2.1`)
 
 ## 1. Công cụ đã kiểm chứng trên máy
 

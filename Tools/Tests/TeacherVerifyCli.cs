@@ -42,7 +42,7 @@ public static class TeacherVerifyCli
                 var line = (i == 0 ? lines[i].TrimStart('\uFEFF') : lines[i]).Trim();
                 if (line.Length == 0 || line.StartsWith("#")) continue;
                 var cols = ParseCsvRow(line);
-                if (cols == null || cols.Count < 3)
+                if (cols == null || cols.Count != 3)
                 {
                     invalid++;
                     Console.WriteLine($"INVALID | line={i + 1} | BAD_CSV_ROW");

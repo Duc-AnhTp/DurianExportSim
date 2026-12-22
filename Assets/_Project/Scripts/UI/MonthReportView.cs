@@ -11,7 +11,7 @@ using static Game.UI.Localization;
 namespace Game.UI
 {
     // Overlay báo cáo tách kỳ cho tháng k: Lựa chọn -> Thị trường -> Kết quả + Cầu nối dòng tiền 4 bước
-    public sealed class MonthReportView : MonoBehaviour, ICancelHandler
+    public sealed class MonthReportView : MonoBehaviour
     {
         GameObject _root;
         TextMeshProUGUI _title, _eventText, _summaryText, _ledgerText, _lessonText, _reviewBadge, _continueBtnTxt;
@@ -74,19 +74,8 @@ namespace Game.UI
             _continueBtnTxt = _continueBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_continueBtn.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 22), new Vector2(-28, 74));
 
+            UIFactory.AttachCancelTarget(_root, CloseAndContinue, () => IsOpen && _isReviewMode);
             _root.SetActive(false);
-        }
-
-        void Update()
-        {
-            if (IsOpen && _isReviewMode && UIFactory.IsCancelPressed())
-                CloseAndContinue();
-        }
-
-        public void OnCancel(BaseEventData eventData)
-        {
-            if (IsOpen && _isReviewMode)
-                CloseAndContinue();
         }
 
         public void Show(MonthReportSnapshot report, Decision decision, bool isReviewMode, Action onContinue)
@@ -106,8 +95,9 @@ namespace Game.UI
         public void Hide()
         {
             if (_root != null) _root.SetActive(false);
-            if (_previousSelected != null && EventSystem.current != null)
-                EventSystem.current.SetSelectedGameObject(_previousSelected);
+            var prev = _previousSelected;
+            _previousSelected = null;
+            UIFactory.RestoreSelection(prev);
         }
 
         void CloseAndContinue()

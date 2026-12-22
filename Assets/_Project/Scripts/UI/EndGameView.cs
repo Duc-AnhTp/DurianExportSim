@@ -129,6 +129,12 @@ namespace Game.UI
         {
             if (_session == null) return;
             string code = _session.ReplayCode();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Unity WebGL systemCopyBuffer chỉ ghi bộ đệm nội bộ player nên đọc lại vẫn khớp dù clipboard trình duyệt không nhận.
+            // Chuyển thẳng sang chọn tay để tránh báo giả "copied" trên Safari/Chrome. (Cầu .jslib sẽ kiểm tra ở vòng QA WebGL trên Mac.)
+            _copyStateKey = "copy_manual";
+            SelectReplayFieldForManualCopy();
+#else
             try
             {
                 GUIUtility.systemCopyBuffer = code;
@@ -139,14 +145,18 @@ namespace Game.UI
             catch
             {
                 _copyStateKey = "copy_manual";
-                if (_replayField != null)
-                {
-                    _replayField.ActivateInputField();
-                    _replayField.Select();
-                }
+                SelectReplayFieldForManualCopy();
             }
+#endif
             _copiedTimer = 2.5f;
             if (_copyBtnTxt != null) _copyBtnTxt.text = T(_copyStateKey);
+        }
+
+        void SelectReplayFieldForManualCopy()
+        {
+            if (_replayField == null) return;
+            _replayField.ActivateInputField();
+            _replayField.Select();
         }
 
         public void RefreshLocalization()

@@ -2,7 +2,7 @@
 
 Mô phỏng giáo dục điều hành xuất khẩu sầu riêng **12 tháng** theo lượt (ngoại tuyến, 5–10 phút), dành cho sinh viên kinh tế / logistics và giảng viên kiểm mã replay công bằng.
 
-> **Trạng thái nhánh hiện tại (`Duc-AnhTp/docs-mua-vang-release`):** Đã nâng cấp mã nguồn Core, Replay, `Tools/Shared/ReplayAssert`, `Tools/Tests`, `Tools/Sim`, `loc.txt` (187 key VI/EN/ZH), Editor tools (`LocCharsetExporter`, `GlyphCheck`, `FixtureVerifier`, `BuildScripts`) và sửa các lỗi chính trong `GoldenSeasonView`, `UITheme`, `Localization`, `SparklineChart`, `DebugGameView`. **Biên dịch thực đạt 0 Warning / 0 Error trên `.NET SDK 8.0.428`.** Còn các gate phụ thuộc môi trường chưa hoàn tất (WDAC `0x800711C7` chặn thực thi DLL local, chưa cài Unity Editor để dựng scene `Gameplay.unity`/TMP SDF/build Win64/WebGL, chưa chạy MacBook thật và playtest ≥8 người thật) — xem [QA/ReleaseChecklist.md](QA/ReleaseChecklist.md) và [QA/EnvBaseline.md](QA/EnvBaseline.md).
+> **Trạng thái nhánh hiện tại (`Duc-AnhTp/docs-mua-vang-release`):** Đã nâng cấp mã nguồn Core, Replay, `Tools/Shared/ReplayAssert`, `Tools/Tests`, `Tools/Sim`, `loc.txt` (203 key VI/EN/ZH), font tĩnh subset `NotoSansSC-Regular.otf` + `OFL.txt` + `NOTO-CJK-LICENSE.txt`, Editor tools (`LocCharsetExporter`, `TmpFontSetupUtility`, `SceneSetupUtility.FullSetupCli`, `ProjectSetupValidator`, `GlyphCheck`, `FixtureVerifier`, `BuildScripts`) và UI TMP tách view (`GoldenSeasonView`, `MonthReportView`, `EndGameView`, `HelpPopup`, `RiskConfirmPopup`, `UIFactory`, `UITheme`, `Localization`, `SparklineChart`, `DebugGameView`). **Biên dịch thực đạt 0 Warning / 0 Error trên `.NET SDK 8.0.428` (`-warnaserror`).** Còn các gate phụ thuộc môi trường chưa hoàn tất (WDAC `0x800711C7` chặn thực thi DLL local, chưa cài Unity Editor để dựng scene `Gameplay.unity`/TMP SDF/build Win64/WebGL, chưa chạy MacBook thật và playtest ≥8 người thật) — xem [QA/ReleaseChecklist.md](QA/ReleaseChecklist.md) và [QA/EnvBaseline.md](QA/EnvBaseline.md).
 
 ## Kiến trúc (phụ thuộc 1 chiều)
 `UI (GoldenSeasonView / DebugGameView)` → `GameSession` → `EconomyEngine` → `(Balance, Events, GameModels, TokenValidation, ReplayCodec, DeterministicRandom)`
@@ -38,7 +38,6 @@ dotnet run -c Release --project Tools/Tests -- --verify-batch "<SUBMISSIONS_CSV>
 ```
 
 ## Build Unity (khi đã cài Unity 2022.3.62f2 LTS+ với module Win64 Mono & WebGL)
-1. Mở repo bằng Unity Hub, xác nhận `Assets/_Project/Scenes/Gameplay.unity` ở index `0` và font tĩnh `Assets/_Project/Fonts/MuaVang-SDF.asset` (`NotoSansSC-Regular.ttf` + `OFL.txt`).
-2. Chạy menu `Tools/Mua Vang/Export TMP Charset from loc.txt` → tạo Font Asset SDF static → chạy `Verify TMP Glyphs` (`0` missing).
-3. Chạy menu `Tools/Mua Vang/Verify 10 Canonical Replay Fixtures` (`10/10`, sai số `<= 1e-9`).
-4. Build Windows x86-64 Mono ZIP (`BuildScripts.BuildWin64Mono`) và/hoặc WebGL (`BuildScripts.BuildWebGL`).
+1. Mở repo bằng Unity Hub, xác nhận `Assets/_Project/Scenes/Gameplay.unity` ở index `0` và font tĩnh `Assets/_Project/Fonts/MuaVang-SDF.asset` (`NotoSansSC-Regular.otf` + `OFL.txt` + `NOTO-CJK-LICENSE.txt`).
+2. Chạy 1 lệnh **`Tools/Mua Vang/Run Full Editor Setup (SDF + Scene + Verify)`** (`SceneSetupUtility.FullSetupCli` trong batchmode) để xuất `Assets/_Project/Editor/Charset.txt`, tạo/cập nhật static `MuaVang-SDF.asset` (giữ nguyên GUID), dựng/cập nhật `Gameplay.unity` (Main Camera, EventSystem khớp input backend, `GameRoot`), chạy `ProjectSetupValidator`, `GlyphCheck` (`0` missing), và `FixtureVerifier` (`10/10`, sai số `<= 1e-9`).
+3. Build Windows x86-64 Mono ZIP (`BuildScripts.BuildWin64MonoCli`) và/hoặc WebGL (`BuildScripts.BuildWebGLCli`) — cả hai đều sao chép `OFL.txt` và `NOTO-CJK-LICENSE.txt` kèm thư mục output.

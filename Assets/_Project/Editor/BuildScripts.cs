@@ -55,13 +55,13 @@ namespace Game.EditorTools
         public static void BuildWin64MonoCli()
         {
             try { BuildWin64Mono(); EditorApplication.Exit(0); }
-            catch (Exception ex) { Debug.LogError(ex.Message); EditorApplication.Exit(1); }
+            catch (Exception ex) { Debug.LogError(ex.ToString()); EditorApplication.Exit(1); }
         }
 
         public static void BuildWebGLCli()
         {
             try { BuildWebGL(); EditorApplication.Exit(0); }
-            catch (Exception ex) { Debug.LogError(ex.Message); EditorApplication.Exit(1); }
+            catch (Exception ex) { Debug.LogError(ex.ToString()); EditorApplication.Exit(1); }
         }
 
         public static void BuildWebGL()
@@ -89,6 +89,8 @@ namespace Game.EditorTools
             if (report.summary.result != BuildResult.Succeeded)
                 throw new Exception($"WEBGL_BUILD_FAIL: {report.summary.result}");
 
+            CopyIfExists("Assets/_Project/Fonts/OFL.txt", Path.Combine(outDir, "OFL.txt"));
+            CopyIfExists("Assets/_Project/Fonts/NOTO-CJK-LICENSE.txt", Path.Combine(outDir, "NOTO-CJK-LICENSE.txt"));
             Debug.Log($"WEBGL_BUILD_PASS: {report.summary.totalSize} bytes");
         }
 

@@ -20,22 +20,33 @@
 3. *(Tùy chọn thủ công)* Có thể chạy từng menu riêng: **`Export TMP Charset from loc.txt`**, **`Build Static TMP SDF Asset (from Charset.txt)`**, **`Setup Gameplay Scene (SDF + EventSystem + BuildIndex 0)`**, **`Validate Unity 2D URP Project Setup`**, **`Verify TMP Glyphs`**.
 
 ## 3. Tạo scene `Gameplay.unity` ở BuildIndex 0
-1. Chạy menu: **`Tools/Mua Vang/Setup Gameplay Scene (BuildIndex 0)`** (`SceneSetupUtility.CreateOrUpdateGameplayScene()`).
+1. Chạy menu: **`Tools/Mua Vang/Setup Gameplay Scene (SDF + EventSystem + BuildIndex 0)`** (`SceneSetupUtility.CreateOrUpdateGameplayScene()`).
 2. Xác nhận `Assets/_Project/Scenes/Gameplay.unity` có đúng:
+   - 1 `Camera` tagged `MainCamera` (orthographic, có `UniversalAdditionalCameraData` khi dùng URP)
    - 1 `EventSystem` (InputModule khớp Active Input Handling của project)
-   - 1 `GameRoot` gắn `GoldenSeasonView` (đã gán `bundledFont = NotoSansSC-Regular.ttf`)
-   - `EditorBuildSettings` có `Gameplay.unity` ở index `0` (enabled)
-3. **UI TMP & 4 view P3:** Đã chuyển toàn bộ UI gameplay sang `TextMeshProUGUI`/`TMP_InputField` qua `UIFactory.cs` (`0` `UnityEngine.UI.Text`/`InputField`) và tách `MonthReportView.cs`, `EndGameView.cs`, `HelpPopup.cs`, `RiskConfirmPopup.cs`. Khi chạy Unity, xác nhận `bundledTmpFont` đã trỏ tới `MuaVang-SDF.asset`.
+   - 1 `GameRoot` gắn `GoldenSeasonView` (đã gán `bundledTmpFont = MuaVang-SDF.asset` và `bundledFont = NotoSansSC-Regular.otf`)
+   - `EditorBuildSettings` có `Gameplay.unity` duy nhất ở index `0` (enabled)
+3. **UI TMP & 4 view P3:** Đã chuyển toàn bộ UI gameplay sang `TextMeshProUGUI`/`TMP_InputField` qua `UIFactory.cs` (`0` `UnityEngine.UI.Text`/`InputField`) và tách `MonthReportView.cs`, `EndGameView.cs`, `HelpPopup.cs`, `RiskConfirmPopup.cs`. Khi chạy Unity, xác nhận `bundledTmpFont` đã trỏ tới `Assets/_Project/Fonts/MuaVang-SDF.asset`.
 
 ## 4. Kiểm định tự động trước khi build
 1. **`Tools/Mua Vang/Verify 10 Canonical Replay Fixtures`** (`FixtureVerifier.VerifyOrThrow()`): phải pass `10/10` (`<= 1e-9`) khớp `Tools/Tests/Fixtures/replays.txt`.
-2. **`Window > General > Test Runner > PlayMode`**: chạy toàn bộ test trong `Assets/_Project/Tests/PlayMode/GoldenSeasonPlayModeTests.cs`:
-   - `EventSystem_SingleInstanceWithInputModule`
-   - `TopLangBar_HeightAtLeast44_AndNoDuplicateStartLangs`
+2. **`Window > General > Test Runner > PlayMode`**: chạy toàn bộ **16** test trong `Assets/_Project/Tests/PlayMode/GoldenSeasonPlayModeTests.cs`:
+   - `EventSystem_SingleInstanceWithInputModule_AndNoDebugView`
+   - `TopLangBar_HeightAtLeast44_AndAboveAllOverlays_NoDuplicateStartLangs`
    - `InvestCard_WcagContrastAA_SelectedAndReady`
-   - `EndModal_ReTranslatesOnLanguageSwitch`
-   - `StartError_ReTranslatesOnLanguageSwitch`
-   - `ForecastOnly_DoesNotRebuildSparkline`
+   - `TopHud_BadgesAndHelp_DoNotOverlapTopLangBar`
+   - `CloseMonth_DoubleSubmitLocked_OpensMonthReportFirst`
+   - `RiskConfirm_TriggersOnStress_CancelPreservesMonth`
+   - `EndGameView_NonScrolling_RichTextOff_LiveRelocalization`
+   - `HelpPopup_FourCardsAndSkip_StartErrorRelocalizes`
+   - `ForecastOnly_ShowsOverloadSimultaneously_NoSparklineRebuild`
+   - `ZeroLegacyUiTextOrInputField_InGameplayHierarchy`
+   - `LanguageSwitch_PreservesDraftInputsAndContainers`
+   - `MonthReport_ZeroLots_ShowsDashForDelay`
+   - `EndGameView_CopyButtonFallback_DoesNotThrow`
+   - `FormatThreshold_Shows4DecimalsNearBoundary`
+   - `EstBox_ThreeWarningsSimultaneous_NoOverlapAndConsistentRounding`
+   - `PopupCancel_OnlyClosesTopMost_AndRespectsReviewMode`
 3. Kiểm mắt `5×3` (5 độ phân giải `1280×720`, `1366×768`, `1920×1080`, `2560×1080`, `1440×900` × 3 ngôn ngữ `VI`/`EN`/`ZH`), lưu ảnh vào `QA/screenshots/`.
 
 ## 5. Build Win64 Mono ZIP & WebGL (batchmode / menu)

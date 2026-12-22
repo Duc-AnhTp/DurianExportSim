@@ -84,7 +84,7 @@ namespace Game.Core
                 if (ch < 0x20 || ch == 0x7F || ch == '<' || ch == '>')
                     throw new FormatException("INVALID_CHAR: Mã tái lập chứa ký tự điều khiển hoặc thẻ bị cấm.");
             }
-            if (code[0] == ' ' || code[code.Length - 1] == ' ')
+            if (char.IsWhiteSpace(code[0]) || char.IsWhiteSpace(code[code.Length - 1]))
                 throw new FormatException("INVALID_WHITESPACE: Mã tái lập có khoảng trắng đầu/cuối.");
 
             var p = code.Split('|');

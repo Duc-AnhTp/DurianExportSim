@@ -31,7 +31,7 @@ namespace Game.EditorTools
             }
             catch (Exception ex)
             {
-                Debug.LogError(ex.Message);
+                Debug.LogError(ex.ToString());
                 EditorApplication.Exit(1);
             }
         }
@@ -45,6 +45,7 @@ namespace Game.EditorTools
 
         public static TMP_FontAsset BuildOrUpdateSdfAsset(int atlasWidth = 2048, int atlasHeight = 2048, int samplingPointSize = 36, int padding = 6)
         {
+            // Chạy xuất charset và đọc file 1 lần duy nhất bên ngoài vòng retry kích thước atlas
             LocCharsetExporter.ExportCharset();
 
             string fontPath = FindSourceFontPath();
@@ -58,37 +59,48 @@ namespace Game.EditorTools
             string charsetFile = Path.Combine(Application.dataPath, "_Project/Editor/Charset.txt");
             string chars = File.ReadAllText(charsetFile, Encoding.UTF8).Normalize(NormalizationForm.FormC);
 
-            if (File.Exists(OutputAssetPath))
-                AssetDatabase.DeleteAsset(OutputAssetPath);
-
-            var tmpFont = TMP_FontAsset.CreateFontAsset(
-                sourceFont,
-                samplingPointSize,
-                padding,
-                GlyphRenderMode.SDFAA,
-                atlasWidth,
-                atlasHeight,
-                AtlasPopulationMode.Dynamic);
-            if (tmpFont == null)
-                throw new InvalidOperationException("TMP_SDF_FAIL: TMP_FontAsset.CreateFontAsset returned null.");
-
-            tmpFont.TryAddCharacters(chars, out string missing);
-            if (!string.IsNullOrEmpty(missing))
+            var attempts = new (int width, int height)[]
             {
-                if (atlasWidth < 4096)
+                (atlasWidth, atlasHeight),
+                (Math.Max(atlasWidth, 4096), Math.Max(atlasHeight, 2048)),
+                (Math.Max(atlasWidth, 4096), Math.Max(atlasHeight, 4096))
+            };
+
+            TMP_FontAsset tmpFont = null;
+            string missing = null;
+            int usedW = atlasWidth, usedH = atlasHeight;
+            for (int i = 0; i < attempts.Length; i++)
+            {
+                if (i > 0 && attempts[i].width == attempts[i - 1].width && attempts[i].height == attempts[i - 1].height)
+                    continue;
+
+                usedW = attempts[i].width;
+                usedH = attempts[i].height;
+                var candidate = TMP_FontAsset.CreateFontAsset(
+                    sourceFont,
+                    samplingPointSize,
+                    padding,
+                    GlyphRenderMode.SDFAA,
+                    usedW,
+                    usedH,
+                    AtlasPopulationMode.Dynamic);
+                if (candidate == null)
+                    throw new InvalidOperationException("TMP_SDF_FAIL: TMP_FontAsset.CreateFontAsset returned null.");
+
+                candidate.TryAddCharacters(chars, out missing);
+                if (string.IsNullOrEmpty(missing))
                 {
-                    Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars missing in {atlasWidth}x{atlasHeight}; retrying 4096x2048.");
-                    UnityEngine.Object.DestroyImmediate(tmpFont);
-                    return BuildOrUpdateSdfAsset(4096, 2048, samplingPointSize, padding);
+                    tmpFont = candidate;
+                    break;
                 }
-                if (atlasHeight < 4096)
-                {
-                    Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars missing in {atlasWidth}x{atlasHeight}; retrying 4096x4096.");
-                    UnityEngine.Object.DestroyImmediate(tmpFont);
-                    return BuildOrUpdateSdfAsset(4096, 4096, samplingPointSize, padding);
-                }
-                Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars still missing at {atlasWidth}x{atlasHeight}; GlyphCheck will fail closed.");
+
+                Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars missing in {usedW}x{usedH}; retrying larger atlas if available.");
+                UnityEngine.Object.DestroyImmediate(candidate);
             }
+
+            // Fail-closed trước khi chạm hoặc ghi đè asset trên đĩa để không làm hỏng MuaVang-SDF.asset đang có
+            if (tmpFont == null)
+                throw new InvalidOperationException($"TMP_SDF_FAIL: {missing?.Length ?? 0} chars still missing even at {usedW}x{usedH}. Existing asset left untouched.");
 
             // Khóa sang Static để Player/WebGL không phụ thuộc OS font lúc runtime
             tmpFont.atlasPopulationMode = AtlasPopulationMode.Static;
@@ -97,27 +109,59 @@ namespace Game.EditorTools
             string dir = Path.GetDirectoryName(OutputAssetPath);
             if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
-            AssetDatabase.CreateAsset(tmpFont, OutputAssetPath);
-            if (tmpFont.material != null)
+            // Giữ nguyên GUID .meta khi asset đã tồn tại bằng cách cập nhật tại chỗ thay vì DeleteAsset
+            var existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(OutputAssetPath);
+            TMP_FontAsset savedAsset;
+            if (existing != null)
             {
-                tmpFont.material.name = "MuaVang-SDF Material";
-                AssetDatabase.AddObjectToAsset(tmpFont.material, tmpFont);
-            }
-            if (tmpFont.atlasTextures != null)
-            {
-                for (int i = 0; i < tmpFont.atlasTextures.Length; i++)
+                var oldSubAssets = AssetDatabase.LoadAllAssetsAtPath(OutputAssetPath);
+                for (int i = 0; i < oldSubAssets.Length; i++)
                 {
-                    if (tmpFont.atlasTextures[i] == null) continue;
-                    tmpFont.atlasTextures[i].name = $"MuaVang-SDF Atlas {i}";
-                    AssetDatabase.AddObjectToAsset(tmpFont.atlasTextures[i], tmpFont);
+                    var sub = oldSubAssets[i];
+                    if (sub == null || sub == existing) continue;
+                    AssetDatabase.RemoveObjectFromAsset(sub);
+                    UnityEngine.Object.DestroyImmediate(sub, allowDestroyingAssets: true);
                 }
+
+                EditorUtility.CopySerialized(tmpFont, existing);
+                existing.name = "MuaVang-SDF";
+                AttachSubAssets(existing);
+                EditorUtility.SetDirty(existing);
+                UnityEngine.Object.DestroyImmediate(tmpFont);
+                savedAsset = existing;
             }
+            else
+            {
+                AssetDatabase.CreateAsset(tmpFont, OutputAssetPath);
+                AttachSubAssets(tmpFont);
+                savedAsset = tmpFont;
+            }
+
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
             GlyphCheck.VerifyOrThrow();
-            Debug.Log($"TMP_SDF_PASS: Built static {OutputAssetPath} from {fontPath} ({atlasWidth}x{atlasHeight})");
-            return tmpFont;
+            Debug.Log($"TMP_SDF_PASS: Built static {OutputAssetPath} from {fontPath} ({usedW}x{usedH})");
+            return savedAsset;
+        }
+
+        static void AttachSubAssets(TMP_FontAsset fontAsset)
+        {
+            if (fontAsset.material != null)
+            {
+                fontAsset.material.name = "MuaVang-SDF Material";
+                AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+            }
+            if (fontAsset.atlasTextures != null)
+            {
+                for (int i = 0; i < fontAsset.atlasTextures.Length; i++)
+                {
+                    var tex = fontAsset.atlasTextures[i];
+                    if (tex == null) continue;
+                    tex.name = $"MuaVang-SDF Atlas {i}";
+                    AssetDatabase.AddObjectToAsset(tex, fontAsset);
+                }
+            }
         }
     }
 }

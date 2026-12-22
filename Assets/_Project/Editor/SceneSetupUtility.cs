@@ -38,7 +38,7 @@ namespace Game.EditorTools
             }
             catch (Exception ex)
             {
-                Debug.LogError(ex.Message);
+                Debug.LogError(ex.ToString());
                 EditorApplication.Exit(1);
             }
         }
@@ -52,7 +52,7 @@ namespace Game.EditorTools
             }
             catch (Exception ex)
             {
-                Debug.LogError(ex.Message);
+                Debug.LogError(ex.ToString());
                 EditorApplication.Exit(1);
             }
         }
@@ -62,35 +62,54 @@ namespace Game.EditorTools
             string sceneDir = Path.GetDirectoryName(ScenePath);
             if (!Directory.Exists(sceneDir)) Directory.CreateDirectory(sceneDir);
 
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Idempotent thật sự: mở lại Gameplay.unity nếu đã tồn tại để giữ nguyên các object tùy chỉnh khác
+            UnityEngine.SceneManagement.Scene scene;
+            if (File.Exists(ScenePath))
+            {
+                var active = EditorSceneManager.GetActiveScene();
+                if (!Application.isBatchMode && active.path != ScenePath && active.isDirty)
+                {
+                    if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                        throw new InvalidOperationException("SCENE_SETUP_ABORTED: Unsaved changes in current scene.");
+                }
+                scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+            else
+            {
+                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
 
+            // Đảm bảo có Main Camera orthographic (và gắn UniversalAdditionalCameraData nếu dự án đang dùng URP)
             var existingCams = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Camera cam;
             if (existingCams.Length == 0)
             {
                 var camGo = new GameObject("Main Camera", typeof(Camera));
-                camGo.tag = "MainCamera";
-                var cam = camGo.GetComponent<Camera>();
-                cam.orthographic = true;
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = UITheme.BgDeep;
+                cam = camGo.GetComponent<Camera>();
                 cam.transform.position = new Vector3(0f, 0f, -10f);
             }
+            else
+            {
+                cam = existingCams[0];
+            }
+            cam.gameObject.tag = "MainCamera";
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = UITheme.BgDeep;
 
-            var esGo = new GameObject("EventSystem", typeof(EventSystem));
-#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
-            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
-            if (newInputType != null) esGo.AddComponent(newInputType);
-            else esGo.AddComponent<StandaloneInputModule>();
-#elif ENABLE_LEGACY_INPUT_MANAGER && !ENABLE_INPUT_SYSTEM
-            esGo.AddComponent<StandaloneInputModule>();
-#else
-            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
-            if (newInputType != null) esGo.AddComponent(newInputType);
-            else esGo.AddComponent<StandaloneInputModule>();
-#endif
+            var urpCamDataType = Type.GetType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData, Unity.RenderPipelines.Universal.Runtime");
+            if (urpCamDataType != null && cam.GetComponent(urpCamDataType) == null)
+                cam.gameObject.AddComponent(urpCamDataType);
 
-            var rootGo = new GameObject("GameRoot");
-            var view = rootGo.AddComponent<GoldenSeasonView>();
+            // Đảm bảo EventSystem có đúng InputModule khớp Active Input Handling của project
+            var existingEs = UnityEngine.Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var esGo = existingEs.Length > 0 ? existingEs[0].gameObject : new GameObject("EventSystem", typeof(EventSystem));
+            EnsureMatchingInputModule(esGo);
+
+            var existingViews = UnityEngine.Object.FindObjectsByType<GoldenSeasonView>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            GoldenSeasonView view = existingViews.Length > 0
+                ? existingViews[0]
+                : new GameObject("GameRoot").AddComponent<GoldenSeasonView>();
 
             var so = new SerializedObject(view);
             var tmpAsset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpFontSetupUtility.OutputAssetPath);
@@ -118,10 +137,45 @@ namespace Game.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
+            // Ghi chú: trò chơi dùng đúng 1 scene nên EditorBuildSettings chủ ý đặt Gameplay.unity duy nhất tại BuildIndex 0
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log($"SCENE_SETUP_PASS: Saved {ScenePath} at BuildIndex 0 (TMP={(tmpAsset != null ? "assigned" : "missing")})");
+        }
+
+        static void EnsureMatchingInputModule(GameObject esGo)
+        {
+            var modules = esGo.GetComponents<BaseInputModule>();
+            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
+
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            bool hasValid = false;
+            for (int i = 0; i < modules.Length; i++)
+            {
+                if (newInputType != null && modules[i].GetType() == newInputType) hasValid = true;
+                else UnityEngine.Object.DestroyImmediate(modules[i]);
+            }
+            if (!hasValid)
+            {
+                if (newInputType != null) esGo.AddComponent(newInputType);
+                else throw new InvalidOperationException("SCENE_SETUP_FAIL: InputSystemUIInputModule not found under ENABLE_INPUT_SYSTEM-only mode.");
+            }
+#elif ENABLE_LEGACY_INPUT_MANAGER && !ENABLE_INPUT_SYSTEM
+            bool hasValid = false;
+            for (int i = 0; i < modules.Length; i++)
+            {
+                if (modules[i] is StandaloneInputModule) hasValid = true;
+                else UnityEngine.Object.DestroyImmediate(modules[i]);
+            }
+            if (!hasValid) esGo.AddComponent<StandaloneInputModule>();
+#else
+            if (modules.Length == 0)
+            {
+                if (newInputType != null) esGo.AddComponent(newInputType);
+                else esGo.AddComponent<StandaloneInputModule>();
+            }
+#endif
         }
     }
 }

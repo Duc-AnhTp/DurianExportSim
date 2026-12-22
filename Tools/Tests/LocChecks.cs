@@ -12,8 +12,11 @@ public static class LocChecks
     static readonly Regex ExpandPriceViRegex = new Regex(@"\b1(?:\.00)?\s*tỷ\b", RegexOptions.Compiled);
     static readonly Regex ExpandPriceEnRegex = new Regex(@"\b1(?:\.00)?\s*B\b", RegexOptions.Compiled);
     static readonly Regex ExpandPriceZhRegex = new Regex(@"(?<![\d.])1(?:\.00)?\s*十亿越南盾（10亿）", RegexOptions.Compiled);
-    // Cho phép "X亿" khi đứng kèm chú thích "十亿" trong cùng chuỗi (quy ước 1 tỷ VND = 10亿越南盾)
+    // Cho phép "X亿" chỉ khi là chú thích quy đổi gắn liền với "十亿越南盾" (vd: （24亿）, / 50亿, （1 十亿 = 10亿越南盾）)
     static readonly Regex ZhBareYiRegex = new Regex(@"(?<!十)亿", RegexOptions.Compiled);
+    static readonly Regex ZhAllowedYiAnnotationRegex = new Regex(
+        @"（\s*\d+(?:\.\d+)?\s*亿(?:越南盾)?\s*）|（\s*1\s*十亿\s*=\s*10\s*亿(?:越南盾)?\s*）|(?<=十亿越南盾)\s*/\s*\d+(?:\.\d+)?\s*亿(?:越南盾)?",
+        RegexOptions.Compiled);
 
     static readonly string[] RequiredStaticKeys =
     {
@@ -163,12 +166,13 @@ public static class LocChecks
                 errors.Add($"NUMERIC_DRIFT key=expand col=3 expected=1.00 十亿越南盾 got={expRow[3]}");
         }
 
-        // Thống nhất đơn vị tiền tệ ZH: luôn ghi 十亿越南盾; chỉ cho phép quy đổi X亿 khi đi kèm 十亿 (1 tỷ VND = 10亿越南盾)
+        // Thống nhất đơn vị tiền tệ ZH: luôn ghi 十亿越南盾; chỉ cho phép quy đổi X亿 trong chú thích chuẩn đi kèm 十亿
         foreach (var kv in table)
         {
             string zh = kv.Value[3];
-            if (ZhBareYiRegex.IsMatch(zh) && !zh.Contains("十亿"))
-                errors.Add($"UNIT_DRIFT_ZH key={kv.Key} bare='亿' without '十亿' got={zh}");
+            string stripped = zh.Contains("十亿") ? ZhAllowedYiAnnotationRegex.Replace(zh, "") : zh;
+            if (ZhBareYiRegex.IsMatch(stripped))
+                errors.Add($"UNIT_DRIFT_ZH key={kv.Key} bare='亿' without valid '十亿' conversion annotation got={zh}");
         }
         CheckContains(table, errors, "cold", 3, "24亿");
         CheckContains(table, errors, "goal", 3, "10亿");

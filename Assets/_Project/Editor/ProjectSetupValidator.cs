@@ -34,7 +34,7 @@ namespace Game.EditorTools
             }
             catch (Exception ex)
             {
-                Debug.LogError(ex.Message);
+                Debug.LogError(ex.ToString());
                 EditorApplication.Exit(1);
             }
         }
@@ -78,6 +78,8 @@ namespace Game.EditorTools
                     issues.Add("Packages/manifest.json missing com.unity.render-pipelines.universal (2D URP)");
                 if (!manifest.Contains("com.unity.textmeshpro") && !manifest.Contains("com.unity.ugui"))
                     issues.Add("Packages/manifest.json missing TextMeshPro/uGUI package");
+                if (!manifest.Contains("com.unity.test-framework"))
+                    issues.Add("Packages/manifest.json missing com.unity.test-framework (required for PlayMode tests)");
             }
 
             string coreAsmdef = Path.Combine(repoRoot, "Assets/_Project/Scripts/Core/Game.Core.asmdef");
@@ -105,12 +107,13 @@ namespace Game.EditorTools
             if (File.Exists(sceneAbs))
             {
                 var activeScene = EditorSceneManager.GetActiveScene();
-                if (activeScene.path != SceneSetupUtility.ScenePath && allowOpenScene)
+                if (activeScene.path != SceneSetupUtility.ScenePath && allowOpenScene && (Application.isBatchMode || !activeScene.isDirty))
                     activeScene = EditorSceneManager.OpenScene(SceneSetupUtility.ScenePath, OpenSceneMode.Single);
 
                 if (activeScene.path != SceneSetupUtility.ScenePath)
                 {
-                    issues.Add($"Open {SceneSetupUtility.ScenePath} before validating scene objects (current: {activeScene.path})");
+                    string dirtyNote = activeScene.isDirty && !Application.isBatchMode ? " (save or discard unsaved changes first)" : "";
+                    issues.Add($"Open {SceneSetupUtility.ScenePath} before validating scene objects (current: {activeScene.path}){dirtyNote}");
                 }
                 else
                 {
@@ -123,9 +126,17 @@ namespace Game.EditorTools
 
                     var eventSystems = UnityEngine.Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None);
                     if (eventSystems.Length != 1)
+                    {
                         issues.Add($"Gameplay.unity must contain exactly 1 EventSystem (found {eventSystems.Length})");
-                    else if (eventSystems[0].GetComponents<BaseInputModule>().Length != 1)
-                        issues.Add("Gameplay.unity EventSystem must contain exactly 1 BaseInputModule");
+                    }
+                    else
+                    {
+                        var modules = eventSystems[0].GetComponents<BaseInputModule>();
+                        if (modules.Length != 1)
+                            issues.Add($"Gameplay.unity EventSystem must contain exactly 1 BaseInputModule (found {modules.Length})");
+                        else if (!IsExpectedInputModule(modules[0], out string expectedModule))
+                            issues.Add($"Gameplay.unity EventSystem module mismatch: found '{modules[0].GetType().Name}', expected {expectedModule}");
+                    }
 
                     var views = UnityEngine.Object.FindObjectsByType<GoldenSeasonView>(FindObjectsInactive.Include, FindObjectsSortMode.None);
                     if (views.Length != 1)
@@ -136,13 +147,31 @@ namespace Game.EditorTools
                     {
                         var so = new SerializedObject(views[0]);
                         var pTmp = so.FindProperty("bundledTmpFont");
-                        if (pTmp == null || pTmp.objectReferenceValue == null)
-                            issues.Add("GoldenSeasonView.bundledTmpFont must be assigned MuaVang-SDF.asset in Gameplay.unity");
+                        string tmpPath = pTmp != null && pTmp.objectReferenceValue != null
+                            ? AssetDatabase.GetAssetPath(pTmp.objectReferenceValue)
+                            : "";
+                        if (tmpPath != TmpFontSetupUtility.OutputAssetPath)
+                            issues.Add($"GoldenSeasonView.bundledTmpFont must be assigned {TmpFontSetupUtility.OutputAssetPath} in Gameplay.unity (found: '{tmpPath}')");
                     }
                 }
             }
 
             return issues;
+        }
+
+        static bool IsExpectedInputModule(BaseInputModule module, out string expectedName)
+        {
+            string actual = module.GetType().Name;
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+            expectedName = "InputSystemUIInputModule";
+            return actual == expectedName;
+#elif ENABLE_LEGACY_INPUT_MANAGER && !ENABLE_INPUT_SYSTEM
+            expectedName = "StandaloneInputModule";
+            return actual == expectedName;
+#else
+            expectedName = "InputSystemUIInputModule or StandaloneInputModule";
+            return actual == "InputSystemUIInputModule" || actual == "StandaloneInputModule";
+#endif
         }
 
         static void CheckFile(string root, string rel, List<string> issues)

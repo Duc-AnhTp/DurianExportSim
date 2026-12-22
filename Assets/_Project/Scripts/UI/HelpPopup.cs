@@ -8,7 +8,7 @@ using static Game.UI.Localization;
 namespace Game.UI
 {
     // Hộp hướng dẫn 4 thẻ (how_1..4) có Bỏ qua/Quay lại/Tiếp tục, bẫy focus và phím Esc
-    public sealed class HelpPopup : MonoBehaviour, ICancelHandler
+    public sealed class HelpPopup : MonoBehaviour
     {
         static readonly string[] CardKeys = { "how_1", "how_2", "how_3", "how_4" };
 
@@ -69,17 +69,8 @@ namespace Game.UI
             _nextTxt = _nextBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_nextBtn.gameObject, new Vector2(0.60f, 0), new Vector2(1, 0), new Vector2(6, 24), new Vector2(-28, 74));
 
+            UIFactory.AttachCancelTarget(_root, CloseDone, () => IsOpen);
             _root.SetActive(false);
-        }
-
-        void Update()
-        {
-            if (IsOpen && UIFactory.IsCancelPressed()) CloseDone();
-        }
-
-        public void OnCancel(BaseEventData eventData)
-        {
-            if (IsOpen) CloseDone();
         }
 
         public void ShowOnboarding(Action onDone = null)
@@ -99,8 +90,9 @@ namespace Game.UI
             var cb = _onDone;
             _onDone = null;
             if (_root != null) _root.SetActive(false);
-            if (_previousSelected != null && EventSystem.current != null)
-                EventSystem.current.SetSelectedGameObject(_previousSelected);
+            var prev = _previousSelected;
+            _previousSelected = null;
+            UIFactory.RestoreSelection(prev);
             cb?.Invoke();
         }
 

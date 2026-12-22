@@ -55,7 +55,7 @@ status_ready|Đang vận hành|Active|运行中
 status_building|Đang xây (xong T{0})|Building (Ready M{0})|建设中 ({0}月启用)
 status_too_late|Không kịp trước T12|Too late before M12|年底前无法启用
 est_outflow|Dự tính chi đầu tháng: {0:0.00} tỷ · Khả dụng: {1:0.00} tỷ|Est. Outflow: {0:0.00} B · Available: {1:0.00} B|预计月初支出: {0:0.00} 十亿越南盾 · 可用资金: {1:0.00} 十亿越南盾
-est_warn_debt|Cảnh báo: Dự nợ {0:0.00} tỷ gần ngưỡng phá sản 4.00 tỷ!|Warning: Est. debt {0:0.00} B nears 4.00 B limit!|警告：预计债务 {0:0.00} 十亿越南盾 接近 4.00 十亿越南盾 破产红线！
+est_warn_debt|Cảnh báo: Dự nợ {0} tỷ gần ngưỡng phá sản 4.00 tỷ!|Warning: Est. debt {0} B nears 4.00 B limit!|警告：预计债务 {0} 十亿越南盾 接近 4.00 十亿越南盾 破产红线！
 est_warn_load|Quá tải giảm 15 điểm tươi, tăng 6 điểm % nguy cơ Vàng O, trừ 3 PHC.|Overload costs 15 freshness and 3 PHC. Auramine O risk rises 6 pp.|超负荷使新鲜度降低15分，合规减3分，碱性嫩黄风险增加6个百分点。
 close_month|CHỐT SỔ THÁNG {0}|CLOSE MONTH {0}|结算第 {0} 月
 no_report|Chưa có báo cáo tháng. Hãy thiết lập chiến thuật và chốt sổ Tháng 1.|No report yet. Configure your strategy and close Month 1.|暂无月报。请制定策略并结算第1个月。
@@ -131,7 +131,7 @@ price_basis|Giá mỗi 18 tấn ở độ tươi 90%|Price per 18 t at 90% fresh
 effective_risk|Rủi ro ước tính {0:P1}|Estimated risk {0:P1}|预计风险 {0:P1}
 planned_load|Tải dự kiến {0}%|Planned load {0}%|预计负荷 {0}%
 last_event|Biến cố tháng {0}|Month {0} event|第{0}月事件
-stress|Nợ đỉnh khi giá mua tăng {0:0.00} tỷ|Peak debt if costs jump {0:0.00} B|采购涨价时最高债务 {0:0.00} 十亿越南盾
+stress|Nợ đỉnh khi giá mua tăng {0} tỷ|Peak debt if costs jump {0} B|采购涨价时最高债务 {0} 十亿越南盾
 confirm_risk|Có thể vượt hạn mức trước khi thu tiền. Vẫn chốt tháng?|Debt may exceed the limit before collection. Close month?|收款前可能超额负债。仍要结算吗？
 report_title|Báo cáo tháng {0}|Month {0} report|第{0}月报告
 report_history|Xem lại tháng {0}|Review month {0}|回顾第{0}月

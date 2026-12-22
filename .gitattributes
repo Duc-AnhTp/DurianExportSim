@@ -1,3 +1,5 @@
 Assets/_Project/Resources/loc.txt text eol=lf
+Assets/_Project/Fonts/*.txt text eol=lf
+Assets/_Project/Editor/Charset.txt text eol=lf
 Tools/Tests/Fixtures/replays.txt text eol=lf
 .github/workflows/*.yml text eol=lf

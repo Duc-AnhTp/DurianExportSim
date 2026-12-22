@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Game.UI
@@ -121,13 +124,53 @@ namespace Game.UI
             return cg;
         }
 
+        static bool s_escChecked;
+        static PropertyInfo s_kbCurrentProp;
+        static PropertyInfo s_escapeKeyProp;
+        static PropertyInfo s_wasPressedThisFrameProp;
+
         public static bool IsCancelPressed()
         {
 #if ENABLE_LEGACY_INPUT_MANAGER
             return Input.GetKeyDown(KeyCode.Escape);
+#elif ENABLE_INPUT_SYSTEM
+            if (!s_escChecked)
+            {
+                s_escChecked = true;
+                var kbType = Type.GetType("UnityEngine.InputSystem.Keyboard, Unity.InputSystem");
+                if (kbType != null)
+                {
+                    s_kbCurrentProp = kbType.GetProperty("current", BindingFlags.Public | BindingFlags.Static);
+                    s_escapeKeyProp = kbType.GetProperty("escapeKey", BindingFlags.Public | BindingFlags.Instance);
+                }
+            }
+            var kb = s_kbCurrentProp?.GetValue(null);
+            if (kb == null) return false;
+            var key = s_escapeKeyProp?.GetValue(kb);
+            if (key == null) return false;
+            if (s_wasPressedThisFrameProp == null)
+                s_wasPressedThisFrameProp = key.GetType().GetProperty("wasPressedThisFrame", BindingFlags.Public | BindingFlags.Instance);
+            return s_wasPressedThisFrameProp != null && (bool)s_wasPressedThisFrameProp.GetValue(key);
 #else
             return false;
 #endif
+        }
+
+        public static void RestoreSelection(GameObject target)
+        {
+            if (target == null || !target.activeInHierarchy) return;
+            var sel = target.GetComponent<Selectable>();
+            if (sel != null && !sel.IsInteractable()) return;
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(target);
+        }
+
+        public static PopupCancelTarget AttachCancelTarget(GameObject root, Action onCancel, Func<bool> canCancel = null)
+        {
+            var ct = root.GetComponent<PopupCancelTarget>() ?? root.AddComponent<PopupCancelTarget>();
+            ct.OnCancelRequested = onCancel;
+            ct.CanCancel = canCancel;
+            return ct;
         }
 
         public static void Stretch(GameObject go) => SetRect(go, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -139,6 +182,47 @@ namespace Game.UI
             rt.anchorMax = aMax;
             rt.offsetMin = oMin;
             rt.offsetMax = oMax;
+        }
+    }
+
+    // Gắn lên chính _root của từng popup (thay vì GameRoot dùng chung) để Cancel/Esc chỉ đóng popup trên cùng.
+    public sealed class PopupCancelTarget : MonoBehaviour, ICancelHandler
+    {
+        static readonly List<PopupCancelTarget> OpenStack = new List<PopupCancelTarget>();
+
+        public Func<bool> CanCancel;
+        public Action OnCancelRequested;
+
+        public bool IsTopMost => OpenStack.Count > 0 && OpenStack[OpenStack.Count - 1] == this;
+
+        void OnEnable()
+        {
+            OpenStack.Remove(this);
+            OpenStack.Add(this);
+        }
+
+        void OnDisable()
+        {
+            OpenStack.Remove(this);
+        }
+
+        void Update()
+        {
+            if (IsTopMost && UIFactory.IsCancelPressed())
+                TryCancel();
+        }
+
+        public void OnCancel(BaseEventData eventData)
+        {
+            if (!IsTopMost || !isActiveAndEnabled) return;
+            if (TryCancel()) eventData?.Use();
+        }
+
+        public bool TryCancel()
+        {
+            if (OnCancelRequested == null || (CanCancel != null && !CanCancel())) return false;
+            OnCancelRequested.Invoke();
+            return true;
         }
     }
 }
