@@ -23,7 +23,7 @@ namespace Game.EditorTools
                 return;
             }
 
-            var chars = new HashSet<char>("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,:;+-*/%()[]{}|?!→←▲●✓−≥≤—·–…'\" ");
+            var chars = new HashSet<char>("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,:;+-*/%()[]{}|?!→←▲●✓−≥≤—·–…'\" ễựằớộử");
             string text = File.ReadAllText(src, Encoding.UTF8).TrimStart('\uFEFF').Replace("\r\n", "\n");
             foreach (var rawLine in text.Split('\n'))
             {
