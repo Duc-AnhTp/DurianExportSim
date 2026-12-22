@@ -1,0 +1,112 @@
+# Mùa Vàng Xuyên Biên Giới v2.2.1 - Bảng dịch 3 ngôn ngữ (key|VI|EN|ZH)
+game_title|MÙA VÀNG XUYÊN BIÊN GIỚI|GOLDEN SEASON CROSS-BORDER|跨境黄金季
+game_subtitle|Mô phỏng điều hành xuất khẩu sầu riêng 12 tháng|12-Month Durian Export Management Simulation|12个月榴莲跨境出口经营模拟
+student_id|Mã số sinh viên (MSSV)|Student ID|学号
+seed_label|Mã kịch bản (Seed)|Scenario Seed|场景种子 (Seed)
+seed_hint|Cùng Seed = cùng biến cố để giảng viên so sánh|Same Seed = identical events for fair grading|相同Seed=相同随机事件，便于公平评分
+random_seed|Ngẫu nhiên|Random|随机
+start|BẮT ĐẦU MÙA VỤ|START SEASON|开始经营
+restart|CHƠI VÁN MỚI|NEW SEASON|重新开始
+unit_bil|tỷ|B VND|十亿越南盾
+month|Tháng|Month|第
+month_short|T{0}|M{0}|{0}月
+month_progress|Tháng {0} / 12|Month {0} / 12|第 {0} / 12 月
+cash|Tiền mặt|Cash|现金
+debt|Nợ vay|Debt|债务
+debt_limit_fmt|{0:0.00} / 4.00 tỷ|{0:0.00} / 4.00 B|{0:0.00} / 4.00 十亿
+receivable|Phải thu|Receivables|应收账款
+profit|Lợi nhuận|Net Profit|累计利润
+compliance|Tuân thủ PHC|PHC Compliance|PHC合规分
+quality|Độ tươi|Freshness|新鲜度
+farmer_trust|Uy tín Nông dân|Farmer Trust|果农信任
+buyer_trust|Uy tín Khách hàng|Buyer Trust|客户信誉
+trust|Uy tín|Trust|信誉
+load|Tải xưởng|Plant Load|产能负荷
+overload_badge|QUÁ TẢI|OVERLOAD|超负荷
+red_lane_badge|LUỒNG ĐỎ|RED LANE|红通道
+panel_market|TÌNH BÁO THỊ TRƯỜNG & BIỂU ĐỒ|MARKET INTELLIGENCE & TRENDS|市场情报与趋势
+panel_decisions|BẢNG QUYẾT ĐỊNH KINH DOANH|OPERATIONS CONTROL DESK|月度经营决策台
+panel_ledger|NHẬT KÝ & BÁO CÁO THÁNG|MONTHLY LEDGER & REPORT|月度账本与报告
+price|Giá mua → bán|Buy → Sell Price|采购价 → 售价
+border|Tắc biên dự kiến|Est. Border Delay|预计口岸拥堵
+days_fmt|{0} ngày|{0} days|{0} 天
+risk|Rủi ro kiểm dịch|Quarantine Risk|检疫风险
+chart_title|Diễn biến Tiền mặt (xanh) & Lợi nhuận (vàng)|Cash (Green) & Profit (Gold) Trend|现金（绿）与利润（金）走势
+chart_empty|Hoàn tất tháng đầu tiên để hiển thị biểu đồ|Complete Month 1 to display trend chart|完成首月结算后显示走势图
+containers|Số container xuất khẩu|Export Containers|出口集装箱数
+containers_cap|Công suất chuẩn: {0} · Tối đa: {1}|Base capacity: {0} · Max: {1}|标准产能: {0} · 上限: {1}
+linked|Tỷ lệ vùng liên kết|Linked Farms Share|合作果园比例
+spot_share|Mua tự do {0}%|Spot {0}%|散户收购 {0}%
+linked_share|Liên kết {0}%|Linked {0}%|合作果园 {0}%
+road|Phân bổ vận tải|Transport Split|运输方式分配
+road_share|Đường bộ {0}%|Road {0}%|陆运 {0}%
+sea_share|Đường biển {0}%|Sea {0}%|海运 {0}%
+testing_label|Thời điểm kiểm nghiệm Cadimi/Vàng O|Testing Timing (Cadmium/Auramine O)|检测时机（镉/碱性嫩黄）
+test_farm|Kiểm tại vườn (0.04 tỷ/cont)|Test at Farm (0.04 B/cont)|果园检测 (0.04/柜)
+test_pack|Kiểm sau đóng cont (0.015 tỷ/cont)|Test after Packing (0.015 B/cont)|装箱后检测 (0.015/柜)
+payment_label|Phương thức thanh toán|Payment Terms|结算方式
+pay_now|Trả ngay (98% giá, tiền về ngay)|Upfront (98% price, instant cash)|现结 (98%售价，当月回款)
+pay_consign|Ký gửi (103% giá, treo 60%)|Consignment (103% price, 60% deferred)|寄售 (103%售价，60%下月回款)
+forced_consign|Uy tín khách < 40: Bắt buộc Ký gửi!|Buyer Trust < 40: Consignment forced!|客户信誉 < 40：强制寄售！
+invest_label|Đầu tư dài hạn (CAPEX)|Capital Investments (CAPEX)|长期资本投资
+cold|Kho cấp đông (1.6 tỷ · trễ 2 tháng)|Cold Storage (1.6 B · 2m build)|冷冻库 (1.6十亿 · 建设2个月)
+expand|Mở rộng xưởng (1.8 tỷ · trễ 1 tháng)|Expand Plant (1.8 B · 1m build)|扩建工厂 (1.8十亿 · 建设1个月)
+status_ready|Đang vận hành|Active|运行中
+status_building|Đang xây (xong T{0})|Building (Ready M{0})|建设中 ({0}月启用)
+status_too_late|Không kịp trước T12|Too late before M12|年底前无法启用
+est_outflow|Dự tính chi đầu tháng: {0:0.00} tỷ · Khả dụng: {1:0.00} tỷ|Est. Outflow: {0:0.00} B · Available: {1:0.00} B|预计月初支出: {0:0.00} · 可用资金: {1:0.00}
+est_warn_debt|Cảnh báo: Dự nợ {0:0.00} tỷ gần ngưỡng phá sản 4.00 tỷ!|Warning: Est. debt {0:0.00} B nears 4.00 B limit!|警告：预计债务 {0:0.00} 接近 4.00 破产红线！
+est_warn_load|Cảnh báo quá tải xưởng: -15% độ tươi, +6% rủi ro, -3 PHC|Overload warning: -15% freshness, +6% risk, -3 PHC|超负荷警告：新鲜度-15%，风险+6%，合规-3
+close_month|CHỐT SỔ THÁNG {0}|CLOSE MONTH {0}|结算第 {0} 月
+no_report|Chưa có báo cáo tháng. Hãy thiết lập chiến thuật và chốt sổ Tháng 1.|No report yet. Configure your strategy and close Month 1.|暂无月报。请制定策略并结算第1个月。
+ledger_rev|Doanh thu|Revenue|营业收入
+ledger_cost|Chi phí|Costs|总成本
+ledger_capex|Đầu tư CAPEX|CAPEX|资本支出
+ledger_profit|Lãi/Lỗ tháng|Monthly P&L|本月盈亏
+accepted|Thông quan|Cleared|顺利通关
+rejected|Từ chối tại vườn|Farm Rejected|果园拒收
+destroyed|Bị hủy/giữ|Destroyed|销毁/扣留
+offgrade|Hàng dạt|Off-grade|次果
+no_event|Thị trường ổn định — Không có biến cố bất thường|Stable market — No major disruption|市场平稳 — 无重大异常事件
+history_title|Lịch sử các tháng đã chốt|Closed Months Log|历史结算记录
+farmer_breach|Nông dân bẻ kèo|Farmers Break Deals|果农毁约
+cny_drop|Tỷ giá CNY giảm|CNY Weakens|人民币贬值
+border_jam|Tắc biên Hữu Nghị|Huu Nghi Border Jam|友谊关拥堵
+gacc_crackdown|GACC siết kiểm dịch|GACC Crackdown|海关总署加强检疫
+rain_damage|Mưa sượng nước|Rain Damage|雨季果肉受损
+market_crash|Rớt giá chợ Giang Nam|Jiangnan Market Drop|江南市场降价
+late_payment|Khách chậm thanh toán|Late Payment|客户延迟付款
+reefer_surge|Cước lạnh tăng vọt|Reefer Rates Surge|冷藏运费暴涨
+ev_desc_farmer_breach|Giá thu mua tăng +8% do thương lái tranh mua.|Procurement cost +8% due to spot bidding wars.|因抢购导致采购价上涨 +8%。
+ev_desc_cny_drop|Giá bán quy đổi VNĐ giảm -5%.|Export selling price -5% on weaker CNY.|受汇率影响，出口售价下降 -5%。
+ev_desc_border_jam|Đường bộ ùn ứ thêm +3 ngày chờ thông quan.|Road border delay increases by +3 days.|陆运口岸排队额外增加 +3 天。
+ev_desc_gacc_crackdown|Rủi ro kiểm dịch tăng thêm +8%.|Quarantine inspection failure risk +8%.|检疫抽检不合格风险增加 +8%。
+ev_desc_rain_damage|Độ tươi chất lượng múi giảm -15 điểm.|Fruit freshness drops by -15 points.|雨季导致果肉新鲜度下降 -15 分。
+ev_desc_market_crash|Nguồn cung dồn chợ, giá bán giảm -12%.|Oversupply pushes wholesale price down -12%.|市场集中到货，售价下跌 -12%。
+ev_desc_late_payment|Khách ký gửi giữ lại thêm +20% công nợ.|Consignment deferred payment increases +20%.|寄售客户延迟回款比例额外增加 +20%。
+ev_desc_reefer_surge|Cước lạnh đường bộ +20%, đường biển +50%.|Reefer freight surges: Road +20%, Sea +50%.|冷藏运费暴涨：陆运 +20%，海运 +50%。
+news_m1|Cao điểm cận Tết Nguyên Đán: giá mua bán đều cao, vốn lưu động chịu áp lực lớn.|Pre-Lunar New Year peak: high buy/sell prices, heavy working capital demand.|春节前旺季：采销价格双高，流动资金压力大。
+news_m2|Sầu riêng trái vụ khan hiếm, giá bán rất tốt nhưng cửa khẩu bắt đầu đông xe.|Off-season scarcity keeps prices high; border traffic starts building up.|反季节货源紧缺，售价高企但口岸车流渐增。
+news_m3|Miền Tây vào vụ sớm: giá hạ nhiệt, biên độ rủi ro và thời gian thông quan thuận lợi.|Mekong Delta early harvest: prices ease with smooth customs clearance.|湄公河三角洲早熟季：价格回落，通关顺畅。
+news_m4|Chính vụ miền Tây: giá mua mềm, cơ hội tốt để mở rộng quy mô hoặc tích lũy tiền mặt.|Mekong peak season: affordable sourcing, ideal window to scale or invest.|湄公河盛产季：采购成本低，适合扩产或储备现金。
+news_m5|Chuyển mùa mưa đầu vụ: rủi ro kiểm dịch tăng, cần theo dõi độ tươi và tắc biên.|Early rainy season: higher inspection risk; watch freshness and border queues.|雨季初期：检疫风险上升，需关注新鲜度与口岸拥堵。
+news_m6|Cao điểm sản lượng: giá mua thấp nhất năm nhưng tắc biên và rủi ro dư lượng tăng cao.|Annual volume peak: lowest sourcing cost, but border delays and risks climb.|全年产量高峰：采购价最低，但拥堵和农残风险走高。
+news_m7|Mưa lớn Tây Nguyên bắt đầu: rủi ro Cadimi/Vàng O cao, cân nhắc kiểm tại vườn & đường biển.|Central Highlands rains begin: high risk; consider farm testing and sea freight.|西原雨季开始：检疫风险高，建议果园检测与海运。
+news_m8|Đỉnh điểm rủi ro & ùn tắc trong năm (5 ngày biên, 22% rủi ro). Quản trị tuân thủ là sống còn.|Peak annual risk & congestion (5 border days, 22% risk). Compliance is survival.|全年风险与拥堵顶峰（5天拥堵、22%风险），合规决定生死。
+news_m9|Đông Nam Bộ & Tây Nguyên ổn định trở lại: cửa khẩu thông thoáng, cơ hội bứt phá lợi nhuận.|Market stabilizes with clear borders: strong window to rebuild margins.|市场企稳、口岸通畅，是提升利润的黄金窗口。
+news_m10|Chuẩn bị vụ nghịch: giá bán nhích tăng, tỷ lệ rủi ro thấp, tận dụng công suất xưởng.|Pre-off-season rebound: rising prices and low risk reward full capacity.|反季节前夕：售价回升、风险较低，适合满负荷运转。
+news_m11|Hàng trái vụ khan dần: giá mua tăng mạnh, cẩn trọng dòng tiền nếu bán ký gửi.|Off-season tightness: sourcing jumps sharply; guard liquidity on consignment.|反季节货源趋紧：采购价大涨，寄售需严控现金流。
+news_m12|Tháng chốt năm: giá cao nhất năm, không nên đầu tư mới — tập trung tối ưu lãi & tuân thủ.|Final month: peak prices, no time for new CAPEX—maximize profit & compliance.|年度收官月：全年最高价，勿再新增投资，冲刺利润与合规。
+Completed|HOÀN THÀNH 12 THÁNG|12 MONTHS COMPLETED|完成12个月经营
+Bankrupt|PHÁ SẢN (VƯỢT HẠN MỨC NỢ)|BANKRUPT (DEBT LIMIT EXCEEDED)|破产（超出债务上限）
+LicenseRevoked|THU HỒI MÃ ĐÓNG GÓI PHC|PHC LICENSE REVOKED|PHC包装厂代码被吊销
+end_title|TỔNG KẾT MÙA VỤ XUẤT KHẨU|EXECUTIVE SEASON SUMMARY|年度出口经营总结
+rank_label|XẾP HẠNG|RANK|综合评级
+rank_S|Xuất sắc! Bạn cân bằng hoàn hảo giữa tăng trưởng lợi nhuận (≥6 tỷ), thanh khoản an toàn và tuân thủ chuẩn mực GACC (≥80).|Outstanding! You balanced strong profit (≥6B), healthy liquidity, and strict GACC compliance (≥80).|卓越表现！您在高利润（≥60亿）、稳健现金流与高合规（≥80）之间达到完美平衡。
+rank_A|Rất tốt! Doanh nghiệp đạt lợi nhuận cao (≥5 tỷ) và vượt qua biến động mùa vụ vững vàng.|Great job! Strong profitability (≥5B) with resilient seasonal risk management.|优秀！企业实现高利润（≥50亿），稳健应对了季节波动。
+rank_B|Đạt yêu cầu! Doanh nghiệp có lãi ổn định (≥4 tỷ). Hãy tối ưu thêm thời điểm đầu tư kho lạnh/mở rộng để lên hạng A–S.|Solid result! Profitable season (≥4B). Optimize CAPEX timing and transport mix to reach A–S.|良好！实现了稳定盈利（≥40亿）。优化冷库/扩建时机可冲击A–S级。
+rank_C|Hoàn thành 12 tháng nhưng biên lợi nhuận mỏng (<4 tỷ). Cần kiểm soát hao hụt độ tươi và tối ưu cơ cấu sản lượng theo mùa.|Completed 12 months with thin margins (<4B). Tighten freshness loss and seasonal volume planning.|完成全年经营但利润偏薄（<40亿），需减少损耗并优化季节排产。
+rank_F|Doanh nghiệp dừng cuộc chơi sớm do mất thanh khoản hoặc vi phạm kiểm dịch nghiêm trọng. Hãy kiểm tra lại dòng tiền đầu tháng và kiểm tại vườn.|Season ended early due to insolvency or compliance failure. Review upfront cashflow and farm testing.|因资金链断裂或严重违规提前出局，请复盘月初现金流与果园检测策略。
+replay_title|Mã tái lập kết quả (nộp cho giảng viên)|Replay Verification Code (for grading)|结果复现校验码（提交给教师）
+copy_code|SAO CHÉP MÃ|COPY CODE|复制校验码
+copied|ĐÃ SAO CHÉP!|COPIED!|已复制！
