@@ -1,24 +1,41 @@
-# Mùa Vàng Xuyên Biên Giới (v2.2.1 – Stability & Verification)
+# Mùa Vàng Xuyên Biên Giới (`v2.3.0`)
 
-## Thay đổi trong v2.2.1
-- **Sửa lỗi biên dịch UI (P0)**: Khắc phục toàn bộ ký tự xuống dòng chưa escape (`\n`) trong `Localization.cs` và `GoldenSeasonView.cs`.
-- **Bảo vệ hoàn toàn báo cáo tháng (P1.1)**: Thêm `MonthReportSnapshot` bất biến; `GameSession.Play()` trả snapshot và `GameSession.Reports` trả `ReadOnlyCollection` trên bản sao mảng (không thể ép kiểu về `List<>` hay sửa đối tượng nội bộ).
-- **Hoàn thiện `RulesetHash` & bất biến dữ liệu (P1.2)**:
-  - Nâng cấp `RulesetHash` lên **SHA-256** (12 ký tự hex) và đưa đầy đủ `FarmerBreachHighTrust`, `FarmerBreachLowTrust` cùng toàn bộ `Balance`, `Calendar`, `Events` vào chuỗi băm.
-  - Chuyển `Balance.Calendar`, `Events.All` và toàn bộ thuộc tính `GameEvent` sang bất biến (chỉ đọc).
-- **Mở rộng kiểm thử hồi quy (P1.3)**: `AssertReplayMatches` trong `Tools/Sim` và `Tools/Tests` kiểm tra toàn bộ trường của `GameStateSnapshot` và mọi `MonthReportSnapshot` theo từng tháng, bao phủ đủ 8 nhóm (RNG, CashFlow, Bankruptcy, Investment, Events, Revenue, Replay, Immutability).
-- **Gia cố `EventSystem` & Font đa nền tảng (P2)**: `EnsureEventSystem()` kiểm tra cả Input Module hiện có (tự đồng bộ với New Input System); `GoldenSeasonView` bổ sung trường `bundledFont` trên Inspector để gắn font `.ttf/.otf` VI–EN–ZH cho bản build WebGL/cross-platform.
+Mô phỏng giáo dục điều hành xuất khẩu sầu riêng **12 tháng** theo lượt (ngoại tuyến, 5–10 phút), dành cho sinh viên kinh tế / logistics và giảng viên kiểm mã replay công bằng.
 
-## Kiến trúc (phụ thuộc một chiều)
-`View (GoldenSeasonView / DebugGameView)` → `GameSession` → `EconomyEngine` → `Models, Balance, Events, Rng`
-- `Core/` không tham chiếu `UnityEngine` (`Game.Core.asmdef` có `noEngineReferences: true`).
+> **Trạng thái nhánh hiện tại (`Duc-AnhTp/docs-mua-vang-release`):** Đã nâng cấp mã nguồn Core, Replay, `Tools/Shared/ReplayAssert`, `Tools/Tests`, `Tools/Sim`, `loc.txt` (187 key VI/EN/ZH), Editor tools (`LocCharsetExporter`, `GlyphCheck`, `FixtureVerifier`, `BuildScripts`) và sửa các lỗi chính trong `GoldenSeasonView`, `UITheme`, `Localization`, `SparklineChart`, `DebugGameView`. **Biên dịch thực đạt 0 Warning / 0 Error trên `.NET SDK 8.0.428`.** Còn các gate phụ thuộc môi trường chưa hoàn tất (WDAC `0x800711C7` chặn thực thi DLL local, chưa cài Unity Editor để dựng scene `Gameplay.unity`/TMP SDF/build Win64/WebGL, chưa chạy MacBook thật và playtest ≥8 người thật) — xem [QA/ReleaseChecklist.md](QA/ReleaseChecklist.md) và [QA/EnvBaseline.md](QA/EnvBaseline.md).
 
-## Chạy thử trong Unity 2022.3 LTS+
-1. Chép thư mục `Assets/` vào project Unity 2D URP (hoặc 2D Built-in).
-2. Tạo scene `Gameplay`, thêm 1 GameObject rỗng, gắn script **`GoldenSeasonView`** (tùy chọn kéo thả font hỗ trợ VI–EN–ZH vào trường `Bundled Font` nếu build WebGL).
-3. Nhấn **Play** — Canvas uGUI và EventSystem sẽ tự khởi tạo.
+## Kiến trúc (phụ thuộc 1 chiều)
+`UI (GoldenSeasonView / DebugGameView)` → `GameSession` → `EconomyEngine` → `(Balance, Events, GameModels, TokenValidation, ReplayCodec, DeterministicRandom)`
+- `Assets/_Project/Scripts/Core/Game.Core.asmdef`: `"noEngineReferences": true` (thuần C#, **không** tham chiếu `UnityEngine`).
+- RNG: FNV-1a 32-bit UTF-16 + xorshift32, seed `"{Balance.RulesetVersion}_{Seed}"` (không dùng `StudentId`), đúng **19 lần rút/tháng**.
+- `StudentId`: ASCII chữ/số `1–20` ký tự; `Seed`: ASCII chữ/số `1–16` ký tự; chuẩn hóa **1 lần**, giữ số `0` đầu.
+- Replay: `v2.3.0|<RulesetHash12>|<MSSV>|<Seed>|<T1-...-Tn>` (7 ký tự/tháng, bước `0.1`), tách `ReplayMode.Draft` vs `ReplayMode.Submission`.
 
-## Chạy Unit Test & Mô phỏng cân bằng (.NET 8)
-- Unit tests (8 nhóm kiểm thử): `dotnet run --project Tools/Tests`
-- Mô phỏng 480 chiến thuật × 200 seed + chiến thuật thích ứng & kiểm chứng replay toàn trạng thái/báo cáo:
-  `dotnet run -c Release --project Tools/Sim`
+## Tài liệu hướng dẫn & đặc tả
+- Đặc tả & kế hoạch: `docs/superpowers/specs/` và `docs/superpowers/plans/2026-12-23-mua-vang-release.md`.
+- Hướng dẫn người chơi / phòng máy: [HUONG-DAN.txt](HUONG-DAN.txt).
+- Biên bản môi trường & WDAC: [QA/EnvBaseline.md](QA/EnvBaseline.md).
+- Ma trận kiểm thử & Go/No-Go: [QA/Matrix.csv](QA/Matrix.csv), [QA/ReleaseChecklist.md](QA/ReleaseChecklist.md), [QA/RollbackRunbook.md](QA/RollbackRunbook.md).
+
+## Lệnh kiểm thử & kiểm mã giảng viên (`.NET 8`)
+```powershell
+# Kiểm môi trường (exit 0 khi đạt, exit 2 khi WDAC chặn, exit 1 khi thiếu SDK 8)
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/EnvCheck/check_env.ps1
+
+# Chạy toàn bộ unit tests (Core, Replay, CashBridge, 8 sự kiện, T12, LocChecks, ReplayAssert)
+dotnet run -c Release --project Tools/Tests
+
+# Chạy mô phỏng cân bằng C# (480 chiến thuật × 200 seed và 2.000 seed mới)
+dotnet run -c Release --project Tools/Sim -- --offset 0 --count 200 --out-dir QA --assert-targets
+dotnet run -c Release --project Tools/Sim -- --offset 20000 --count 2000 --out-dir QA --assert-targets
+
+# Giảng viên kiểm mã replay nộp bài (1 mã hoặc theo lô CSV: student_id,seed,replay_code)
+dotnet run -c Release --project Tools/Tests -- --verify-code "<CODE>" --id "<MSSV>" --seed "<SEED>"
+dotnet run -c Release --project Tools/Tests -- --verify-batch "<SUBMISSIONS_CSV>"
+```
+
+## Build Unity (khi đã cài Unity 2022.3.62f2 LTS+ với module Win64 Mono & WebGL)
+1. Mở repo bằng Unity Hub, xác nhận `Assets/_Project/Scenes/Gameplay.unity` ở index `0` và font tĩnh `Assets/_Project/Fonts/MuaVang-SDF.asset` (`NotoSansSC-Regular.ttf` + `OFL.txt`).
+2. Chạy menu `Tools/Mua Vang/Export TMP Charset from loc.txt` → tạo Font Asset SDF static → chạy `Verify TMP Glyphs` (`0` missing).
+3. Chạy menu `Tools/Mua Vang/Verify 10 Canonical Replay Fixtures` (`10/10`, sai số `<= 1e-9`).
+4. Build Windows x86-64 Mono ZIP (`BuildScripts.BuildWin64Mono`) và/hoặc WebGL (`BuildScripts.BuildWebGL`).
