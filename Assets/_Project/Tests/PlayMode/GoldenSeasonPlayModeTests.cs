@@ -228,10 +228,76 @@ namespace Game.Tests.PlayMode
             yield return null;
 
             Assert.IsTrue(_view.ForecastWarningText.Contains(Localization.T("est_warn_load")));
+            var estText = GetField<TextMeshProUGUI>("_estText").text;
+            Assert.IsTrue(estText.Contains(Localization.T("debt")));
             var chart = GetField<SparklineChart>("_chart");
             int before = chart.RebuildVersion;
             _view.RefreshForecastOnly();
             Assert.AreEqual(before, chart.RebuildVersion);
+        }
+
+        [UnityTest]
+        public IEnumerator ZeroLegacyUiTextOrInputField_InGameplayHierarchy()
+        {
+            yield return null;
+            Assert.AreEqual(0, _root.GetComponentsInChildren<UnityEngine.UI.Text>(true).Length);
+            Assert.AreEqual(0, _root.GetComponentsInChildren<UnityEngine.UI.InputField>(true).Length);
+        }
+
+        [UnityTest]
+        public IEnumerator LanguageSwitch_PreservesDraftInputsAndContainers()
+        {
+            var idField = GetField<TMP_InputField>("_idInput");
+            var seedField = GetField<TMP_InputField>("_seedInput");
+            idField.text = "007TEST";
+            seedField.text = "42";
+            Localization.Current = Lang.EN;
+            Invoke("RefreshLocalization");
+            Localization.Current = Lang.ZH;
+            Invoke("RefreshLocalization");
+            Assert.AreEqual("007TEST", idField.text);
+            Assert.AreEqual("42", seedField.text);
+
+            _view.StartSession("007TEST", "42", gradedMode: false);
+            _view.SetContainersForTest(5);
+            yield return null;
+
+            Localization.Current = Lang.VI;
+            Invoke("RefreshLocalization");
+            Assert.AreEqual("5", GetField<TextMeshProUGUI>("_contValText").text);
+        }
+
+        [UnityTest]
+        public IEnumerator MonthReport_ZeroLots_ShowsDashForDelay()
+        {
+            _view.StartSession("001", "1", gradedMode: false);
+            _view.SetContainersForTest(0);
+            _view.TryCloseMonth();
+            yield return null;
+
+            var mr = GetField<MonthReportView>("_monthReport");
+            Assert.IsTrue(mr.IsOpen);
+            Assert.AreEqual(Localization.T("delay_empty_dash"), mr.DelayDisplayText);
+        }
+
+        [UnityTest]
+        public IEnumerator EndGameView_CopyButtonFallback_DoesNotThrow()
+        {
+            _view.StartSession("FXB2", "1", gradedMode: true);
+            var d = new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true };
+            typeof(GoldenSeasonView).GetField("_d", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_view, d);
+            _view.TryCloseMonth();
+            GetField<RiskConfirmPopup>("_riskConfirm").Confirm();
+            yield return null;
+
+            var mr = GetField<MonthReportView>("_monthReport");
+            typeof(MonthReportView).GetMethod("CloseAndContinue", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(mr, null);
+            yield return null;
+
+            var end = GetField<EndGameView>("_endGame");
+            Assert.DoesNotThrow(() => end.CopyReplayCode());
+            var txt = end.CopyButtonText;
+            Assert.IsTrue(txt == Localization.T("copied") || txt == Localization.T("copy_manual"));
         }
 
         [Test]

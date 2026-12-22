@@ -11,7 +11,7 @@ using static Game.UI.Localization;
 namespace Game.UI
 {
     // Overlay báo cáo tách kỳ cho tháng k: Lựa chọn -> Thị trường -> Kết quả + Cầu nối dòng tiền 4 bước
-    public sealed class MonthReportView : MonoBehaviour
+    public sealed class MonthReportView : MonoBehaviour, ICancelHandler
     {
         GameObject _root;
         TextMeshProUGUI _title, _eventText, _summaryText, _ledgerText, _lessonText, _reviewBadge, _continueBtnTxt;
@@ -79,7 +79,13 @@ namespace Game.UI
 
         void Update()
         {
-            if (IsOpen && _isReviewMode && Input.GetKeyDown(KeyCode.Escape))
+            if (IsOpen && _isReviewMode && UIFactory.IsCancelPressed())
+                CloseAndContinue();
+        }
+
+        public void OnCancel(BaseEventData eventData)
+        {
+            if (IsOpen && _isReviewMode)
                 CloseAndContinue();
         }
 
@@ -168,7 +174,7 @@ namespace Game.UI
                 led.AppendLine($"   {T("ledger_rev")}: +{Fmt(r.Revenue)} {u} | {T("deferred")}: {Fmt(r.ReceivablesAfter)} {u} | {T("received")}: {Fmt(r.CollectedThisMonth)} {u}");
             }
             led.AppendLine($"   {T("depr")}: -{Fmt(0.5 * r.Capex)} {u} | {T("ledger_profit")}: {r.Profit.ToString("+0.00;-0.00;0.00", ic)} {u}");
-            led.Append($"4) {T("repay")}: -{Fmt(r.Repaid)} {u} | {T("closing")}: {Fmt(r.CashAfter)} {u} | {T("debt")}: {Fmt(r.DebtAfter)} {u} | {T("quality")}: {r.QualityAfter}% | {T("compliance")}: {r.ComplianceAfter}");
+            led.Append($"4) {T("repay")}: -{Fmt(r.Repaid)} {u} | {T("closing")}: {Fmt(r.CashAfter)} {u} | {T("debt")}: {FmtPeak(r.DebtAfter)} {u} | {T("quality")}: {r.QualityAfter}% | {T("compliance")}: {r.ComplianceAfter}");
             _ledgerText.text = led.ToString();
 
             string lessonKey = r.Month == 1 ? "predict_t1"

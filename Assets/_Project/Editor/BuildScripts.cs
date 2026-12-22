@@ -23,7 +23,7 @@ namespace Game.EditorTools
         public static void BuildWin64Mono()
         {
             ValidateSceneGate();
-            ProjectSetupValidator.ValidateBeforeBuild();
+            ProjectSetupValidator.ValidateBeforeBuild(allowOpenScene: true);
             GlyphCheck.VerifyOrThrow();
             FixtureVerifier.VerifyOrThrow();
 
@@ -48,13 +48,26 @@ namespace Game.EditorTools
 
             CopyIfExists("HUONG-DAN.txt", Path.Combine(outDir, "HUONG-DAN.txt"));
             CopyIfExists("Assets/_Project/Fonts/OFL.txt", Path.Combine(outDir, "OFL.txt"));
+            CopyIfExists("Assets/_Project/Fonts/NOTO-CJK-LICENSE.txt", Path.Combine(outDir, "NOTO-CJK-LICENSE.txt"));
             Debug.Log($"WIN64_BUILD_PASS: {report.summary.totalSize} bytes");
+        }
+
+        public static void BuildWin64MonoCli()
+        {
+            try { BuildWin64Mono(); EditorApplication.Exit(0); }
+            catch (Exception ex) { Debug.LogError(ex.Message); EditorApplication.Exit(1); }
+        }
+
+        public static void BuildWebGLCli()
+        {
+            try { BuildWebGL(); EditorApplication.Exit(0); }
+            catch (Exception ex) { Debug.LogError(ex.Message); EditorApplication.Exit(1); }
         }
 
         public static void BuildWebGL()
         {
             ValidateSceneGate();
-            ProjectSetupValidator.ValidateBeforeBuild();
+            ProjectSetupValidator.ValidateBeforeBuild(allowOpenScene: true);
             GlyphCheck.VerifyOrThrow();
             FixtureVerifier.VerifyOrThrow();
 

@@ -74,12 +74,20 @@ namespace Game.EditorTools
 
             tmpFont.TryAddCharacters(chars, out string missing);
             if (!string.IsNullOrEmpty(missing))
-                Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars missing in {atlasWidth}x{atlasHeight}; retrying 4096x2048 if needed.");
-
-            if (!string.IsNullOrEmpty(missing) && atlasWidth < 4096)
             {
-                UnityEngine.Object.DestroyImmediate(tmpFont);
-                return BuildOrUpdateSdfAsset(4096, 2048, samplingPointSize, padding);
+                if (atlasWidth < 4096)
+                {
+                    Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars missing in {atlasWidth}x{atlasHeight}; retrying 4096x2048.");
+                    UnityEngine.Object.DestroyImmediate(tmpFont);
+                    return BuildOrUpdateSdfAsset(4096, 2048, samplingPointSize, padding);
+                }
+                if (atlasHeight < 4096)
+                {
+                    Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars missing in {atlasWidth}x{atlasHeight}; retrying 4096x4096.");
+                    UnityEngine.Object.DestroyImmediate(tmpFont);
+                    return BuildOrUpdateSdfAsset(4096, 4096, samplingPointSize, padding);
+                }
+                Debug.LogWarning($"TMP_SDF_WARN: {missing.Length} chars still missing at {atlasWidth}x{atlasHeight}; GlyphCheck will fail closed.");
             }
 
             // Khóa sang Static để Player/WebGL không phụ thuộc OS font lúc runtime

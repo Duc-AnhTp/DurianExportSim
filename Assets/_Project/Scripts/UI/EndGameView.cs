@@ -132,8 +132,8 @@ namespace Game.UI
             try
             {
                 GUIUtility.systemCopyBuffer = code;
-                if (string.IsNullOrEmpty(GUIUtility.systemCopyBuffer))
-                    throw new InvalidOperationException("Clipboard empty");
+                if (!string.Equals(GUIUtility.systemCopyBuffer, code, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Clipboard write mismatch");
                 _copyStateKey = "copied";
             }
             catch
@@ -182,15 +182,17 @@ namespace Game.UI
             _rankComment.text = T("rank_" + rank);
 
             var u = T("unit_bil");
-            string pFmt = GoldenSeasonView.FormatThresholdNumber(s.Profit,
-                Math.Abs(s.Profit - Balance.RankSProfit) < 0.01 ? Balance.RankSProfit
+            double pThreshold = Math.Abs(s.Profit - Balance.RankSProfit) < 0.01 ? Balance.RankSProfit
                 : Math.Abs(s.Profit - Balance.RankAProfit) < 0.01 ? Balance.RankAProfit
-                : Balance.WinProfitThreshold);
+                : Balance.WinProfitThreshold;
+            string pRaw = GoldenSeasonView.FormatThresholdNumber(s.Profit, pThreshold);
+            string pFmt = s.Profit > 0 ? "+" + pRaw : pRaw;
+            string dFmt = GoldenSeasonView.FormatThresholdNumber(s.Debt, Balance.DebtLimit);
             _stats.text =
                 $"{T("game_title")} — {T(won ? "won" : "missed")}\n" +
                 $"{T("student_id")}: {_session.StudentId}   |   {T("seed_badge_label")}: {_session.Seed}   |   {T("version")}: {Balance.RulesetVersion}   |   {T("rules_hash")}: {Balance.RulesetHash}\n" +
                 $"{T("profit")}: {pFmt} {u}   |   {T("cash")}: {s.Cash.ToString("0.00", ic)} {u}   |   {T("receivable")}: {s.Receivables.ToString("0.00", ic)} {u}\n" +
-                $"{T("debt")}: {s.Debt.ToString("0.00", ic)} {u}   |   {T("peak")}: {GoldenSeasonView.FormatThresholdNumber(peakDebt, Balance.DebtLimit)} {u}   |   {T("compliance")}: {s.Compliance}/100";
+                $"{T("debt")}: {dFmt} {u}   |   {T("peak")}: {GoldenSeasonView.FormatThresholdNumber(peakDebt, Balance.DebtLimit)} {u}   |   {T("compliance")}: {s.Compliance}/100";
 
             _diag.text = string.Format(ic, T("end_diag_fmt"), peakMonth, worstMonth, totRej, totDes, coldActiveMonths, expActiveMonths);
 
@@ -200,7 +202,7 @@ namespace Game.UI
             if (s.ColdStorageReadyMonth > 0 && picks.Count < 2) picks.Add(T("lesson_cold"));
             if (s.ExpandReadyMonth > 0 && picks.Count < 2) picks.Add(T("lesson_expand"));
             if (picks.Count < 2) picks.Add(T("lesson_next"));
-            _lessons.text = $"{T("end_lessons_title")}: • {picks[0]}" + (picks.Count > 1 ? $"\n• {picks[1]}" : "");
+            _lessons.text = $"{T("end_lessons_title")}: ● {picks[0]}" + (picks.Count > 1 ? $"\n● {picks[1]}" : "");
 
             _submitPrompt.text = T("submit");
             _replayTitle.text = T("replay_title");

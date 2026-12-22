@@ -18,6 +18,31 @@ namespace Game.EditorTools
         [MenuItem("Tools/Mua Vang/Setup Gameplay Scene (SDF + EventSystem + BuildIndex 0)")]
         public static void SetupMenu() => CreateOrUpdateGameplayScene();
 
+        [MenuItem("Tools/Mua Vang/Run Full Editor Setup (SDF + Scene + Verify)")]
+        public static void FullSetupMenu()
+        {
+            TmpFontSetupUtility.BuildOrUpdateSdfAsset();
+            CreateOrUpdateGameplayScene();
+            ProjectSetupValidator.ValidateBeforeBuild(allowOpenScene: true);
+            GlyphCheck.VerifyOrThrow();
+            FixtureVerifier.VerifyOrThrow();
+            Debug.Log("FULL_EDITOR_SETUP_PASS: SDF + Gameplay.unity + ProjectSetup + GlyphCheck + 10 Fixtures.");
+        }
+
+        public static void FullSetupCli()
+        {
+            try
+            {
+                FullSetupMenu();
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError(ex.Message);
+                EditorApplication.Exit(1);
+            }
+        }
+
         public static void RunCli()
         {
             try
@@ -52,9 +77,17 @@ namespace Game.EditorTools
             }
 
             var esGo = new GameObject("EventSystem", typeof(EventSystem));
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
             var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
             if (newInputType != null) esGo.AddComponent(newInputType);
             else esGo.AddComponent<StandaloneInputModule>();
+#elif ENABLE_LEGACY_INPUT_MANAGER && !ENABLE_INPUT_SYSTEM
+            esGo.AddComponent<StandaloneInputModule>();
+#else
+            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
+            if (newInputType != null) esGo.AddComponent(newInputType);
+            else esGo.AddComponent<StandaloneInputModule>();
+#endif
 
             var rootGo = new GameObject("GameRoot");
             var view = rootGo.AddComponent<GoldenSeasonView>();

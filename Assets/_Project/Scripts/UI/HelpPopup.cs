@@ -8,7 +8,7 @@ using static Game.UI.Localization;
 namespace Game.UI
 {
     // Hộp hướng dẫn 4 thẻ (how_1..4) có Bỏ qua/Quay lại/Tiếp tục, bẫy focus và phím Esc
-    public sealed class HelpPopup : MonoBehaviour
+    public sealed class HelpPopup : MonoBehaviour, ICancelHandler
     {
         static readonly string[] CardKeys = { "how_1", "how_2", "how_3", "how_4" };
 
@@ -74,7 +74,12 @@ namespace Game.UI
 
         void Update()
         {
-            if (IsOpen && Input.GetKeyDown(KeyCode.Escape)) CloseDone();
+            if (IsOpen && UIFactory.IsCancelPressed()) CloseDone();
+        }
+
+        public void OnCancel(BaseEventData eventData)
+        {
+            if (IsOpen) CloseDone();
         }
 
         public void ShowOnboarding(Action onDone = null)

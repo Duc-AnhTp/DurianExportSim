@@ -8,7 +8,7 @@ using static Game.UI.Localization;
 namespace Game.UI
 {
     // Hộp xác nhận rủi ro thanh khoản trước khi chốt tháng khi StressPeakDebt > DebtLimit
-    public sealed class RiskConfirmPopup : MonoBehaviour
+    public sealed class RiskConfirmPopup : MonoBehaviour, ICancelHandler
     {
         GameObject _root;
         TextMeshProUGUI _title, _detail, _prompt, _cancelTxt, _confirmTxt;
@@ -55,7 +55,12 @@ namespace Game.UI
 
         void Update()
         {
-            if (IsOpen && Input.GetKeyDown(KeyCode.Escape)) Cancel();
+            if (IsOpen && UIFactory.IsCancelPressed()) Cancel();
+        }
+
+        public void OnCancel(BaseEventData eventData)
+        {
+            if (IsOpen) Cancel();
         }
 
         public void Show(double stressPeakDebt, Action onConfirm, Action onCancel)

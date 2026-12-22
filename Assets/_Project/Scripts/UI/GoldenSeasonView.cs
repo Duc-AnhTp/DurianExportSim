@@ -95,7 +95,7 @@ namespace Game.UI
             ShowStartScreen();
         }
 
-        // Kiểm tra EventSystem & InputModule tương thích Unity 2022.2+ và Unity 6 (không dùng FindObjectOfType deprecated)
+        // Kiểm tra EventSystem & InputModule tương thích Unity 2022.2+ và Unity 6; không xóa module hợp lệ đang gán trong scene
         void EnsureEventSystem()
         {
             var es = FindFirstObjectByType<EventSystem>();
@@ -105,20 +105,27 @@ namespace Game.UI
                 es = go.GetComponent<EventSystem>();
             }
 
+            if (es.GetComponent<BaseInputModule>() != null) return;
+
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
             var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
             if (newInputType != null)
             {
-                if (es.GetComponent(newInputType) == null)
-                {
-                    var oldModule = es.GetComponent<StandaloneInputModule>();
-                    if (oldModule != null) Destroy(oldModule);
-                    es.gameObject.AddComponent(newInputType);
-                }
+                es.gameObject.AddComponent(newInputType);
+                return;
             }
-            else if (es.GetComponent<BaseInputModule>() == null)
+#elif ENABLE_LEGACY_INPUT_MANAGER && !ENABLE_INPUT_SYSTEM
+            es.gameObject.AddComponent<StandaloneInputModule>();
+            return;
+#else
+            var newInputType = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
+            if (newInputType != null)
             {
-                es.gameObject.AddComponent<StandaloneInputModule>();
+                es.gameObject.AddComponent(newInputType);
+                return;
             }
+#endif
+            es.gameObject.AddComponent<StandaloneInputModule>();
         }
 
         void BuildUI()
@@ -712,10 +719,15 @@ namespace Game.UI
             }
 
             _kpiCashVal.text = $"{s.Cash.ToString("0.00", ic)} {T("unit_bil")}";
-            _kpiDebtVal.text = string.Format(ic, T("debt_limit_fmt"), s.Debt);
+            string debtFmt = FormatThresholdNumber(s.Debt, Balance.DebtLimit);
+            _kpiDebtVal.text = $"{debtFmt} / {Balance.DebtLimit.ToString("0.00", ic)} {T("unit_bil")}";
             _kpiDebtVal.color = s.Debt > 2.8 ? UITheme.CrimsonText : s.Debt > 1.5 ? UITheme.Amber : UITheme.TextPrimary;
             _kpiRecVal.text = $"{s.Receivables.ToString("0.00", ic)} {T("unit_bil")}";
-            _kpiProfitVal.text = $"{s.Profit.ToString("+0.00;-0.00;0.00", ic)} {T("unit_bil")}";
+            double profitThreshold = Math.Abs(s.Profit - Balance.RankSProfit) < 0.01 ? Balance.RankSProfit
+                : Math.Abs(s.Profit - Balance.RankAProfit) < 0.01 ? Balance.RankAProfit
+                : Balance.WinProfitThreshold;
+            string profitRaw = FormatThresholdNumber(s.Profit, profitThreshold);
+            _kpiProfitVal.text = $"{(s.Profit > 0 ? "+" : "")}{profitRaw} {T("unit_bil")}";
             _kpiProfitVal.color = s.Profit >= Balance.WinProfitThreshold ? UITheme.Emerald : s.Profit >= 0 ? UITheme.Gold : UITheme.CrimsonText;
 
             SetMeter(_lblCompliance, _barCompliance, T("compliance"), s.Compliance, s.Compliance < 50 ? UITheme.Crimson : s.Compliance < 75 ? UITheme.Amber : UITheme.Emerald);
@@ -852,11 +864,19 @@ namespace Game.UI
             UpdateInvestCard(_btnExpand, _txtExpand, _txtExpandStatus, s.Capacity > Balance.BaseCapacity, s.ExpandReadyMonth, s.CanInvestExpandPlant, _d.ExpandPlant);
 
             string beText = est.BreakEvenLots >= 0 ? F("break_even_lots", est.BreakEvenLots) : T("est_break_even_none");
-            _estText.text = F("est_outflow", est.EstimatedOutflow, est.AvailableCash) + " · " + F("quality_est", est.ProjectedQuality) + " · " + beText;
+            string projDebtFmt = FormatThresholdNumber(est.ProjectedDebt, Balance.DebtLimit);
+            string stressDebtFmt = FormatThresholdNumber(est.StressPeakDebt, Balance.DebtLimit);
+            _estText.text = F("est_outflow", est.EstimatedOutflow, est.AvailableCash)
+                + $" · {T("debt")}: {projDebtFmt} {T("unit_bil")}"
+                + " · " + F("quality_est", est.ProjectedQuality)
+                + " · " + beText;
 
+            string stressExtra = Math.Abs(est.StressPeakDebt - Balance.DebtLimit) < 0.01 ? $" ({stressDebtFmt})" : "";
             var warns = new List<string>();
-            if (est.LiquidityWarning || est.StressLiquidityWarning)
-                warns.Add(F("stress", est.StressPeakDebt));
+            if (est.LiquidityWarning)
+                warns.Add(F("est_warn_debt", est.ProjectedDebt));
+            if (est.StressLiquidityWarning || est.LiquidityWarning)
+                warns.Add(F("stress", est.StressPeakDebt) + stressExtra);
             if (est.OverloadWarning)
                 warns.Add(T("est_warn_load"));
             _estWarnText.color = (est.StressLiquidityWarning || est.LiquidityWarning) ? UITheme.CrimsonText : UITheme.Amber;
