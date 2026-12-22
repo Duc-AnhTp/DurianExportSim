@@ -11,7 +11,8 @@ public static class LocChecks
     static readonly Regex PlaceholderRegex = new Regex(@"\{(\d+)(?::[^}]*)?\}", RegexOptions.Compiled);
     static readonly Regex ExpandPriceViRegex = new Regex(@"\b1(?:\.00)?\s*tỷ\b", RegexOptions.Compiled);
     static readonly Regex ExpandPriceEnRegex = new Regex(@"\b1(?:\.00)?\s*B\b", RegexOptions.Compiled);
-    static readonly Regex ExpandPriceZhRegex = new Regex(@"\b1(?:\.00)?\s*十亿越南盾", RegexOptions.Compiled);
+    static readonly Regex ExpandPriceZhRegex = new Regex(@"(?<![\d.])1(?:\.00)?\s*十亿越南盾（10亿）", RegexOptions.Compiled);
+    // Cho phép "X亿" khi đứng kèm chú thích "十亿" trong cùng chuỗi (quy ước 1 tỷ VND = 10亿越南盾)
     static readonly Regex ZhBareYiRegex = new Regex(@"(?<!十)亿", RegexOptions.Compiled);
 
     static readonly string[] RequiredStaticKeys =
@@ -25,6 +26,10 @@ public static class LocChecks
         "history_ok_short", "history_pnl_short", "seed_badge_label",
         "border_est_detail", "ledger_cost_detail",
         "predict_t1", "predict_t5", "predict_t12", "btn_review_short",
+        "mr_choice_fmt", "mr_market_fmt", "mr_unsettled_sold", "mr_review_badge",
+        "end_diag_fmt", "end_stop_month_fmt", "end_lessons_title",
+        "risk_confirm_title", "risk_confirm_detail", "btn_close_short", "card_step_fmt",
+        "est_break_even_none", "ui_test_farm_short", "ui_test_pack_short", "ui_pay_now_short", "ui_pay_consign_short",
         "rank_S", "rank_A", "rank_B", "rank_C", "rank_F",
         "lesson_cash", "lesson_source", "lesson_test", "lesson_route", "lesson_pay",
         "lesson_cold", "lesson_expand", "lesson_phc", "lesson_next"
@@ -139,6 +144,9 @@ public static class LocChecks
         CheckAllCols(table, errors, "test_farm", "0.04");
         CheckAllCols(table, errors, "test_pack", "0.015");
         CheckAllCols(table, errors, "debt_limit_fmt", "4.00");
+        CheckAllCols(table, errors, "goal", "4.00");
+        CheckAllCols(table, errors, "how_3", "4.00");
+        CheckAllCols(table, errors, "est_warn_debt", "4.00");
         CheckAllCols(table, errors, "rank_S", "6.00");
         CheckAllCols(table, errors, "rank_S", "80");
         CheckAllCols(table, errors, "rank_A", "5.00");
@@ -155,14 +163,24 @@ public static class LocChecks
                 errors.Add($"NUMERIC_DRIFT key=expand col=3 expected=1.00 十亿越南盾 got={expRow[3]}");
         }
 
-        // Thống nhất đơn vị tiền tệ ZH: cấm trộn 亿 đơn lẻ với 十亿越南盾
+        // Thống nhất đơn vị tiền tệ ZH: luôn ghi 十亿越南盾; chỉ cho phép quy đổi X亿 khi đi kèm 十亿 (1 tỷ VND = 10亿越南盾)
         foreach (var kv in table)
         {
-            if (ZhBareYiRegex.IsMatch(kv.Value[3]))
-                errors.Add($"UNIT_DRIFT_ZH key={kv.Key} bare='亿' got={kv.Value[3]}");
+            string zh = kv.Value[3];
+            if (ZhBareYiRegex.IsMatch(zh) && !zh.Contains("十亿"))
+                errors.Add($"UNIT_DRIFT_ZH key={kv.Key} bare='亿' without '十亿' got={zh}");
         }
+        CheckContains(table, errors, "cold", 3, "24亿");
+        CheckContains(table, errors, "goal", 3, "10亿");
+        CheckContains(table, errors, "how_1", 3, "10亿");
+        CheckContains(table, errors, "how_3", 3, "40亿");
+        CheckContains(table, errors, "rank_S", 3, "60亿");
+        CheckContains(table, errors, "rank_A", 3, "50亿");
+        CheckContains(table, errors, "rank_B", 3, "40亿");
+        CheckContains(table, errors, "rank_C", 3, "40亿");
 
         // Yêu cầu đơn vị tiền rõ ràng ở các khóa ZH quan trọng
+        CheckContains(table, errors, "debt_limit_fmt", 3, "十亿越南盾");
         CheckContains(table, errors, "test_farm", 3, "十亿越南盾");
         CheckContains(table, errors, "test_pack", 3, "十亿越南盾");
         CheckContains(table, errors, "est_outflow", 3, "十亿越南盾");

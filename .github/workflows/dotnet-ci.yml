@@ -65,12 +65,13 @@ jobs:
           grep -q "Unsettled=True" QA/ci-artifacts/cli-batch.log
           grep -q "Profit=-12.5650" QA/ci-artifacts/cli-batch.log
 
-      - name: Compute SHA-256 checksums for evidence artifacts
+      - name: Compute and verify SHA-256 checksums for evidence artifacts
         if: always()
         run: |
-          if [ -d QA/ci-artifacts ]; then
-            (cd QA/ci-artifacts && sha256sum * > SHA256SUMS.txt || true)
-          fi
+          set -euo pipefail
+          cd QA/ci-artifacts
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
 
       - name: Upload CI evidence artifacts
         if: always()

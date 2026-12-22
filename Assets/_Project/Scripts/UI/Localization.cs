@@ -36,10 +36,19 @@ namespace Game.UI
             return idx < row.Length && !string.IsNullOrEmpty(row[idx]) ? row[idx] : row[1];
         }
 
+        // Culture xác định theo ngôn ngữ game (hiện dùng InvariantCulture để khớp dấu '.' của loc.txt/KPI/CLI trên mọi OS)
+        public static System.Globalization.CultureInfo FormatCulture => Current switch
+        {
+            Lang.VI => System.Globalization.CultureInfo.InvariantCulture,
+            Lang.EN => System.Globalization.CultureInfo.InvariantCulture,
+            Lang.ZH => System.Globalization.CultureInfo.InvariantCulture,
+            _ => System.Globalization.CultureInfo.InvariantCulture
+        };
+
         public static string F(string key, params object[] args)
         {
             string pattern = T(key);
-            try { return string.Format(pattern, args); }
+            try { return string.Format(FormatCulture, pattern, args); }
             catch (FormatException ex)
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

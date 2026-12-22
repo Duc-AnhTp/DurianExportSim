@@ -167,6 +167,11 @@ public static class CoreContractTests
         check("Loc_RejectWrongExpandPrice", LocChecks.ValidateText("expand|Xưởng 1,8 tỷ · 4 lên 6 sau 1 tháng|Plant 1.8 B · 4 to 6 next month|扩建18亿越南盾 · 下月从4增至6", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("expand")));
         check("Loc_RejectEnZhNumericDrift", LocChecks.ValidateText("ev_desc_farmer_breach|Giá mua tăng 9%.|Buy price rises 8%.|采购价上涨8%。", true).Count(e => e.Contains("NUMERIC_DRIFT") && e.Contains("ev_desc_farmer_breach")) == 2);
         check("Loc_RejectZhBareYi", LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库24亿越南盾", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
+        check("Loc_AcceptZhTenBillionWithConversion", !LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库 2.40 十亿越南盾（24亿）", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
+        check("Loc_AcceptZhExpandWithoutSpaceBeforeNumber", !LocChecks.ValidateText("expand|Xưởng 1.00 tỷ|Plant 1.00 B|扩建1.00 十亿越南盾（10亿）", true).Any(e => e.Contains("expand")));
+        check("Loc_RejectMissing400InGoalAndHow3",
+            LocChecks.ValidateText("goal|Đi hết 12 tháng và lãi từ 5.00 tỷ|Finish with 5.00 B|满12个月利润5.00 十亿越南盾", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("goal")) &&
+            LocChecks.ValidateText("how_3|So nợ với 5.00 tỷ|Compare with 5.00 B|与5.00 十亿越南盾比较", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("how_3")));
 
         // --- LocChecks file hygiene (BOM / CRLF / trailing LF) ---
         string tmpDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MuaVangUnitTests-" + Guid.NewGuid().ToString("N"));
@@ -185,12 +190,15 @@ public static class CoreContractTests
             // --- TeacherVerifyCli: BOM, quoted CSV, InvariantCulture, Unsettled ---
             var parsed = TeacherVerifyCli.ParseCsvRow("\"001\",\"1\",\"v2.3.0|HASH|001|1|1AF0D00\"");
             check("TeacherCli_ParseQuotedCsv", parsed != null && parsed.Count == 3 && parsed[0] == "001" && parsed[2].StartsWith("v2.3.0|"));
+            var parsedSpaced = TeacherVerifyCli.ParseCsvRow(" \"001\" , \"1\" , \"v2.3.0|HASH|001|1|1AF0D00\" ");
+            check("TeacherCli_ParseQuotedCsvWithSpaces", parsedSpaced != null && parsedSpaced.Count == 3 && parsedSpaced[0] == "001" && parsedSpaced[1] == "1");
             check("TeacherCli_RejectUnclosedQuote", TeacherVerifyCli.ParseCsvRow("\"001,1,bad") == null);
+            check("TeacherCli_RejectTrailingGarbageAfterQuote", TeacherVerifyCli.ParseCsvRow("\"001\"x,1,bad") == null);
 
             string bustCode = $"{Balance.RulesetVersion}|{Balance.RulesetHash}|001|1|5AP0D11";
             string csvPath = System.IO.Path.Combine(tmpDir, "batch.csv");
             var csvBytes = new byte[] { 0xEF, 0xBB, 0xBF }
-                .Concat(System.Text.Encoding.UTF8.GetBytes($"\"student_id\",\"seed\",\"replay_code\"\n\"001\",\"1\",\"{bustCode}\"\n"))
+                .Concat(System.Text.Encoding.UTF8.GetBytes($"# comment before header\n\n\"student_id\", \"seed\", \"replay_code\"\n\"001\", \"1\", \"{bustCode}\"\n"))
                 .ToArray();
             System.IO.File.WriteAllBytes(csvPath, csvBytes);
             var origOut = Console.Out;

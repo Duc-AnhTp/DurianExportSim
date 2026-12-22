@@ -35,6 +35,7 @@ public static class TeacherVerifyCli
                 return 2;
             }
             int valid = 0, invalid = 0;
+            bool headerChecked = false;
             var lines = File.ReadAllLines(args[1], Encoding.UTF8);
             for (int i = 0; i < lines.Length; i++)
             {
@@ -47,7 +48,11 @@ public static class TeacherVerifyCli
                     Console.WriteLine($"INVALID | line={i + 1} | BAD_CSV_ROW");
                     continue;
                 }
-                if (i == 0 && string.Equals(cols[0].Trim(), "student_id", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!headerChecked)
+                {
+                    headerChecked = true;
+                    if (string.Equals(cols[0].Trim(), "student_id", StringComparison.OrdinalIgnoreCase)) continue;
+                }
                 var res = ReplayCodec.VerifySubmission(cols[2].Trim(), cols[0].Trim(), cols[1].Trim());
                 PrintResult($"line={i + 1}", res);
                 if (res.IsValid) valid++; else invalid++;
@@ -62,34 +67,41 @@ public static class TeacherVerifyCli
     public static List<string> ParseCsvRow(string line)
     {
         var cols = new List<string>();
-        var sb = new StringBuilder();
-        bool inQuotes = false;
-        for (int i = 0; i < line.Length; i++)
+        int i = 0;
+        while (true)
         {
-            char c = line[i];
-            if (inQuotes)
+            while (i < line.Length && (line[i] == ' ' || line[i] == '\t')) i++;
+            var sb = new StringBuilder();
+            if (i < line.Length && line[i] == '"')
             {
-                if (c == '"')
+                i++;
+                bool closed = false;
+                while (i < line.Length)
                 {
-                    if (i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i++; }
-                    else inQuotes = false;
+                    char c = line[i++];
+                    if (c == '"')
+                    {
+                        if (i < line.Length && line[i] == '"') { sb.Append('"'); i++; }
+                        else { closed = true; break; }
+                    }
+                    else sb.Append(c);
                 }
-                else sb.Append(c);
+                if (!closed) return null;
+                while (i < line.Length && (line[i] == ' ' || line[i] == '\t')) i++;
+                if (i < line.Length && line[i] != ',') return null;
             }
-            else if (c == '"')
+            else
             {
-                if (sb.Length != 0) return null;
-                inQuotes = true;
+                while (i < line.Length && line[i] != ',')
+                {
+                    if (line[i] == '"') return null;
+                    sb.Append(line[i++]);
+                }
             }
-            else if (c == ',')
-            {
-                cols.Add(sb.ToString());
-                sb.Clear();
-            }
-            else sb.Append(c);
+            cols.Add(sb.ToString());
+            if (i >= line.Length) break;
+            i++; // consume ','
         }
-        if (inQuotes) return null;
-        cols.Add(sb.ToString());
         return cols;
     }
 
