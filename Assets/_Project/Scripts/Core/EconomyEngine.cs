@@ -5,14 +5,14 @@ namespace Game.Core
 {
     public static class EconomyEngine
     {
-        const int Slots = 8; // >= số container tối đa
+        const int Slots = 8; // >= số container tối đa (7)
 
         public static MonthReport Resolve(GameState s, Decision d, DeterministicRandom rng)
         {
             // Rút trước cố định 19 số ngẫu nhiên mỗi tháng (3 cho biến cố + 16 cho 8 slot container)
             double farmerRoll = rng.Next(), eventRoll = rng.Next(), pickRoll = rng.Next();
             var riskRoll = new double[Slots];
-            var gradeRoll = new double[Slots]; // giữ chỗ để chuỗi RNG ổn định
+            var gradeRoll = new double[Slots]; // giữ chỗ để nhịp RNG ổn định
             for (int i = 0; i < Slots; i++)
             {
                 riskRoll[i] = rng.Next();
@@ -24,8 +24,11 @@ namespace Game.Core
             var e = PickEvent(s, farmerRoll, eventRoll, pickRoll);
             r.EventKey = e.Key;
 
-            // 1. Đầu tháng: thu công nợ cũ
-            s.Cash += s.Receivables;
+            // 1. Mở tháng: thu toàn bộ công nợ cũ trước khi tính chi phí và CAPEX
+            r.OpeningCash = s.Cash;
+            r.PriorReceivablesCollected = s.Receivables;
+            double availableCash = s.Cash + s.Receivables;
+            s.Cash = availableCash;
             s.Receivables = 0;
 
             double capex = Invest(s, d);
@@ -35,36 +38,29 @@ namespace Game.Core
             int n = Math.Max(0, Math.Min(d.Containers, s.MaxContainers));
             s.Load = n * 100 / capacity;
             bool overload = s.Load > 100;
-            bool redLane = s.Compliance < 50;
+            bool redLane = s.Compliance < Balance.RedLaneCompliance;
             double linked = Clamp01(d.LinkedShare);
             double road = Clamp01(d.RoadShare);
             bool atFarm = d.Testing == TestTiming.AtFarm;
 
-            bool forcedConsign = s.BuyerTrust < 40 && d.Payment == Payment.Upfront;
+            bool forcedConsign = s.BuyerTrust < Balance.BuyerTrustForcedConsign && d.Payment == Payment.Upfront;
             r.ForcedConsignment = forcedConsign;
-            var pay = s.BuyerTrust < 40 ? Payment.Consignment : d.Payment;
+            var pay = s.BuyerTrust < Balance.BuyerTrustForcedConsign ? Payment.Consignment : d.Payment;
             bool frozen = s.IsColdStorageReady;
 
-            // Độ tươi (v2.2.1)
-            // ASSUMPTION: Kiểm tại vườn (+3 ngày) và kho cấp đông (*0.6) áp dụng cho hao hụt đường bộ
-            double roadDelay = m.BorderDays + e.ExtraDays + (redLane ? 4 : 0) + (atFarm ? 3 : 0);
-            double roadLoss = Math.Max(0, (roadDelay - 3) * 5) * (frozen ? 0.6 : 1);
-            double seaLoss = (1 + (redLane ? 4 : 0)) * 3 + 5;
-            double quality = 92 - (overload ? 15 : 0) - e.QualityPenalty - (roadLoss * road + seaLoss * (1 - road));
-            s.Quality = (int)Math.Round(Math.Max(30, Math.Min(100, quality)));
-            r.DelayDays = (int)Math.Round(road * roadDelay);
+            double delayExact;
+            int quality = ComputeQuality(m, e, redLane, atFarm, overload, frozen, road, out delayExact);
+            s.Quality = quality;
+            r.DelayDaysExact = n > 0 ? delayExact : 0.0;
+            r.DelayDays = n > 0 ? (int)Math.Round(delayExact, MidpointRounding.ToEven) : 0;
 
-            double cadmi = Clamp01((m.Risk + e.RiskAdd) * (1.4 - 0.8 * linked));
-            double vangO = (1 - linked) * 0.08 + (overload ? 0.06 : 0);
-            double risk = 1 - (1 - cadmi) * (1 - vangO); // ASSUMPTION: hai rủi ro độc lập
-            double buy = m.Buy * e.BuyMult * (1 + 0.03 * linked - 0.02 * (1 - linked));
-            double payMod = pay == Payment.Upfront
-                ? Balance.PayUpfront
-                : Balance.PayConsign - (s.BuyerTrust < 60 ? Balance.LowTrustPenalty : 0);
-            double sell = m.Sell * e.SellMult * payMod * s.Quality / 100.0;
-            double transport = road * Balance.RoadCost * e.RoadCostMult + (1 - road) * Balance.SeaCost * e.SeaCostMult;
+            double risk = ComputeRisk(m, e, linked, overload);
+            double buy = BuyPrice(m, e, linked);
+            double payMod = PaymentModifier(pay, s.BuyerTrust);
+            double sell = m.Sell * e.SellMult * payMod * s.Quality / Balance.ReferenceFreshness;
+            double transport = TransportCost(e, road);
 
-            double goods = 0, ops = 0, sales = 0, salvage = 0;
+            double goods = 0, ops = 0, sales = 0, salvage = 0, offGradeRev = 0;
             for (int i = 0; i < n; i++)
             {
                 ops += atFarm ? Balance.FarmTest : Balance.PackTest;
@@ -79,49 +75,68 @@ namespace Game.Core
                 }
                 r.Accepted++;
                 ops += transport;
-
-                // Mỗi container đạt chuẩn gồm phần xuất khẩu (sell) và 15% hàng dạt đi kèm thu hồi OffGradeDump/Frozen
                 sales += sell;
-                salvage += frozen ? Balance.OffGradeFrozen : Balance.OffGradeDump;
+                offGradeRev += frozen ? Balance.OffGradeFrozen : Balance.OffGradeDump;
             }
-            // OffGrade là số container quy đổi làm tròn để hiển thị tham khảo; tiền hàng dạt luôn được tính liên tục trên từng container đạt chuẩn
-            r.OffGrade = (int)Math.Round(r.Accepted * Balance.OffGradeShare);
+            r.OffGrade = (int)Math.Round(r.Accepted * Balance.OffGradeShare, MidpointRounding.ToEven);
+            r.OffGradeKg = r.Accepted * Balance.OffGradeKgPerContainer;
 
-            // 2. Chi trước (chính sách phá sản theo thanh khoản tức thời - ASSUMPTION)
+            // 2. Chi trước & kiểm tra phá sản trước khi ghi doanh thu
+            double fixedCost = capacity > Balance.BaseCapacity ? Balance.FixedCostExpanded : Balance.FixedCost;
             double interest = s.Debt * Balance.Interest;
             r.Interest = interest;
-            r.Costs = goods + ops + (capacity > Balance.BaseCapacity ? Balance.FixedCostExpanded : Balance.FixedCost) + interest;
-            s.Cash -= r.Costs + capex;
-            if (s.Cash < 0)
-            {
-                s.Debt -= s.Cash;
-                s.Cash = 0;
-            }
+            r.Costs = goods + ops + fixedCost + interest;
+            double totalOutflow = r.Costs + capex;
+            double newDebt = Math.Max(0, totalOutflow - availableCash);
+            r.NewDebt = newDebt;
+            double peakDebt = s.Debt + newDebt;
+            r.PeakDebt = peakDebt;
+            double cashBeforeSales = Math.Max(0, availableCash - totalOutflow);
 
-            r.Revenue = sales + salvage;
-            r.Profit = r.Revenue - r.Costs - 0.5 * capex; // khấu hao 50% CAPEX vào lợi nhuận kỳ đầu tư
-            s.Profit += r.Profit;
+            s.Cash = cashBeforeSales;
+            s.Debt = peakDebt;
 
-            UpdateScores(s, linked, overload, r.Destroyed);
+            UpdateScores(s, n, r.Accepted, linked, overload, r.Destroyed);
 
             if (s.Debt > Balance.DebtLimit)
             {
+                // Dừng ở bước chi: chưa bán hàng, không thu hồi, không trả gốc (khớp đặc tả v2.3.0 / final.py)
+                r.Unsettled = true;
+                r.ExportSales = 0;
+                r.SalvageRecovery = 0;
+                r.OffGradeRevenue = 0;
+                r.Revenue = 0;
+                r.Profit = -r.Costs - 0.5 * capex;
+                r.CollectedThisMonth = 0;
+                r.Repaid = 0;
+                s.Profit += r.Profit;
+                s.Receivables = 0;
                 s.Outcome = Outcome.Bankrupt;
             }
             else
             {
-                // 3. Cuối tháng: thu doanh thu, treo phần ký gửi
+                // 3. Ghi doanh thu & treo công nợ ký gửi (chỉ treo phần xuất khẩu)
+                r.ExportSales = sales;
+                r.SalvageRecovery = salvage;
+                r.OffGradeRevenue = offGradeRev;
+                r.Revenue = sales + salvage + offGradeRev;
+                r.Profit = r.Revenue - r.Costs - 0.5 * capex; // ghi nhận 50% CAPEX vào lãi tháng đầu tư
+                s.Profit += r.Profit;
+
                 double defer = pay == Payment.Consignment ? Balance.ConsignDefer + e.ExtraDefer : 0;
-                double deferred = sales * Math.Min(1, defer);
-                s.Cash += r.Revenue - deferred;
+                double deferred = sales * Math.Min(1.0, defer);
+                double collected = r.Revenue - deferred;
+                r.CollectedThisMonth = collected;
+                s.Cash += collected;
                 s.Receivables = deferred;
 
-                // 4. Tự động trả nợ phần tiền mặt vượt ngưỡng dự phòng
+                // 4. Tự động trả gốc phần tiền mặt vượt ngưỡng dự phòng 2 tỷ
                 double repay = Math.Min(s.Debt, Math.Max(0, s.Cash - Balance.RepayAbove));
+                r.Repaid = repay;
                 s.Cash -= repay;
                 s.Debt -= repay;
 
-                if (s.Compliance < 20) s.Outcome = Outcome.LicenseRevoked;
+                if (s.Compliance < Balance.ComplianceMin) s.Outcome = Outcome.LicenseRevoked;
                 else if (s.Month == Balance.Months) s.Outcome = Outcome.Completed;
                 else s.Month++;
             }
@@ -137,28 +152,99 @@ namespace Game.Core
 
         public static CostEstimate EstimateCosts(GameStateSnapshot s, Decision d)
         {
-            var m = Balance.Calendar[Math.Max(0, Math.Min(Balance.Months - 1, s.Month - 1))];
+            int monthIdx = Math.Max(0, Math.Min(Balance.Months - 1, s.Month - 1));
+            var m = Balance.Calendar[monthIdx];
             int n = Math.Max(0, Math.Min(d.Containers, s.MaxContainers));
+            int plannedLoadPct = n * 100 / s.Capacity;
+            bool overload = n > s.Capacity;
+            bool redLane = s.Compliance < Balance.RedLaneCompliance;
             double linked = Clamp01(ReplayCodec.Snap(d.LinkedShare));
             double road = Clamp01(ReplayCodec.Snap(d.RoadShare));
             bool atFarm = d.Testing == TestTiming.AtFarm;
+            var pay = s.BuyerTrust < Balance.BuyerTrustForcedConsign ? Payment.Consignment : d.Payment;
 
-            double buy = m.Buy * (1 + 0.03 * linked - 0.02 * (1 - linked));
-            double transport = road * Balance.RoadCost + (1 - road) * Balance.SeaCost;
-            double test = atFarm ? Balance.FarmTest : Balance.PackTest;
             double fixedCost = s.Capacity > Balance.BaseCapacity ? Balance.FixedCostExpanded : Balance.FixedCost;
             double interest = s.Debt * Balance.Interest;
+            double test = atFarm ? Balance.FarmTest : Balance.PackTest;
 
             double capex = 0;
             if (d.ExpandPlant && s.CanInvestExpandPlant) capex += Balance.ExpandCost;
             if (d.BuyColdStorage && s.CanInvestColdStorage) capex += Balance.ColdCost;
 
-            double outflow = n * (buy + transport + test) + fixedCost + interest + capex;
+            double baseBuy = BuyPrice(m, GameEvent.None, linked);
+            double baseTransport = TransportCost(GameEvent.None, road);
+            double outflow = n * (baseBuy + baseTransport + test) + fixedCost + interest + capex;
             double available = s.Cash + s.Receivables;
-            double shortfall = Math.Max(0, outflow - available);
-            double projDebt = s.Debt + shortfall;
+            double projDebt = s.Debt + Math.Max(0, outflow - available);
 
-            return new CostEstimate(outflow, available, projDebt, projDebt > Balance.DebtLimit * 0.85, n > s.Capacity);
+            // Kịch bản xấu nhất trong các sự kiện hợp lệ đơn lẻ của tháng hiện tại (mỗi tháng tối đa 1 sự kiện)
+            double stressOutflow = outflow;
+            for (int i = 0; i < Events.All.Count; i++)
+            {
+                var ev = Events.All[i];
+                if (s.Month < ev.FirstMonth || s.Month > ev.LastMonth) continue;
+                double evOutflow = n * (BuyPrice(m, ev, linked) + TransportCost(ev, road) + test) + fixedCost + interest + capex;
+                if (evOutflow > stressOutflow) stressOutflow = evOutflow;
+            }
+            double stressPeakDebt = s.Debt + Math.Max(0, stressOutflow - available);
+
+            double estRisk = ComputeRisk(m, GameEvent.None, linked, overload);
+            int projQuality = ComputeQuality(m, GameEvent.None, redLane, atFarm, overload, s.IsColdStorageReady, road, out _);
+
+            // Số lô đạt tối thiểu để bù chi phí cố định + lãi vay (trước biến cố)
+            double payMod = PaymentModifier(pay, s.BuyerTrust);
+            double unitSell = m.Sell * payMod * projQuality / Balance.ReferenceFreshness;
+            double unitOffGrade = s.IsColdStorageReady ? Balance.OffGradeFrozen : Balance.OffGradeDump;
+            double unitMargin = (1.0 - estRisk) * (unitSell + unitOffGrade - baseBuy - baseTransport)
+                                - test
+                                - (atFarm ? 0.0 : estRisk * (1.0 - Balance.PackSalvage) * baseBuy);
+            int breakEven = unitMargin > 1e-9
+                ? (int)Math.Ceiling((fixedCost + interest) / unitMargin)
+                : -1;
+
+            return new CostEstimate(
+                outflow,
+                available,
+                projDebt,
+                stressOutflow,
+                stressPeakDebt,
+                estRisk,
+                projQuality,
+                plannedLoadPct,
+                breakEven,
+                projDebt > Balance.DebtLimit * Balance.LiquidityWarnRatio,
+                stressPeakDebt > Balance.DebtLimit,
+                overload);
+        }
+
+        static double BuyPrice(MonthData m, GameEvent e, double linked) =>
+            m.Buy * e.BuyMult * (0.98 + 0.04 * linked);
+
+        static double TransportCost(GameEvent e, double road) =>
+            road * Balance.RoadCost * e.RoadCostMult + (1.0 - road) * Balance.SeaCost * e.SeaCostMult;
+
+        static double PaymentModifier(Payment pay, int buyerTrust) =>
+            pay == Payment.Upfront
+                ? Balance.PayUpfront
+                : Balance.PayConsign - (buyerTrust < Balance.BuyerTrustConsignPenalty ? Balance.LowTrustPenalty : 0.0);
+
+        static double ComputeRisk(MonthData m, GameEvent e, double linked, bool overload)
+        {
+            double cadmi = Clamp01((m.Risk + e.RiskAdd) * (1.4 - 0.8 * linked));
+            double vangO = (1.0 - linked) * 0.08 + (overload ? 0.06 : 0.0);
+            return 1.0 - (1.0 - cadmi) * (1.0 - vangO);
+        }
+
+        static int ComputeQuality(MonthData m, GameEvent e, bool redLane, bool atFarm, bool overload, bool frozen, double road, out double delayExact)
+        {
+            double roadDelay = m.BorderDays + e.ExtraDays + (redLane ? 4 : 0) + (atFarm ? 3 : 0);
+            double seaDelay = 1 + (redLane ? 4 : 0) + (atFarm ? 3 : 0);
+            delayExact = road * roadDelay + (1.0 - road) * seaDelay;
+
+            double roadLoss = Math.Max(0, roadDelay - 3) * 5 * (frozen ? Balance.ColdRoadLossFactor : 1.0);
+            double seaLoss = 5 + 3 * (1 + (redLane ? 4 : 0)) + 2 * (atFarm ? 3 : 0);
+            double raw = 92 - (overload ? 15 : 0) - e.QualityPenalty - (road * roadLoss + (1.0 - road) * seaLoss);
+            return (int)Math.Round(Math.Max(30, Math.Min(100, raw)), MidpointRounding.ToEven);
         }
 
         static double Invest(GameState s, Decision d)
@@ -179,7 +265,7 @@ namespace Game.Core
 
         static GameEvent PickEvent(GameState s, double farmerRoll, double chanceRoll, double pickRoll)
         {
-            double breachChance = s.FarmerTrust < 75 ? Balance.FarmerBreachLowTrust : Balance.FarmerBreachHighTrust;
+            double breachChance = s.FarmerTrust < Balance.FarmerTrustLowThreshold ? Balance.FarmerBreachLowTrust : Balance.FarmerBreachHighTrust;
             if (farmerRoll < breachChance) return Events.GetByKey(Events.FarmerBreachKey);
 
             if (chanceRoll >= Balance.MarketEventChance) return GameEvent.None;
@@ -195,13 +281,19 @@ namespace Game.Core
             return pool.Count == 0 ? GameEvent.None : pool[(int)(pickRoll * pool.Count)];
         }
 
-        static void UpdateScores(GameState s, double linked, bool overload, int destroyed)
+        static void UpdateScores(GameState s, int plannedContainers, int acceptedContainers, double linked, bool overload, int destroyed)
         {
-            int delta = -12 * destroyed - (overload ? 3 : 0);
-            if (delta == 0) delta = 1; // ASSUMPTION: tháng sạch hồi 1 điểm tuân thủ
-            s.Compliance = Clamp100(s.Compliance + delta);
-            s.FarmerTrust = Clamp100(s.FarmerTrust + (linked >= 0.5 ? 3 : -4));
-            s.BuyerTrust = Clamp100(s.BuyerTrust + (s.Quality >= 75 ? 3 : -6));
+            if (plannedContainers > 0)
+            {
+                int delta = -12 * destroyed - (overload ? 3 : 0);
+                if (delta == 0) delta = 1;
+                s.Compliance = Clamp100(s.Compliance + delta);
+                s.FarmerTrust = Clamp100(s.FarmerTrust + (linked >= 0.5 ? 3 : -4));
+            }
+            if (acceptedContainers > 0)
+            {
+                s.BuyerTrust = Clamp100(s.BuyerTrust + (s.Quality >= Balance.FreshnessTrustThreshold ? 3 : -6));
+            }
         }
 
         static double Clamp01(double v) => Math.Max(0, Math.Min(1, v));

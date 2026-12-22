@@ -59,15 +59,18 @@ namespace Game.Core
             return snapshot;
         }
 
-        // Mã tái lập kết quả nộp cho giảng viên: v2.2.1|HASH|MSSV|Seed|T1-...-Tn
+        // Mã tái lập kết quả nộp cho giảng viên: v2.3.0|HASH|MSSV|Seed|T1-...-Tn
         public string ReplayCode() => ReplayCodec.Encode(StudentId, Seed, _history);
 
-        public string Rank()
+        public string Rank() => ComputeRank(_state.Outcome, _state.Profit, _state.Compliance);
+
+        public static string ComputeRank(Outcome outcome, double profit, int compliance)
         {
-            if (_state.Outcome == Outcome.Playing) return "-";
-            if (_state.Outcome != Outcome.Completed) return "F";
-            if (_state.Profit >= 6 && _state.Compliance >= 80) return "S";
-            return _state.Profit >= 5 ? "A" : _state.Profit >= 4 ? "B" : "C";
+            if (outcome == Outcome.Playing) return "-";
+            if (outcome != Outcome.Completed) return "F";
+            if (profit >= Balance.RankSProfit && compliance >= Balance.RankSCompliance) return "S";
+            if (profit >= Balance.RankAProfit) return "A";
+            return profit >= Balance.WinProfitThreshold ? "B" : "C";
         }
     }
 }

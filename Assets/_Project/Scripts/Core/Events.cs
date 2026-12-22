@@ -47,18 +47,18 @@ namespace Game.Core
         }
     }
 
-    // ASSUMPTION: toàn bộ hiệu ứng và thời điểm biến cố (chỉ đọc, không thể sửa từ ngoài)
+    // Toàn bộ hiệu ứng và thời điểm biến cố v2.3.0 (giữ nguyên thứ tự để bảo vệ nhịp RNG/replay)
     public static class Events
     {
         public const string FarmerBreachKey = "farmer_breach";
 
         public static readonly IReadOnlyList<GameEvent> All = Array.AsReadOnly(new[]
         {
-            new GameEvent(FarmerBreachKey, buyMult: 1.08),
+            new GameEvent(FarmerBreachKey, buyMult: 1.09),
             new GameEvent("cny_drop", sellMult: 0.95),
             new GameEvent("border_jam", firstMonth: 5, extraDays: 3),
             new GameEvent("gacc_crackdown", firstMonth: 7, riskAdd: 0.08),
-            new GameEvent("rain_damage", firstMonth: 5, lastMonth: 8, qualityPenalty: 15),
+            new GameEvent("rain_damage", firstMonth: 5, lastMonth: 8, qualityPenalty: 12),
             new GameEvent("market_crash", firstMonth: 9, sellMult: 0.88),
             new GameEvent("late_payment", extraDefer: 0.2),
             new GameEvent("reefer_surge", firstMonth: 7, roadCostMult: 1.2, seaCostMult: 1.5),

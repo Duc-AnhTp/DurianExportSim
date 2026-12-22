@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Game.Core
 {
@@ -30,7 +29,6 @@ namespace Game.Core
         public int ColdStorageReadyMonth;  // 0 = chưa đầu tư
         public Outcome Outcome = Outcome.Playing;
 
-        // Tính động theo tháng để UI và EconomyEngine luôn đồng bộ ở tháng hoàn thành mở rộng
         public int Capacity => ExpandReadyMonth > 0 && Month >= ExpandReadyMonth
             ? Balance.ExpandedCapacity
             : Balance.BaseCapacity;
@@ -88,21 +86,24 @@ namespace Game.Core
         }
     }
 
-    // Báo cáo tháng nội bộ trong quá trình tính toán của EconomyEngine
+    // Báo cáo tháng nội bộ trong quá trình tính toán của EconomyEngine (đã bỏ trường Notes rỗng theo ponytail audit #19)
     public sealed class MonthReport
     {
-        public int Month, Accepted, Rejected, Destroyed, OffGrade, DelayDays;
+        public int Month, Accepted, Rejected, Destroyed, OffGrade, OffGradeKg, DelayDays;
+        public double DelayDaysExact;
+        public double OpeningCash, PriorReceivablesCollected, NewDebt, PeakDebt;
+        public double ExportSales, SalvageRecovery, OffGradeRevenue;
         public double Revenue, Costs, Capex, Interest, Profit;
+        public double CollectedThisMonth, Repaid;
         public double CashAfter, DebtAfter, ReceivablesAfter, TotalProfitAfter;
         public int QualityAfter, ComplianceAfter;
-        public bool ForcedConsignment;
+        public bool ForcedConsignment, Unsettled;
         public string EventKey; // null = không có biến cố
-        public readonly List<string> Notes = new List<string>();
 
         public MonthReportSnapshot ToSnapshot() => new MonthReportSnapshot(this);
     }
 
-    // Bản chụp báo cáo tháng hoàn toàn bất biến phơi bày cho View (P1.1)
+    // Bản chụp báo cáo tháng hoàn toàn bất biến phơi bày cho View
     public sealed class MonthReportSnapshot
     {
         public int Month { get; }
@@ -110,12 +111,23 @@ namespace Game.Core
         public int Rejected { get; }
         public int Destroyed { get; }
         public int OffGrade { get; }
+        public int OffGradeKg { get; }
         public int DelayDays { get; }
+        public double DelayDaysExact { get; }
+        public double OpeningCash { get; }
+        public double PriorReceivablesCollected { get; }
+        public double NewDebt { get; }
+        public double PeakDebt { get; }
+        public double ExportSales { get; }
+        public double SalvageRecovery { get; }
+        public double OffGradeRevenue { get; }
         public double Revenue { get; }
         public double Costs { get; }
         public double Capex { get; }
         public double Interest { get; }
         public double Profit { get; }
+        public double CollectedThisMonth { get; }
+        public double Repaid { get; }
         public double CashAfter { get; }
         public double DebtAfter { get; }
         public double ReceivablesAfter { get; }
@@ -123,8 +135,8 @@ namespace Game.Core
         public int QualityAfter { get; }
         public int ComplianceAfter { get; }
         public bool ForcedConsignment { get; }
+        public bool Unsettled { get; }
         public string EventKey { get; }
-        public IReadOnlyList<string> Notes { get; }
 
         public MonthReportSnapshot(MonthReport r)
         {
@@ -133,12 +145,23 @@ namespace Game.Core
             Rejected = r.Rejected;
             Destroyed = r.Destroyed;
             OffGrade = r.OffGrade;
+            OffGradeKg = r.OffGradeKg;
             DelayDays = r.DelayDays;
+            DelayDaysExact = r.DelayDaysExact;
+            OpeningCash = r.OpeningCash;
+            PriorReceivablesCollected = r.PriorReceivablesCollected;
+            NewDebt = r.NewDebt;
+            PeakDebt = r.PeakDebt;
+            ExportSales = r.ExportSales;
+            SalvageRecovery = r.SalvageRecovery;
+            OffGradeRevenue = r.OffGradeRevenue;
             Revenue = r.Revenue;
             Costs = r.Costs;
             Capex = r.Capex;
             Interest = r.Interest;
             Profit = r.Profit;
+            CollectedThisMonth = r.CollectedThisMonth;
+            Repaid = r.Repaid;
             CashAfter = r.CashAfter;
             DebtAfter = r.DebtAfter;
             ReceivablesAfter = r.ReceivablesAfter;
@@ -146,8 +169,8 @@ namespace Game.Core
             QualityAfter = r.QualityAfter;
             ComplianceAfter = r.ComplianceAfter;
             ForcedConsignment = r.ForcedConsignment;
+            Unsettled = r.Unsettled;
             EventKey = r.EventKey;
-            Notes = Array.AsReadOnly(r.Notes.ToArray());
         }
     }
 
@@ -156,15 +179,41 @@ namespace Game.Core
         public double EstimatedOutflow { get; }
         public double AvailableCash { get; }
         public double ProjectedDebt { get; }
+        public double StressOutflow { get; }
+        public double StressPeakDebt { get; }
+        public double EstimatedRisk { get; }
+        public int ProjectedQuality { get; }
+        public int PlannedLoadPercent { get; }
+        public int BreakEvenLots { get; }
         public bool LiquidityWarning { get; }
+        public bool StressLiquidityWarning { get; }
         public bool OverloadWarning { get; }
 
-        public CostEstimate(double outflow, double available, double projDebt, bool liqWarn, bool loadWarn)
+        public CostEstimate(
+            double outflow,
+            double available,
+            double projDebt,
+            double stressOutflow,
+            double stressPeakDebt,
+            double estRisk,
+            int projQuality,
+            int plannedLoadPct,
+            int breakEvenLots,
+            bool liqWarn,
+            bool stressLiqWarn,
+            bool loadWarn)
         {
             EstimatedOutflow = outflow;
             AvailableCash = available;
             ProjectedDebt = projDebt;
+            StressOutflow = stressOutflow;
+            StressPeakDebt = stressPeakDebt;
+            EstimatedRisk = estRisk;
+            ProjectedQuality = projQuality;
+            PlannedLoadPercent = plannedLoadPct;
+            BreakEvenLots = breakEvenLots;
             LiquidityWarning = liqWarn;
+            StressLiquidityWarning = stressLiqWarn;
             OverloadWarning = loadWarn;
         }
     }
