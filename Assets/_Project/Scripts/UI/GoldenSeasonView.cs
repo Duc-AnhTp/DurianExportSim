@@ -329,7 +329,9 @@ namespace Game.UI
                 Lang captured = l;
                 var btn = UIFactory.Button(_langBarGlobal.transform, "Lang_" + l, l.ToString(), UITheme.CardBg, UITheme.TextPrimary, 14, () =>
                 {
+                    var prev = Current;
                     Current = captured;
+                    PracticeTelemetry.RecordLangSwitch(_game != null ? _game.State.Month : 0, prev, captured);
                     RefreshLocalization();
                 });
                 _langButtons.Add(btn);
@@ -392,6 +394,7 @@ namespace Game.UI
 
         void ShowTooltip(string locKey)
         {
+            PracticeTelemetry.RecordHelpClick(locKey);
             if (_activeTipKey == locKey && IsTooltipOpen) { HideTooltip(); return; }
             _activeTipKey = locKey;
             _tooltipText.text = T(locKey);
@@ -633,6 +636,7 @@ namespace Game.UI
                 if (_d.Containers != prev)
                 {
                     _t1DidCont = true;
+                    PracticeTelemetry.RecordDecisionRevision(_game != null ? _game.State.Month : 1);
                     _yardStrip?.SpawnFloatingTag(3, F("tag_truck_minus", prev - _d.Containers), UITheme.CardElevated, UITheme.Amber);
                     UIJuice.PunchScale(_contValText.transform, 0.10f, 0.12f);
                     SoundManager.Play(SfxId.Click, 0.8f);
@@ -650,6 +654,7 @@ namespace Game.UI
                 if (_d.Containers != prev)
                 {
                     _t1DidCont = true;
+                    PracticeTelemetry.RecordDecisionRevision(_game.State.Month);
                     _yardStrip?.SpawnFloatingTag(3, F("tag_truck_plus", _d.Containers - prev), UITheme.EmeraldDark, UITheme.TextPrimary);
                     UIJuice.PunchScale(_contValText.transform, 0.10f, 0.12f);
                     SoundManager.Play(SfxId.Click, 0.8f);
@@ -699,6 +704,7 @@ namespace Game.UI
             {
                 _d.LinkedShare = v / 10f;
                 _t1DidSourceRoute = true;
+                PracticeTelemetry.RecordDecisionRevision(_game != null ? _game.State.Month : 1);
                 SoundManager.Play(SfxId.Tick, 0.5f);
                 _yardStrip?.SpawnFloatingTag(1, F("tag_linked", v * 10), UITheme.EmeraldDark, UITheme.TextPrimary);
                 RefreshForecastOnly();
@@ -721,6 +727,7 @@ namespace Game.UI
             {
                 _d.RoadShare = v / 10f;
                 _t1DidSourceRoute = true;
+                PracticeTelemetry.RecordDecisionRevision(_game != null ? _game.State.Month : 1);
                 SoundManager.Play(SfxId.Tick, 0.5f);
                 _yardStrip?.SpawnFloatingTag(5, F("tag_route", v * 10), UITheme.CardElevated, UITheme.Cyan);
                 RefreshForecastOnly();
@@ -875,7 +882,7 @@ namespace Game.UI
             val.enableAutoSizing = true; val.fontSizeMin = 10f; val.fontSizeMax = 13.5f;
             UIFactory.SetRect(val.gameObject, new Vector2(0.36f, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-60, 0));
 
-            var helpMini = UIFactory.Button(hdr.transform, "BtnAccHelp", "?", UITheme.CardBg, UITheme.Cyan, 11, () => _helpPopup.OpenAtCard(helpCardIdx, glossaryKey));
+            var helpMini = UIFactory.Button(hdr.transform, "BtnAccHelp", "?", UITheme.CardBg, UITheme.Cyan, 11, () => { PracticeTelemetry.RecordHelpClick($"acc_{idx}"); _helpPopup.OpenAtCard(helpCardIdx, glossaryKey); });
             UIFactory.SetRect(helpMini.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-56, -12), new Vector2(-34, 12));
             UIFactory.ExpandHitArea(helpMini.GetComponent<Image>(), 5f);
 
@@ -911,6 +918,7 @@ namespace Game.UI
             {
                 _openAccordionIdx = idx;
                 _accordionBackdrop.SetActive(true);
+                PracticeTelemetry.EnterScreen($"acc_{idx}");
                 SoundManager.Play(SfxId.Switch, 0.65f);
                 RefreshAccordionChrome();
                 if (_yardStrip != null && idx >= 0 && idx < _accordions.Length)
@@ -922,6 +930,8 @@ namespace Game.UI
         {
             _openAccordionIdx = -1;
             if (_accordionBackdrop != null) _accordionBackdrop.SetActive(false);
+            if (_game != null && _game.State.Outcome == Outcome.Playing && !IsAnyModalOpen())
+                PracticeTelemetry.EnterScreen($"planning_m{_game.State.Month}");
             RefreshAccordionChrome();
             _yardStrip?.SetHighlightedStage(null);
         }
@@ -1086,6 +1096,7 @@ namespace Game.UI
 
         void ShowStartScreen()
         {
+            PracticeTelemetry.Flush();
             _game = null;
             _lastReport = null;
             _lastPreEstimate = null;
@@ -1140,6 +1151,7 @@ namespace Game.UI
             _isGradedMode = gradedMode;
             _isSubmitting = false;
             _game = new GameSession(studentId, seed);
+            PracticeTelemetry.BeginSession(gradedMode, Current);
             _lastReport = null;
             _lastPreEstimate = null;
             _d = new Decision { Containers = 3, LinkedShare = 0.5f, RoadShare = 0.5f };
@@ -1208,6 +1220,7 @@ namespace Game.UI
             _lastPreEstimate = _game.EstimateCosts(_d);
 
             // Call _game.Play(_d) EXACTLY ONCE BEFORE animation while double-submit lock is held
+            PracticeTelemetry.RecordMonthClosed(_game.State.Month);
             _lastReport = _game.Play(_d);
             _d.BuyColdStorage = false;
             _d.ExpandPlant = false;
@@ -1238,9 +1251,11 @@ namespace Game.UI
             if (_game == null) return;
             if (_game.State.Outcome != Outcome.Playing)
             {
+                PracticeTelemetry.RecordSessionEnd(_game);
                 _endGame.Show(_game, _isGradedMode, ShowStartScreen, OpenMonthReviewFromEnd);
                 return;
             }
+            PracticeTelemetry.EnterScreen($"planning_m{_game.State.Month}");
             RefreshDashboard();
         }
 
@@ -1492,6 +1507,11 @@ namespace Game.UI
         }
 
         // Cập nhật dự toán, nhãn tóm tắt 6 accordion & đồng bộ trực tiếp sang YardStripView (0 đụng Sparkline/History)
+        void OnDestroy()
+        {
+            PracticeTelemetry.Flush();
+        }
+
         public void RefreshForecastOnly()
         {
             if (_game == null) return;
@@ -1728,7 +1748,7 @@ namespace Game.UI
             var box = UIFactory.Panel(parent, "Meter", UITheme.CardBg, true);
             lbl = UIFactory.Tmp(box.transform, "", 11.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0.42f), new Vector2(0.88f, 1), new Vector2(8, 0), Vector2.zero);
-            var tipBtn = UIFactory.Button(box.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 9.5f, () => _helpPopup.OpenAtCard(helpCardIdx, glossaryKey));
+            var tipBtn = UIFactory.Button(box.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 9.5f, () => { PracticeTelemetry.RecordHelpClick(tipKey); _helpPopup.OpenAtCard(helpCardIdx, glossaryKey); });
             UIFactory.SetRect(tipBtn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -19), new Vector2(-3, -2));
             UIFactory.ExpandHitArea(tipBtn.GetComponent<Image>(), 6f);
 

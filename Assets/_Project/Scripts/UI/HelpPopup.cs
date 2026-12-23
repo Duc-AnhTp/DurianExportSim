@@ -222,6 +222,7 @@ namespace Game.UI
         {
             _index = Mathf.Clamp(nextIdx, 0, TitleKeys.Length - 1);
             _activeGlossaryKey = DefaultGlossaryKeys[_index];
+            PracticeTelemetry.EnterScreen($"help_c{_index + 1}");
             _slideDir = dir;
             if (!UIAssets.ReducedMotion)
             {
@@ -276,6 +277,7 @@ namespace Game.UI
             _previousSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             _dontShowToggle.SetIsOnWithoutNotify(UIAssets.HelpDontShowAgain);
             _root.SetActive(true);
+            PracticeTelemetry.EnterScreen($"help_c{_index + 1}");
             RefreshLocalization();
             _animator?.PlayOpen();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(_nextBtn.gameObject);

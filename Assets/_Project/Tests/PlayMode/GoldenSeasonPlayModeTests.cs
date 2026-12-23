@@ -827,5 +827,62 @@ namespace Game.Tests.PlayMode
             Assert.AreEqual(Vector3.one, btnStart.transform.localScale);
             yield return null;
         }
+
+        [UnityTest]
+        public IEnumerator PracticeTelemetry_PracticeMode_WritesValidJsonWithRequiredKeys()
+        {
+            PracticeTelemetry.CancelAndReset();
+            _view.StartSession("PRACTELEM", "23", gradedMode: false);
+            Assert.IsTrue(PracticeTelemetry.IsActive);
+
+            PracticeTelemetry.RecordHelpClick("tip_debt");
+            PracticeTelemetry.RecordDecisionRevision(1);
+            PracticeTelemetry.RecordDispatchAnimShown();
+            PracticeTelemetry.RecordDispatchAnimSkipped(1);
+            _view.SetContainersForTest(2);
+            _view.TryCloseMonth();
+            yield return null;
+
+            PracticeTelemetry.Flush();
+            string path = PracticeTelemetry.LastWrittenPath;
+            string json = PracticeTelemetry.LastJson;
+            Assert.IsNotNull(path);
+            Assert.IsTrue(System.IO.File.Exists(path));
+            Assert.IsTrue(json.Contains("\"schema\": \"muavang-telemetry-v1\""));
+            Assert.IsTrue(json.Contains("\"mode\": \"practice\""));
+            Assert.IsTrue(json.Contains($"\"ruleset_hash\": \"{Balance.RulesetHash}\""));
+            Assert.IsTrue(json.Contains("\"screen_dwell_ms\":"));
+            Assert.IsTrue(json.Contains("\"help_clicks\":"));
+            Assert.IsTrue(json.Contains("\"tip_debt\": 1"));
+            Assert.IsTrue(json.Contains("\"dispatch_anim\":"));
+            Assert.IsTrue(json.Contains("\"decision_revisions_per_month\":"));
+            Assert.IsTrue(json.Contains("\"outcome\":"));
+
+            System.IO.File.Delete(path);
+            PracticeTelemetry.CancelAndReset();
+        }
+
+        [UnityTest]
+        public IEnumerator PracticeTelemetry_GradedMode_DisabledAndWritesNothing()
+        {
+            PracticeTelemetry.CancelAndReset();
+            string dir = Application.persistentDataPath;
+            int before = System.IO.Directory.Exists(dir)
+                ? System.IO.Directory.GetFiles(dir, "playtest_telemetry_*.json").Length
+                : 0;
+
+            _view.StartSession("GRADTELEM", "23", gradedMode: true);
+            Assert.IsFalse(PracticeTelemetry.IsActive);
+            PracticeTelemetry.RecordHelpClick("tip_cash");
+            PracticeTelemetry.RecordDispatchAnimShown();
+            PracticeTelemetry.Flush();
+
+            Assert.IsNull(PracticeTelemetry.LastWrittenPath);
+            int after = System.IO.Directory.Exists(dir)
+                ? System.IO.Directory.GetFiles(dir, "playtest_telemetry_*.json").Length
+                : 0;
+            Assert.AreEqual(before, after);
+            yield return null;
+        }
     }
 }

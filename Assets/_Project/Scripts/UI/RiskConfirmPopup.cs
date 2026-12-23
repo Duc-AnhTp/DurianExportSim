@@ -83,6 +83,7 @@ namespace Game.UI
 
         public void Cancel()
         {
+            PracticeTelemetry.RecordRiskConfirmCancel();
             var cb = _onCancel;
             Close();
             cb?.Invoke();

@@ -137,6 +137,7 @@ namespace Game.UI
         float _dispatchTimer;
         const float DispatchDuration = 1.45f;
         int _dispatchAccepted, _dispatchRejected, _dispatchDestroyed;
+        int _dispatchMonth;
         bool _dispatchUnsettled;
         Action _onDispatchComplete;
         float _clock;
@@ -802,9 +803,11 @@ namespace Game.UI
             _dispatchRejected = report.Rejected;
             _dispatchDestroyed = report.Destroyed;
             _dispatchUnsettled = report.Unsettled;
+            _dispatchMonth = report.Month;
             _onDispatchComplete = onComplete;
             _isDispatching = true;
             _dispatchTimer = 0f;
+            PracticeTelemetry.RecordDispatchAnimShown();
 
             // Reparent active trucks into non-masked motion layer so they glide toward Customs gate
             if (_truckMotionLayer != null)
@@ -857,6 +860,7 @@ namespace Game.UI
         public void SkipAnimation()
         {
             if (!_isDispatching) return;
+            PracticeTelemetry.RecordDispatchAnimSkipped(_dispatchMonth);
             FinishDispatch();
         }
 

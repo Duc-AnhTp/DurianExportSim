@@ -358,6 +358,7 @@ namespace Game.UI
         public void SetTab(bool showFormulas)
         {
             _showingFormulas = showFormulas;
+            if (IsOpen) PracticeTelemetry.EnterScreen(showFormulas ? "report_formula" : "report_overview");
             _overviewPanel.SetActive(!showFormulas);
             _formulaPanel.SetActive(showFormulas);
             _tabOverviewBtn.GetComponent<Image>().color = !showFormulas ? UITheme.Gold : UITheme.CardElevated;
@@ -395,6 +396,7 @@ namespace Game.UI
 
             _root.SetActive(true);
             SetTab(false);
+            PracticeTelemetry.EnterScreen("report_overview");
             RefreshLocalization();
             _animator?.PlayOpen();
             StartStampAndWaterfallAnim();
