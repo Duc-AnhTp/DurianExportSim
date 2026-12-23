@@ -35,7 +35,7 @@ ReplayAssert.AssertReportsEqual(g1.Reports, g2.Reports, "RNG_SameSeed");
 Check("RNG_SameSeed_FullStateAndReportsIdentical", true);
 
 // 2. CashFlow: Thu công nợ cũ, vay khi thiếu, trả nợ phần vượt 2 tỷ
-var gCf = new GameSession("SV_CF", "10");
+var gCf = new GameSession("SVCF", "10");
 var rCf1 = gCf.Play(new Decision { Containers = 2, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
 Check("CashFlow_ConsignmentCreatesReceivablesWhenAccepted", rCf1.Accepted == 0 || gCf.State.Receivables > 0);
 double prevRec = gCf.State.Receivables;
@@ -45,13 +45,13 @@ Check("CashFlow_ReceivablesCollectedStartOfNextMonth",
     Math.Abs(rCf2.CashAfter - (rCf1.CashAfter + prevRec - Balance.FixedCost)) < 1e-6);
 
 // 3. Bankruptcy: Vay vượt 4 tỷ ở bước chi phí -> phá sản ngay, chưa tất toán
-var gBust = new GameSession("SV_BUST", "1");
+var gBust = new GameSession("SVBUST", "1");
 var rBust = gBust.Play(new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true });
 Check("Bankruptcy_ImmediateWhenDebtExceeds4B",
     gBust.State.Outcome == Outcome.Bankrupt && gBust.State.Debt > Balance.DebtLimit && gBust.Rank() == "F" && rBust.Unsettled && rBust.Revenue == 0);
 
 // 4. Investment: Expand sẵn sàng tháng sau, Cold sẵn sàng sau 2 tháng, chặn đầu tư tháng 12
-var gInv = new GameSession("SV_INV", "42");
+var gInv = new GameSession("SVINV", "42");
 gInv.Play(new Decision { Containers = 1, ExpandPlant = true, BuyColdStorage = true });
 Check("Investment_ExpandReadyInMonth2", gInv.State.Month == 2 && gInv.State.Capacity == Balance.ExpandedCapacity && gInv.State.MaxContainers == 7);
 Check("Investment_ColdNotReadyInMonth2", !gInv.State.IsColdStorageReady);
@@ -62,7 +62,7 @@ Check("Investment_ColdReadyInMonth3", gInv.State.Month == 3 && gInv.State.IsCold
 // Đồng thời kiểm riêng ca phá sản ở T12 (seed "20000": Bankrupt, Unsettled=true, PeakDebt=5.36) — không tìm seed động để né lỗi
 const string T12ValidSeed = "23";
 Console.WriteLine($"T12_SEED={T12ValidSeed}");
-var gLate = new GameSession("SV_LATE", T12ValidSeed);
+var gLate = new GameSession("SVLATE", T12ValidSeed);
 for (int i = 0; i < 11; i++)
     gLate.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
 Check("T12_ReachedAndNotSkipped", gLate.State.Outcome == Outcome.Playing && gLate.State.Month == 12);
@@ -72,7 +72,7 @@ Check("T12_CompletedAfterTurn12", gLate.State.Outcome == Outcome.Completed);
 Check("Investment_ZeroCapexInMonth12", Math.Abs(rep12.Capex) < 1e-9);
 Check("T12_LastMonthReceivablesNotAutoCollected", rep12.Accepted > 0 && rep12.ReceivablesAfter > 0 && Math.Abs(gLate.State.Receivables - rep12.ReceivablesAfter) < 1e-9);
 
-var gLateBust = new GameSession("SV_LATE", "20000");
+var gLateBust = new GameSession("SVLATE", "20000");
 MonthReportSnapshot repLateBust = null;
 while (gLateBust.State.Outcome == Outcome.Playing)
     repLateBust = gLateBust.Play(new Decision { Containers = 3, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Consignment });
@@ -96,7 +96,7 @@ for (int s = 0; s < 200; s++)
 Check("Events_All8TriggeredWithin200Seeds", Events.All.All(e => seenEvents.Contains(e.Key)));
 
 // 6. Revenue: Ép seed chắc chắn có Accepted > 0
-var gRev = new GameSession("SV_REV", "7");
+var gRev = new GameSession("SVREV", "7");
 var rRev = gRev.Play(new Decision { Containers = 4, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AtFarm, Payment = Payment.Upfront });
 Check("Revenue_HasAcceptedAndPositiveExport", rRev.Accepted > 0 && rRev.ExportSales > 0 && rRev.OffGradeRevenue > 0);
 

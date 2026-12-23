@@ -132,7 +132,7 @@ namespace Game.UI
         public static bool IsCancelPressed()
         {
 #if ENABLE_LEGACY_INPUT_MANAGER
-            return Input.GetKeyDown(KeyCode.Escape);
+            return UnityEngine.Input.GetKeyDown(KeyCode.Escape);
 #elif ENABLE_INPUT_SYSTEM
             if (!s_escChecked)
             {
