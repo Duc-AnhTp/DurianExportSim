@@ -208,15 +208,15 @@ ui_pay_consign_short|Ký gửi|Consign|寄售
 help_dont_show_again|Không tự hiện lại lần sau|Don't show again automatically|下次不再自动显示
 help_c1_title|Mục tiêu & Xếp hạng (S/A/B/C/F)|Goal & Ranks (S/A/B/C/F)|达标与评级 (S/A/B/C/F)
 help_c1_body|Đi hết 12 tháng, lãi ≥ 4.00 tỷ để thắng:\n● S: Lãi ≥ 6.00 & PHC ≥ 80 · A: ≥ 5.00 · B: ≥ 4.00 · C: < 4.00\n● F: Nợ đỉnh > 4.00 tỷ (phá sản) hoặc PHC < 20 (thu hồi mã).|Finish 12 months with profit ≥ 4.00 B:\n● S: ≥ 6.00 & PHC ≥ 80 · A: ≥ 5.00 · B: ≥ 4.00 · C: < 4.00\n● F: Peak debt > 4.00 B (bankrupt) or PHC < 20 (license revoked).|满12月且利润 ≥ 4.00 十亿盾（1 十亿盾 = 10亿越南盾）达标：\n● S: ≥6.00且合规≥80 · A: ≥5.00 · B: ≥4.00 · C: <4.00\n● F: 最高负债>4.00(破产) 或 合规<20(吊销)。
-help_c2_title|1. Vườn & 3. Bãi xe (Nguồn & quy mô)|1. Orchard & 3. Yard (Sourcing & volume)|1.果园与3.车场（货源与规模）
+help_c2_title|1. Vườn (Nguồn hàng & quy mô)|1. Orchard (Sourcing & volume)|1.果园（货源与规模）
 help_c2_body|Mỗi container đạt chuẩn = 18 tấn (+2.7t hàng dạt, giá niêm yết ở tươi 90%).\n● Vùng liên kết: đắt hơn chút nhưng giảm mạnh lỗi Cadimi/Vàng O.\n● Uy tín nông dân < 75 làm tăng nguy cơ bẻ kèo lên 35% (+9% giá mua).|Each cleared container = 18 t (+2.7 t off-grade, quoted at 90% freshness).\n● Linked farms cost slightly more but sharply cut Cadmium/Auramine O risk.\n● Farmer trust < 75 lifts breach chance to 35% (+9% buy price).|每合格柜=18吨（另2.7吨次果，按90%新鲜度报价）。\n● 合作果园成本略高，但大大降低农残与碱性嫩黄风险。\n● 果农信任<75时毁约率升至35%（采购价+9%）。
-help_c3_title|2. Xưởng (Đóng gói & Kho đông)|2. Packing (Plant & Cold storage)|2.包装（产能与冷库）
+help_c3_title|2. Xưởng & Lạnh (Công suất & đầu tư)|2. Packing & Cold (Capacity & CAPEX)|2.包装与冷库（产能与投资）
 help_c3_body|Xưởng cơ bản chịu tải 4 cont (quá tải 5 cont: −15 tươi, +6% Vàng O, −3 PHC).\n● Mở rộng xưởng (1.00 tỷ, sau 1T): 4 → 6 chuẩn (tối đa 7).\n● Kho đông (2.40 tỷ, sau 2T): giảm 20% hao hụt bộ & tăng giá 2.7t hàng dạt (0.04 → 0.115).|Base capacity is 4 lots (overload 5: −15 freshness, +6% risk, −3 PHC).\n● Expand plant (1.00 B, +1M): 4 → 6 base (max 7).\n● Cold storage (2.40 B, +2M): cuts road loss 20% & lifts 2.7 t off-grade value (0.04 → 0.115 B).|标准产能4柜（超负荷5柜：新鲜度−15，风险+6%，合规−3）。\n● 扩建（1.00，下月后）：4→6（上限7）。\n● 冷库（2.40，2月后）：减20%陆运损并使2.7吨次果升值(0.04→0.115)。
-help_c4_title|5. Vận tải (Đường bộ · Đường biển)|5. Freight (Road · Sea)|5.运输（陆运·海运）
+help_c4_title|4. Cầu bộ & Sông biển|4. Road & Sea Freight|4.陆运与海运（运输分配）
 help_c4_body|Chọn tỷ lệ Bộ / Biển trên thanh trượt bước 10%:\n● Đường bộ: nhanh khi thông thoáng, chịu tắc biên mạnh (0.16 tỷ/cont).\n● Đường biển: cước rẻ hơn (0.12 tỷ/cont), ổn định nhưng mất độ tươi nền.|Split Road / Sea in 10% steps:\n● Road: faster when clear, exposed to border jams (0.16 B/lot).\n● Sea: cheaper freight (0.12 B/lot), stable queue, lower base freshness.|按10%分配陆运/海运：\n● 陆运：畅通时少等，受口岸拥堵影响（0.16/柜）。\n● 海运：运费较低（0.12/柜），更稳但基础新鲜度略低。
-help_c5_title|4. Kiểm dịch & 6. Cửa khẩu|4. Testing & 6. Customs|4.检测与6.口岸
+help_c5_title|3. Kiểm dịch & 5. Cửa khẩu|3. Testing & 5. Customs|3.检测与5.口岸
 help_c5_body|Quyết định nơi kiểm Cadimi/Vàng O:\n● Tại vườn (0.04 tỷ/cont): tránh mua lô lỗi, nhưng +3 ngày chờ.\n● Sau đóng (0.015 tỷ/cont): rẻ hơn nhưng lô lỗi bị hủy (−12 PHC, thu hồi 45%).\nPHC < 50 rơi vào Luồng đỏ (+4 ngày chờ thông quan).|Choose where to test Cadmium/Auramine O:\n● At farm (0.04 B/lot): skips bad buys, adds +3 wait days.\n● After packing (0.015 B/lot): cheaper, but bad lots are destroyed (−12 PHC, 45% recovery).\nPHC < 50 triggers Red Lane (+4 wait days).|选择农残与碱性嫩黄检测时机：\n● 果园检测（0.04/柜）：避买问题货，多等3天。\n● 装箱后（0.015/柜）：省成本，但销毁扣12分合规，回收45%。\nPHC<50会落入红通道（+4天等待）。
-help_c6_title|7. Thu tiền & Bảng kê tháng|7. Cash & Monthly report|7.结算与月度账本
+help_c6_title|6. Thanh toán & Bảng kê tháng|6. Payment & Monthly report|6.结算与月度账本
 help_c6_body|Trả ngay thu 98% cuối tháng sau bước chi. Ký gửi 103% (còn 96% nếu uy tín khách < 60), treo 60% sang tháng sau.\nBẫy thanh khoản: 100% chi phí & CAPEX trừ đầu tháng trước khi thu doanh thu; có lãi trên giấy vẫn phá sản nếu nợ đỉnh > 4.00 tỷ.\nCuối năm, sao chép Replay Code nộp kèm ảnh tổng kết.|Upfront pays 98% after costs. Consignment pays 103% (96% if trust < 60), deferring 60% to next month.\nLiquidity trap: 100% of costs & CAPEX hit cash upfront before sales settle; paper profit still goes bankrupt if peak debt > 4.00 B.\nAt year end, copy your Replay Code with a summary screenshot.|现结98%先支出后收款。寄售103%（信任<60为96%），延期60%至下月。\n流动性陷阱：全部成本与投资在月初先扣现金再收款，账面盈利仍可能因最高负债>4.00破产。\n年末复制校验码并随总结截图提交。
 acc_cont|Container|Containers|集装箱
 acc_source|Nguồn hàng|Sourcing|货源
@@ -248,12 +248,12 @@ tip_load|Tải xưởng = số cont / công suất. > 100% là Quá tải (−15
 tip_redlane|Luồng đỏ đang bật vì PHC < 50: thời gian chờ thông quan tăng thêm +4 ngày.|Red Lane active (PHC < 50): customs wait increases by +4 days.|红通道已开（PHC<50）：等待增加4天。
 tip_overload|Quá tải xưởng: giảm 15 độ tươi, tăng 6 điểm % Vàng O và trừ 3 PHC tháng này.|Overload active: −15 freshness, +6 pp Auramine O risk, −3 PHC this month.|超负荷：新鲜度−15，风险+6个百分点，合规−3。
 yard_s1|1. Vườn|1. Orchard|1.果园
-yard_s2|2. Xưởng|2. Packing|2.包装
-yard_s3|3. Bãi xe|3. Yard|3.车场
-yard_s4|4. Kiểm dịch|4. Testing|4.检测
-yard_s5|5. Vận tải|5. Freight|5.运输
-yard_s6|6. Cửa khẩu|6. Customs|6.口岸
-yard_s7|7. Thu tiền|7. Cash|7.结算
+yard_s2|2. Xưởng & Lạnh|2. Packing & Cold|2.包装与冷库
+yard_s3|3. Kiểm dịch|3. Testing|3.检测
+yard_s4|4. Cầu & Biển|4. Road & Sea|4.陆运与海运
+yard_s5|5. Cửa khẩu|5. Customs|5.口岸
+yard_s6|6. Thanh toán|6. Cash Flow|6.结算
+yard_s7|6. Thanh toán|6. Cash Flow|6.结算
 yard_locked_slot|Khóa|Locked|已锁定
 yard_slot_expand|Mở xưởng|Expand|扩建
 yard_slot_reserve|Dự phòng|Reserve|预留
@@ -411,3 +411,8 @@ yard_tag_spot|TD|S|散
 yard_tag_road|B|R|陆
 yard_tag_sea|Bi|S|海
 replay_title_practice|Mã tái lập bản nháp (chỉ để tham khảo)|Draft replay code (reference only)|草稿复现校验码（仅供回顾）
+dio_cold_locked|Chưa mua|Locked|未建
+dio_pay_now_fmt|Ngay {0}%|Now {0}%|现结{0}%
+dio_pay_defer_fmt|Chậm {0}%|Defer {0}%|延{0}%
+dio_empty_zero|0 lô|0 lots|0柜
+dio_risk_fmt|RR {0:0}%|Risk {0:0}%|风险{0:0}%

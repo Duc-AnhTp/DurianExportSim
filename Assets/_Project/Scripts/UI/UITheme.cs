@@ -8,17 +8,20 @@ namespace Game.UI
     // Bảng màu Executive Dark Emerald & Durian Gold + WCAG AA contrast helpers + Font đa ngôn ngữ
     public static class UITheme
     {
-        public static readonly Color BgDeep       = Hex("#091411");
-        public static readonly Color PanelBg      = Hex("#10211C");
-        public static readonly Color CardBg       = Hex("#162C25");
-        public static readonly Color CardElevated = Hex("#1D3830");
-        public static readonly Color BorderSubtle = Hex("#356657"); // nâng tương phản ranh giới >= 2.2-3:1 trên nền tối
-        public static readonly Color BorderBevel  = Hex("#467F6D");
+        // Tropical Export Ledger palette: deep forest-emerald depth + warm brass/cream accents (WCAG AA >= 4.5:1)
+        public static readonly Color BgDeep       = Hex("#0A1512");
+        public static readonly Color PanelBg      = Hex("#12241E");
+        public static readonly Color CardBg       = Hex("#183028");
+        public static readonly Color CardElevated = Hex("#203E34");
+        public static readonly Color BorderSubtle = Hex("#4B6E5C"); // warm muted sage-brass edge >= 3:1
+        public static readonly Color BorderBevel  = Hex("#6B7D58"); // warm brass bevel accent
+        public static readonly Color BorderWarm   = Hex("#C99E4E"); // warm brass-gold rim for StartCard & ledger highlights
         public static readonly Color Gold         = Hex("#F2B830");
         public static readonly Color GoldDark     = Hex("#B88414");
+        public static readonly Color Cream        = Hex("#F4ECD8");
         public static readonly Color Emerald      = Hex("#2BD980");
         public static readonly Color EmeraldDark  = Hex("#157A48");
-        public static readonly Color PracticeTeal = Hex("#1B4D4A");
+        public static readonly Color PracticeTeal = Hex("#1F625E");
         public static readonly Color Cyan         = Hex("#38BDF8");
         public static readonly Color Amber        = Hex("#F59E0B");
         public static readonly Color Coral        = Hex("#F2734D");
@@ -27,20 +30,25 @@ namespace Game.UI
         public static readonly Color CrimsonText  = Hex("#F87171"); // WCAG AA >= 4.5:1 trên CrimsonBg (#3B161A)
         public static readonly Color CrimsonBg    = Hex("#3B161A");
         public static readonly Color RowLossBg    = Hex("#80292E");
-        public static readonly Color PracticeFieldBg = Hex("#382914");
-        public static readonly Color ScrimModal   = new Color(0.02f, 0.06f, 0.05f, 0.90f);
-        public static readonly Color ScrimEnd     = new Color(0.02f, 0.06f, 0.05f, 0.94f);
-        public static readonly Color ScrimStart   = new Color(0.03f, 0.08f, 0.06f, 0.94f);
-        public static readonly Color ScrimSub     = new Color(0.01f, 0.03f, 0.02f, 0.85f);
-        public static readonly Color TooltipBg    = new Color(0.04f, 0.10f, 0.08f, 0.96f);
+        public static readonly Color PracticeFieldBg      = Hex("#0C1B17");
+        public static readonly Color ReplayFieldBorder    = Hex("#A9863D");
+        public static readonly Color ReplayTextCream      = Hex("#F5EBD6");
+        public static readonly Color GlossaryInactiveText = Hex("#BFD4CC");
+        public static readonly Color StartGoalText        = Hex("#C6DDD3");
+        public static readonly Color HelpLetterboxBg      = Hex("#0A1D19");
+        public static readonly Color ScrimModal   = new Color(0.03f, 0.07f, 0.05f, 0.88f);
+        public static readonly Color ScrimEnd     = new Color(0.03f, 0.07f, 0.05f, 0.92f);
+        public static readonly Color ScrimStart   = new Color(0.03f, 0.08f, 0.06f, 0.62f);
+        public static readonly Color ScrimSub     = new Color(0.01f, 0.03f, 0.02f, 0.86f);
+        public static readonly Color TooltipBg    = new Color(0.05f, 0.11f, 0.08f, 0.96f);
         public static readonly Color PillDarkBg   = new Color(0.04f, 0.09f, 0.07f, 0.92f);
         public static readonly Color LaneBg       = new Color(0.05f, 0.10f, 0.09f, 0.90f);
         public static readonly Color SlotEmpty    = new Color(0.10f, 0.19f, 0.16f, 0.65f);
         public static readonly Color SlotActive   = new Color(0.14f, 0.28f, 0.23f, 0.92f);
         public static readonly Color SlotLocked   = new Color(0.06f, 0.10f, 0.09f, 0.45f);
         public static readonly Color SeaWater     = new Color(0.08f, 0.45f, 0.48f, 1f);
-        public static readonly Color TextPrimary  = Hex("#F1F7F4");
-        public static readonly Color TextMuted    = Hex("#9AB8AD");
+        public static readonly Color TextPrimary  = Hex("#F6F4EC"); // warm cream-white for ledger feel
+        public static readonly Color TextMuted    = Hex("#A6C0B2");
         public static readonly Color TextDark     = Hex("#0A1512");
         public static readonly Color ToggleWell   = Hex("#1D3830");
 

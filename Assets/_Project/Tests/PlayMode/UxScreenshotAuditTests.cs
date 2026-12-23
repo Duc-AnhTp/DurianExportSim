@@ -36,7 +36,9 @@ namespace Game.Tests.PlayMode
 
             string repoRoot = Directory.GetParent(Application.dataPath).FullName;
             string shortSha = GetShortSha(repoRoot);
-            string outDir = Path.Combine(repoRoot, "Artifacts", "UIAudit", shortSha);
+            string subDir = Environment.GetEnvironmentVariable("MUAVANG_AUDIT_SUBDIR");
+            if (string.IsNullOrWhiteSpace(subDir)) subDir = shortSha;
+            string outDir = Path.Combine(repoRoot, "Artifacts", "UIAudit", subDir);
             Directory.CreateDirectory(outDir);
 
             // Load static TMP SDF font so ZH/VI/EN render crisply with 0 fallback
@@ -109,10 +111,14 @@ namespace Game.Tests.PlayMode
                     yield return Capture(Path.Combine(outDir, $"03_help_card_transport_{prefix}.png"), w, h, stats => Record(stats));
                     help.ClickSkipForTest();
 
-                    // 4. Gameplay T1, 0 trucks
+                    // 4. Gameplay T1, 0 trucks (empty orchard + empty ship + 0 workers)
                     _view.StartSession("SV001", "2026", gradedMode: false);
                     _view.SetContainersForTest(0);
                     yield return Capture(Path.Combine(outDir, $"04_gameplay_0_trucks_{prefix}.png"), w, h, stats => Record(stats));
+
+                    // 4b. Gameplay T1, normal 3 trucks (Road + Sea balanced split)
+                    _view.SetContainersForTest(3);
+                    yield return Capture(Path.Combine(outDir, $"04b_gameplay_normal_3_{prefix}.png"), w, h, stats => Record(stats));
 
                     // 5. Gameplay T1, 5 trucks overload
                     _view.SetContainersForTest(5);

@@ -435,8 +435,9 @@ namespace Game.Tests.PlayMode
 
             var yard = _view.YardStrip;
             Assert.NotNull(yard);
+            Assert.AreEqual(6, YardStripView.StageCount);
             Assert.AreEqual(9, yard.TotalTruckPoolSize);
-            Assert.IsTrue(yard.AllSpritesLoaded, "All 15 YardStripView sprites must load from Resources/Art/");
+            Assert.IsTrue(yard.AllSpritesLoaded, "All 20 CP1 diorama sprites must load from Resources/Art/");
 
             foreach (int c in new[] { 0, 3, 5 })
             {
@@ -469,7 +470,7 @@ namespace Game.Tests.PlayMode
 
             _view.ToggleAccordion(2);
             Assert.AreEqual(2, _view.OpenAccordionIndex);
-            Assert.AreEqual(5, _view.YardStrip.HighlightedStage);
+            Assert.AreEqual(4, _view.YardStrip.HighlightedStage);
 
             _view.CloseAllAccordions();
             Assert.AreEqual(-1, _view.OpenAccordionIndex);
@@ -564,7 +565,7 @@ namespace Game.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator YardStrip_SkipPillClearOfBadge_ZeroWorkersAtZero_AndSlotNumbers67()
+        public IEnumerator YardStrip_SkipPillClearOfBadge_ZeroWorkersAtZero_AndNoHardcodedCap()
         {
             _view.StartSession("SVYARD2", "23", gradedMode: false);
             _view.SetContainersForTest(0);
@@ -574,15 +575,11 @@ namespace Game.Tests.PlayMode
             var yard = _view.YardStrip;
             Assert.AreEqual(0, yard.ActiveWorkerCount);
 
-            // Check (6) and (7) on expand slots & no hardcoded "Cap 4"
-            var lockLabels = typeof(YardStripView).GetField("_truckLockLabels", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as TextMeshProUGUI[];
-            Assert.IsTrue(lockLabels[5].text.Contains("(6)"));
-            Assert.IsTrue(lockLabels[6].text.Contains("(7)"));
             var factoryBadge = typeof(YardStripView).GetField("_factoryBadgeTxt", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as TextMeshProUGUI;
             Assert.AreEqual(Localization.F("yard_cap_fmt", 4), factoryBadge.text);
             Assert.IsFalse(factoryBadge.text.Contains("Cap 4"));
 
-            // Ensure SkipHintPill does not overlap "3 / 5" count badge
+            // Ensure SkipHintPill does not overlap "0 / 5" count badge
             var skipOverlay = typeof(YardStripView).GetField("_skipOverlay", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as GameObject;
             skipOverlay.SetActive(true);
             Canvas.ForceUpdateCanvases();
@@ -594,6 +591,18 @@ namespace Game.Tests.PlayMode
             }
             Assert.IsFalse(WorldRect(yard.SkipHintPillRect).Overlaps(WorldRect(yard.YardCountBadgeRect)));
             skipOverlay.SetActive(false);
+
+            // Verify 0 crates & empty ship deck at 0 containers
+            var crates = typeof(YardStripView).GetField("_orchardCrates", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as Image[];
+            for (int i = 0; i < crates.Length; i++)
+                Assert.IsFalse(crates[i].gameObject.activeSelf);
+            var shipBoxes = typeof(YardStripView).GetField("_shipBoxes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as Image[];
+            for (int i = 0; i < shipBoxes.Length; i++)
+                Assert.IsFalse(shipBoxes[i].gameObject.activeSelf);
+
+            // Verify height is 290 px seamless diorama
+            var rootRt = typeof(YardStripView).GetField("_rootRt", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as RectTransform;
+            Assert.AreEqual(290f, rootRt.rect.height, 2f);
         }
 
         [UnityTest]

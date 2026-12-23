@@ -146,9 +146,13 @@ namespace Game.UI
             _replayTitle = UIFactory.Tmp(card.transform, "", 12.5f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_replayTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -616), new Vector2(-32, -592));
 
-            _replayField = UIFactory.Input(card.transform, "ReplayReadOnly", "", readOnly: true, multiLine: true, fontSize: 13f);
+            var replayRim = UIFactory.Panel(card.transform, "ReplayFieldRim", UITheme.ReplayFieldBorder, true, raycastTarget: false);
+            UIFactory.SetRect(replayRim, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -708), new Vector2(-32, -620));
+            _replayField = UIFactory.Input(replayRim.transform, "ReplayReadOnly", "", readOnly: true, multiLine: true, fontSize: 13f);
             _replayFieldBg = _replayField.GetComponent<Image>();
-            UIFactory.SetRect(_replayField.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -708), new Vector2(-32, -620));
+            _replayFieldBg.color = UITheme.PracticeFieldBg;
+            if (_replayField.textComponent != null) _replayField.textComponent.color = UITheme.ReplayTextCream;
+            UIFactory.SetRect(_replayField.gameObject, Vector2.zero, Vector2.one, new Vector2(2, 2), new Vector2(-2, -2));
 
             // Bottom buttons strictly below y=-350 (EndSubmissionCard center=0, bottom=-450 -> button at y=[-426,-372], completely clear of MonthReportView.BtnContinue [-328,-276])
             _copyBtn = UIFactory.Button(card.transform, "BtnCopy", "", UITheme.Emerald, UITheme.TextDark, 16, CopyReplayCode);
@@ -442,6 +446,8 @@ namespace Game.UI
             _reviewHeader.text = T("end_review_months");
             RebuildMonthReviewBar(reps);
 
+            if (_replayFieldBg != null) _replayFieldBg.color = UITheme.PracticeFieldBg;
+            if (_replayField != null && _replayField.textComponent != null) _replayField.textComponent.color = UITheme.ReplayTextCream;
             if (_isGraded)
             {
                 _submitPrompt.text = T("submit");
@@ -449,7 +455,6 @@ namespace Game.UI
                 _legacyNotice.gameObject.SetActive(true);
                 _legacyNotice.text = T("legacy_code_notice");
                 _replayTitle.text = T("replay_title");
-                if (_replayFieldBg != null) _replayFieldBg.color = UITheme.BgDeep;
             }
             else
             {
@@ -457,7 +462,6 @@ namespace Game.UI
                 _submitPrompt.color = UITheme.Amber;
                 _legacyNotice.gameObject.SetActive(false);
                 _replayTitle.text = T("replay_title_practice");
-                if (_replayFieldBg != null) _replayFieldBg.color = UITheme.PracticeFieldBg;
             }
             _replayField.text = _session.ReplayCode();
             _copyBtnTxt.text = T(_copyStateKey);

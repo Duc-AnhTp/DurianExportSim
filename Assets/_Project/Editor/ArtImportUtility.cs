@@ -56,14 +56,26 @@ namespace Game.EditorTools
                     var importer = AssetImporter.GetAtPath(file) as TextureImporter;
                     if (importer == null) continue;
 
+                    bool isBackdrop = file.EndsWith("/diorama_bg.jpg", StringComparison.OrdinalIgnoreCase)
+                        || file.EndsWith("/start_hero_bg.jpg", StringComparison.OrdinalIgnoreCase);
+                    int wantMaxSize = isBackdrop ? 2048 : 512;
+                    if (isPng && (file.EndsWith("/factory_base.png", StringComparison.OrdinalIgnoreCase)
+                        || file.EndsWith("/factory_expanded.png", StringComparison.OrdinalIgnoreCase)
+                        || file.EndsWith("/border_gate.png", StringComparison.OrdinalIgnoreCase)
+                        || file.EndsWith("/cargo_ship.png", StringComparison.OrdinalIgnoreCase)))
+                        wantMaxSize = 512;
+                    if (!isPng && !isBackdrop)
+                        wantMaxSize = 1024;
+
                     bool dirty = false;
                     if (importer.textureType != TextureImporterType.Sprite) { importer.textureType = TextureImporterType.Sprite; dirty = true; }
                     if (importer.spriteImportMode != SpriteImportMode.Single) { importer.spriteImportMode = SpriteImportMode.Single; dirty = true; }
                     if (importer.mipmapEnabled) { importer.mipmapEnabled = false; dirty = true; }
                     if (importer.filterMode != FilterMode.Bilinear) { importer.filterMode = FilterMode.Bilinear; dirty = true; }
                     if (importer.wrapMode != TextureWrapMode.Clamp) { importer.wrapMode = TextureWrapMode.Clamp; dirty = true; }
-                    if (importer.maxTextureSize != 1024) { importer.maxTextureSize = 1024; dirty = true; }
+                    if (importer.maxTextureSize != wantMaxSize) { importer.maxTextureSize = wantMaxSize; dirty = true; }
                     if (importer.textureCompression != TextureImporterCompression.Compressed) { importer.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
+                    if (importer.npotScale != TextureImporterNPOTScale.None) { importer.npotScale = TextureImporterNPOTScale.None; dirty = true; }
 
                     bool wantAlpha = isPng;
                     if (importer.alphaIsTransparency != wantAlpha) { importer.alphaIsTransparency = wantAlpha; dirty = true; }

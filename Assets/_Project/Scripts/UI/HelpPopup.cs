@@ -101,10 +101,10 @@ namespace Game.UI
             _contentGroup = contentGo.GetComponent<CanvasGroup>();
             UIFactory.SetRect(contentGo, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -462), new Vector2(-28, -56));
 
-            // Stage illustration frame (800x450 aspect preserved nicely)
-            var imgFrame = UIFactory.Panel(contentGo.transform, "IllustrationFrame", UITheme.BgDeep, true);
+            // Stage illustration frame matched closely to 800x450 (16:9) aspect ratio with soft emerald letterbox
+            var imgFrame = UIFactory.Panel(contentGo.transform, "IllustrationFrame", UITheme.HelpLetterboxBg, true);
             imgFrame.AddComponent<RectMask2D>();
-            UIFactory.SetRect(imgFrame, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-240, -244), new Vector2(240, -2));
+            UIFactory.SetRect(imgFrame, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-216, -244), new Vector2(216, -2));
             var imgGo = new GameObject("StageIllustration", typeof(RectTransform), typeof(Image));
             imgGo.transform.SetParent(imgFrame.transform, false);
             _illustration = imgGo.GetComponent<Image>();
@@ -137,7 +137,7 @@ namespace Game.UI
             for (int i = 0; i < GlossaryKeys.Length; i++)
             {
                 string gk = GlossaryKeys[i];
-                _glossaryBtns[i] = UIFactory.Button(glRow.transform, $"Gl_{gk}", gk, UITheme.CardBg, UITheme.Cyan, 10.5f, () =>
+                _glossaryBtns[i] = UIFactory.Button(glRow.transform, $"Gl_{gk}", gk, UITheme.CardBg, UITheme.GlossaryInactiveText, 10.5f, () =>
                 {
                     _activeGlossaryKey = _activeGlossaryKey == gk ? null : gk;
                     RefreshGlossary();
@@ -294,7 +294,7 @@ namespace Game.UI
                 _glossaryBtns[i].GetComponent<Image>().color = active ? UITheme.Gold : UITheme.CardBg;
                 var txt = _glossaryBtns[i].GetComponentInChildren<TextMeshProUGUI>();
                 txt.text = T("gl_" + GlossaryKeys[i]);
-                txt.color = active ? UITheme.TextDark : UITheme.Cyan;
+                txt.color = active ? UITheme.TextDark : UITheme.GlossaryInactiveText;
             }
             string descKey = !string.IsNullOrEmpty(_activeGlossaryKey) ? "gl_desc_" + _activeGlossaryKey : "gl_desc_phc";
             _glossaryDefTxt.text = T(descKey);
