@@ -26,8 +26,10 @@
 - Unity CLI xác nhận Editor tồn tại và module `WebGL Build Support` đã cài.
 - Thư mục `Editor\Data\PlaybackEngines\windowsstandalonesupport` tồn tại, cung cấp support build Windows standalone cho Editor.
 - `unity license status --format json` trả `active=false`, `signedIn=false`, `licenses=[]`; `unity status --format json` không tìm thấy Editor instance.
+- Recheck cuối: license vẫn `active=false`, `signedIn=false`, `licenses=[]` và không có Unity Editor instance/pipeline.
 - Không chạy Unity batchmode headless: lệnh batchmode cần license hoạt động để khởi tạo/import, nên không tự kích hoạt license hay tạo scene/font/.meta bằng file hand-crafted.
 - Shell đã khóa: `ProjectVersion.txt`, `ProjectSettings.asset` với `activeInputHandler=1` (New Input System only), `EditorBuildSettings.asset` tham chiếu duy nhất `Assets/_Project/Scenes/Gameplay.unity`, và manifest URP 14.0.12 / TextMeshPro 3.0.9 / Input System 1.14.2.
+- `Assets/**/*.meta` chưa được tạo trong bootstrap này vì Unity Editor chưa thể chạy/import được với license inactive; không hand-craft `.meta`.
 
 ## 2. Quy tắc giữ nguyên trong phiên thực thi
 
