@@ -31,3 +31,9 @@ Tools/Sim/out/
 *.VC.db
 .DS_Store
 Thumbs.db
+
+# Raw third-party SFX inbox & generated screenshot audits
+Tools/Assets-Inbox/Kenney/interface-sounds/
+Tools/Assets-Inbox/Kenney/ui-audio/
+Tools/Assets-Inbox/Kenney/ui-pack/
+Artifacts/UIAudit/
