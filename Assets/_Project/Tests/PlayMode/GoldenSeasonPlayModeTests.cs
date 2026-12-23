@@ -34,6 +34,7 @@ namespace Game.Tests.PlayMode
             if (_root != null) Object.Destroy(_root);
             foreach (var es in Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 Object.Destroy(es.gameObject);
+            PlayerPrefs.DeleteKey(Localization.LangPrefKey);
             yield return null;
         }
 
@@ -538,6 +539,191 @@ namespace Game.Tests.PlayMode
 
             Assert.IsFalse(_view.YardStrip.IsAnimating);
             Assert.IsTrue(_view.IsMonthReportVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator Localization_DefaultsToZH_WhenPlayerPrefsEmpty()
+        {
+            PlayerPrefs.DeleteKey(Localization.LangPrefKey);
+            Localization.LoadSavedLang();
+            Assert.AreEqual(Lang.ZH, Localization.Current);
+            Assert.AreEqual("十亿盾", Localization.T("unit_bil"));
+            Assert.AreEqual("术语表：", Localization.T("glossary_title"));
+            Assert.AreEqual("减少动效", Localization.T("reduced_motion"));
+            Assert.AreEqual("点击跳过", Localization.T("yard_skip_hint"));
+            Assert.AreEqual("已锁定", Localization.T("forced_lock_short"));
+            Assert.AreEqual("已锁定", Localization.T("yard_locked_slot"));
+            Assert.AreEqual("总览与收支图", Localization.T("mr_tab_overview"));
+
+            Localization.Current = Lang.EN;
+            Localization.LoadSavedLang();
+            Assert.AreEqual(Lang.EN, Localization.Current);
+            Assert.AreEqual((int)Lang.EN, PlayerPrefs.GetInt(Localization.LangPrefKey));
+            PlayerPrefs.DeleteKey(Localization.LangPrefKey);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator YardStrip_SkipPillClearOfBadge_ZeroWorkersAtZero_AndSlotNumbers67()
+        {
+            _view.StartSession("SVYARD2", "23", gradedMode: false);
+            _view.SetContainersForTest(0);
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            var yard = _view.YardStrip;
+            Assert.AreEqual(0, yard.ActiveWorkerCount);
+
+            // Check (6) and (7) on expand slots & no hardcoded "Cap 4"
+            var lockLabels = typeof(YardStripView).GetField("_truckLockLabels", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as TextMeshProUGUI[];
+            Assert.IsTrue(lockLabels[5].text.Contains("(6)"));
+            Assert.IsTrue(lockLabels[6].text.Contains("(7)"));
+            var factoryBadge = typeof(YardStripView).GetField("_factoryBadgeTxt", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as TextMeshProUGUI;
+            Assert.AreEqual(Localization.F("yard_cap_fmt", 4), factoryBadge.text);
+            Assert.IsFalse(factoryBadge.text.Contains("Cap 4"));
+
+            // Ensure SkipHintPill does not overlap "3 / 5" count badge
+            var skipOverlay = typeof(YardStripView).GetField("_skipOverlay", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as GameObject;
+            skipOverlay.SetActive(true);
+            Canvas.ForceUpdateCanvases();
+            Rect WorldRect(RectTransform rt)
+            {
+                var c = new Vector3[4];
+                rt.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+            Assert.IsFalse(WorldRect(yard.SkipHintPillRect).Overlaps(WorldRect(yard.YardCountBadgeRect)));
+            skipOverlay.SetActive(false);
+        }
+
+        [UnityTest]
+        public IEnumerator EstFormulaPopover_ShowsSubstitutedFormulaWithEquals_AndOpeningAccordionDoesNotTickT1()
+        {
+            _view.StartSession("SVEST", "23", gradedMode: false);
+            yield return null;
+
+            var detail = GetField<TextMeshProUGUI>("_estFormulaDetailTxt");
+            Assert.IsTrue(detail.text.Contains("="));
+            Assert.IsTrue(detail.text.Contains("×"));
+
+            // Opening accordion 1 alone must NOT tick T1 sourcing checklist
+            _view.ToggleAccordion(1);
+            yield return null;
+            var chk2 = GetField<TextMeshProUGUI>("_t1Chk2");
+            Assert.IsFalse(chk2.text.StartsWith("✓ "));
+        }
+
+        [UnityTest]
+        public IEnumerator DispatchAnimation_DefersHistoryAndHudRefresh_UntilComplete()
+        {
+            UIAssets.ReducedMotion = false;
+            _view.StartSession("SVDISP", "23", gradedMode: false);
+            _view.SetContainersForTest(2);
+            yield return null;
+
+            var hudMonth = GetField<TextMeshProUGUI>("_hudMonth");
+            string month1Text = hudMonth.text;
+
+            _view.TryCloseMonth();
+            yield return null;
+
+            Assert.AreEqual(1, _view.CompletedMonthsCount);
+            Assert.IsTrue(_view.YardStrip.IsAnimating);
+            Assert.IsFalse(_view.IsMonthReportVisible);
+            Assert.AreEqual(month1Text, hudMonth.text, "HUD must stay on Month 1 during Month 1 dispatch animation");
+
+            _view.YardStrip.SkipAnimation();
+            yield return null;
+
+            Assert.IsTrue(_view.IsMonthReportVisible);
+            Assert.AreNotEqual(month1Text, hudMonth.text, "HUD advances only after dispatch completes");
+            UIAssets.ReducedMotion = true;
+        }
+
+        [UnityTest]
+        public IEnumerator EndGame_DecouplesProfitCheck_SkipsInactiveColdLesson_AndPracticeModeNotice()
+        {
+            // Run a session where player buys cold storage in M1, goes bankrupt in M1 or checks EndGame logic
+            var session = new GameSession("PRAC1", "42");
+            // Construct a run: play M1 with cold+expand+5 -> bankrupt unsettled in M1
+            session.Play(new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true });
+
+            var end = GetField<EndGameView>("_endGame");
+            end.Show(session, isGradedMode: false, onRestart: null, onReviewMonth: null);
+            yield return null;
+
+            // Practice mode shows notice, hides legacy submission prompt
+            var submitPrompt = typeof(EndGameView).GetField("_submitPrompt", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(end) as TextMeshProUGUI;
+            Assert.AreEqual(Localization.T("end_practice_notice"), submitPrompt.text);
+
+            // Cold storage never activated (active months == 0) -> must NOT recommend lesson_cold
+            var lessons = typeof(EndGameView).GetField("_lessons", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(end) as TextMeshProUGUI;
+            Assert.IsFalse(lessons.text.Contains(Localization.T("lesson_cold")));
+
+            // MonthReviewBar buttons are 44px high and have prefix marker
+            var btns = typeof(EndGameView).GetField("_monthButtons", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(end) as System.Collections.Generic.List<GameObject>;
+            Assert.AreEqual(1, btns.Count);
+            Assert.GreaterOrEqual(btns[0].GetComponent<RectTransform>().sizeDelta.y, 44f);
+            Assert.IsTrue(btns[0].GetComponentInChildren<TextMeshProUGUI>().text.StartsWith("!"));
+
+            // Verify MonthReport has NO hardcoded "UNSET"
+            var mr = GetField<MonthReportView>("_monthReport");
+            mr.Show(session.Reports[0], new Decision { Containers = 5 }, isReviewMode: true, onContinue: null);
+            yield return null;
+            var pipeLabels = typeof(MonthReportView).GetField("_pipeLabels", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(mr) as TextMeshProUGUI[];
+            Assert.IsFalse(pipeLabels[6].text.Contains("UNSET"));
+            Assert.IsTrue(pipeLabels[6].text.Contains(Localization.T("mr_pipe_unset")));
+
+            // Verify _chkProfit decouples from won when a bankrupt state has Profit >= 4.0
+            var fakeSession = new GameSession("PROF", "7");
+            fakeSession.Play(new Decision { Containers = 0 });
+            var stateField = typeof(GameSession).GetField("_state", BindingFlags.NonPublic | BindingFlags.Instance);
+            var gs = stateField.GetValue(fakeSession) as GameState;
+            gs.Outcome = Outcome.Bankrupt;
+            gs.Profit = 4.50;
+            end.Show(fakeSession, isGradedMode: true, onRestart: null, onReviewMonth: null);
+            yield return null;
+            var chk12 = typeof(EndGameView).GetField("_chk12m", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(end) as TextMeshProUGUI;
+            var chkProfit = typeof(EndGameView).GetField("_chkProfit", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(end) as TextMeshProUGUI;
+            Assert.IsTrue(chk12.text.StartsWith("X "));
+            Assert.IsTrue(chkProfit.text.StartsWith("✓ "));
+        }
+
+        [UnityTest]
+        public IEnumerator MonthReport_NoteBoxExpands_AndFormulaArrowsToggle()
+        {
+            _view.StartSession("SVNB", "1", gradedMode: false);
+            _view.SetContainersForTest(3);
+            _view.TryCloseMonth();
+            yield return null;
+
+            var mr = GetField<MonthReportView>("_monthReport");
+            mr.SetTab(true);
+            var expandField = typeof(MonthReportView).GetField("_expandedFormulaIdx", BindingFlags.NonPublic | BindingFlags.Instance);
+            var refreshExpand = typeof(MonthReportView).GetMethod("RefreshFormulaExpandStates", BindingFlags.NonPublic | BindingFlags.Instance);
+            var sections = typeof(MonthReportView).GetField("_formulaSections", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(mr) as IList;
+            var sec7 = sections[7];
+            var sec7Type = sec7.GetType();
+            var titleTxt = sec7Type.GetField("Title").GetValue(sec7) as TextMeshProUGUI;
+            var noteBox = sec7Type.GetField("NoteBox").GetValue(sec7) as GameObject;
+            Assert.IsTrue(titleTxt.text.StartsWith("▶ "));
+
+            expandField.SetValue(mr, 7);
+            refreshExpand.Invoke(mr, null);
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            Assert.IsTrue(noteBox.activeSelf);
+            Assert.IsTrue(titleTxt.text.StartsWith("▼ "));
+            Assert.IsNotNull(noteBox.GetComponent<ContentSizeFitter>());
+            Assert.GreaterOrEqual(noteBox.GetComponent<LayoutElement>().minHeight, 54f);
+            Assert.GreaterOrEqual(noteBox.GetComponent<RectTransform>().rect.height, 54f);
+
+            // Also verify HelpPopup dots are clickable Buttons
+            var help = GetField<HelpPopup>("_helpPopup");
+            var dots = typeof(HelpPopup).GetField("_dots", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(help) as Image[];
+            for (int i = 0; i < dots.Length; i++)
+                Assert.NotNull(dots[i].GetComponent<Button>(), $"HelpPopup dot {i} missing Button");
         }
     }
 }

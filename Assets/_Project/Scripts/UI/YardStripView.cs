@@ -50,8 +50,11 @@ namespace Game.UI
         readonly RectTransform[] _truckSlots = new RectTransform[MaxTruckPool];
         readonly Image[] _truckSlotBg = new Image[MaxTruckPool];
         readonly Image[] _truckImages = new Image[MaxTruckPool];
+        readonly TextMeshProUGUI[] _truckStatusLabels = new TextMeshProUGUI[MaxTruckPool];
         readonly TextMeshProUGUI[] _truckLockLabels = new TextMeshProUGUI[MaxTruckPool];
         readonly Vector2[] _truckRestPos = new Vector2[MaxTruckPool];
+        readonly Vector2[] _dispatchStartPos = new Vector2[MaxTruckPool];
+        RectTransform _truckMotionLayer;
         readonly RectTransform[] _workers = new RectTransform[WorkerPoolSize];
         readonly Image[] _workerImgs = new Image[WorkerPoolSize];
         readonly Image[] _workerCrates = new Image[WorkerPoolSize];
@@ -99,6 +102,7 @@ namespace Game.UI
 
         // Dispatch animation overlay
         GameObject _skipOverlay;
+        RectTransform _skipPillRt;
         GameObject _pnlChip;
         TextMeshProUGUI _pnlChipTxt;
         TextMeshProUGUI _destroyChipTxt;
@@ -136,9 +140,21 @@ namespace Game.UI
         float _clock;
 
         public int ActiveTruckCount => _activeContainers;
+        public int ActiveWorkerCount
+        {
+            get
+            {
+                int c = 0;
+                for (int i = 0; i < WorkerPoolSize; i++)
+                    if (_workers[i] != null && _workers[i].gameObject.activeSelf) c++;
+                return c;
+            }
+        }
         public int TotalTruckPoolSize => MaxTruckPool;
         public bool IsAnimating => _isDispatching;
         public int? HighlightedStage => _highlightedStage;
+        public RectTransform SkipHintPillRect => _skipPillRt;
+        public RectTransform YardCountBadgeRect => _yardCountBadge != null ? _yardCountBadge.rectTransform : null;
 
         public bool AllSpritesLoaded
         {
@@ -314,6 +330,13 @@ namespace Game.UI
 
                 var truckImg = CreateRawImage(slotBg.transform, $"Truck_{i + 1}", _sprTruckRoad, true);
                 UIFactory.SetRect(truckImg.gameObject, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), Vector2.zero, Vector2.zero);
+                var statusTxt = UIFactory.Tmp(truckImg.transform, "", 8.5f, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.Top, false);
+                statusTxt.enableAutoSizing = true;
+                statusTxt.fontSizeMin = 7f;
+                statusTxt.fontSizeMax = 9f;
+                UIFactory.SetRect(statusTxt.gameObject, new Vector2(0, 0.62f), new Vector2(1, 1.18f), Vector2.zero, Vector2.zero);
+                statusTxt.gameObject.SetActive(false);
+                _truckStatusLabels[i] = statusTxt;
                 _truckImages[i] = truckImg;
                 _truckSlots[i] = truckImg.rectTransform;
                 _truckRestPos[i] = Vector2.zero;
@@ -469,6 +492,12 @@ namespace Game.UI
 
         void BuildOverlays(Transform root)
         {
+            // Non-masked layer so dispatched trucks glide across stages 4-5 toward Customs gate (stage 6)
+            var motionGo = new GameObject("TruckMotionLayer", typeof(RectTransform));
+            motionGo.transform.SetParent(root, false);
+            _truckMotionLayer = motionGo.GetComponent<RectTransform>();
+            UIFactory.Stretch(motionGo);
+
             // Rain streaks (hidden unless rain_damage)
             for (int i = 0; i < _rainStreaks.Length; i++)
             {
@@ -490,7 +519,8 @@ namespace Game.UI
             skipBtn.transition = Selectable.Transition.None;
             skipBtn.onClick.AddListener(SkipAnimation);
             var skipPill = UIFactory.Panel(_skipOverlay.transform, "SkipHintPill", new Color(0.04f, 0.09f, 0.07f, 0.92f), true);
-            UIFactory.SetRect(skipPill, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-88, -28), new Vector2(88, -4));
+            _skipPillRt = skipPill.GetComponent<RectTransform>();
+            UIFactory.SetRect(skipPill, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-88, 4), new Vector2(88, 28));
             _skipHintTxt = UIFactory.Tmp(skipPill.transform, "", 11, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(_skipHintTxt.gameObject);
             _skipOverlay.SetActive(false);
@@ -615,7 +645,7 @@ namespace Game.UI
             if (_expandReady) _factoryBadgeTxt.text = T("yard_expanded_on");
             else if (_expandReadyMonth > 0) _factoryBadgeTxt.text = F("yard_building_short", _expandReadyMonth);
             else if (_expandPreview) _factoryBadgeTxt.text = T("yard_preview");
-            else _factoryBadgeTxt.text = $"Cap {_capacity}";
+            else _factoryBadgeTxt.text = F("yard_cap_fmt", _capacity);
 
             _coldImg.color = _coldReady ? Color.white
                 : (_coldReadyMonth > 0 ? new Color(0.55f, 0.85f, 1f, 0.8f)
@@ -639,18 +669,23 @@ namespace Game.UI
                 if (showTruck)
                 {
                     _truckImages[i].sprite = i < roadTrucks ? _sprTruckRoad : _sprTruckSea;
-                    _truckSlots[i].anchoredPosition = _truckRestPos[i];
+                    if (!_isDispatching)
+                    {
+                        _truckImages[i].color = Color.white;
+                        _truckStatusLabels[i].gameObject.SetActive(false);
+                        _truckSlots[i].anchoredPosition = _truckRestPos[i];
+                    }
                 }
                 _truckSlotBg[i].color = unlocked
                     ? (showTruck ? new Color(0.14f, 0.28f, 0.23f, 0.92f) : new Color(0.10f, 0.19f, 0.16f, 0.65f))
                     : new Color(0.06f, 0.10f, 0.09f, 0.45f);
                 _truckLockLabels[i].gameObject.SetActive(!unlocked);
                 if (!unlocked)
-                    _truckLockLabels[i].text = i < 7 ? T("yard_slot_expand") : T("yard_slot_reserve");
+                    _truckLockLabels[i].text = i < 7 ? $"({i + 1}) {T("yard_slot_expand")}" : T("yard_slot_reserve");
             }
 
-            // Workers carry crate colored to dominant sourcing mix
-            int activeWorkers = _activeContainers == 0 ? 1 : Mathf.Min(WorkerPoolSize, Mathf.Max(2, _activeContainers));
+            // Workers carry crate colored to dominant sourcing mix (0 workers when yard is empty)
+            int activeWorkers = _activeContainers == 0 ? 0 : Mathf.Min(WorkerPoolSize, Mathf.Max(2, _activeContainers));
             for (int i = 0; i < WorkerPoolSize; i++)
             {
                 _workers[i].gameObject.SetActive(i < activeWorkers);
@@ -744,10 +779,43 @@ namespace Game.UI
             _isDispatching = true;
             _dispatchTimer = 0f;
 
+            // Reparent active trucks into non-masked motion layer so they glide toward Customs gate
+            if (_truckMotionLayer != null)
+            {
+                _truckMotionLayer.SetAsLastSibling();
+                _skipOverlay.transform.SetAsLastSibling();
+                _destroyChip.transform.SetAsLastSibling();
+                _pnlChip.transform.SetAsLastSibling();
+                for (int i = 0; i < _activeContainers && i < MaxTruckPool; i++)
+                {
+                    _truckSlots[i].SetParent(_truckMotionLayer, true);
+                    _dispatchStartPos[i] = _truckSlots[i].anchoredPosition;
+                    if (i < _dispatchRejected)
+                    {
+                        _truckImages[i].color = new Color(0.55f, 0.58f, 0.58f, 0.72f);
+                        _truckStatusLabels[i].text = T("yard_truck_rejected");
+                        _truckStatusLabels[i].color = UITheme.TextMuted;
+                        _truckStatusLabels[i].gameObject.SetActive(true);
+                    }
+                    else if (i < _dispatchRejected + _dispatchDestroyed)
+                    {
+                        _truckImages[i].color = new Color(1f, 0.35f, 0.35f, 1f);
+                        _truckStatusLabels[i].text = T("yard_truck_destroyed");
+                        _truckStatusLabels[i].color = UITheme.CrimsonText;
+                        _truckStatusLabels[i].gameObject.SetActive(true);
+                    }
+                    else
+                    {
+                        _truckImages[i].color = Color.white;
+                        _truckStatusLabels[i].gameObject.SetActive(false);
+                    }
+                }
+            }
+
             _skipOverlay.SetActive(true);
             _destroyChip.SetActive(_dispatchDestroyed > 0);
             if (_dispatchDestroyed > 0)
-                _destroyChipTxt.text = $"-{12 * _dispatchDestroyed} PHC";
+                _destroyChipTxt.text = F("yard_destroy_chip_fmt", 12 * _dispatchDestroyed);
 
             string sign = report.Profit >= 0 ? "+" : "";
             string pnlStr = sign + report.Profit.ToString("0.00", CultureInfo.InvariantCulture);
@@ -772,7 +840,16 @@ namespace Game.UI
             _destroyChip.SetActive(false);
             _pnlChip.SetActive(false);
             for (int i = 0; i < MaxTruckPool; i++)
+            {
+                if (_truckSlots[i].parent != _truckSlotBg[i].transform)
+                {
+                    _truckSlots[i].SetParent(_truckSlotBg[i].transform, false);
+                    UIFactory.SetRect(_truckSlots[i].gameObject, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), Vector2.zero, Vector2.zero);
+                }
+                _truckImages[i].color = Color.white;
+                _truckStatusLabels[i].gameObject.SetActive(false);
                 _truckSlots[i].anchoredPosition = _truckRestPos[i];
+            }
 
             var cb = _onDispatchComplete;
             _onDispatchComplete = null;
@@ -806,7 +883,9 @@ namespace Game.UI
                     float cos = Mathf.Cos(_clock * speed + _workerPhase[i]);
                     float normX = 0.5f + 0.45f * wave;
                     float bobY = Mathf.Abs(Mathf.Sin(_clock * speed * 4f + _workerPhase[i])) * 4f;
-                    _workers[i].anchoredPosition = new Vector2(14f + normX * maxPatrolX, bobY);
+                    // Send 1-2 workers to the lower truck row when >5 containers are active
+                    float laneY = (_activeContainers > 5 && i >= 4) ? -22f : 0f;
+                    _workers[i].anchoredPosition = new Vector2(14f + normX * maxPatrolX, laneY + bobY);
                     _workers[i].localScale = new Vector3(cos >= 0f ? 1f : -1f, 1f, 1f);
                     _workers[i].localRotation = Quaternion.Euler(0, 0, Mathf.Sin(_clock * speed * 4f + _workerPhase[i]) * 5f);
                 }
@@ -886,7 +965,7 @@ namespace Game.UI
                 {
                     float shake = Mathf.Sin(t * 28f) * (1f - t) * 5f;
                     for (int i = 0; i < _activeContainers && i < MaxTruckPool; i++)
-                        _truckSlots[i].anchoredPosition = new Vector2(shake, 0f);
+                        _truckSlots[i].anchoredPosition = _dispatchStartPos[i] + new Vector2(shake, 0f);
                 }
                 else
                 {
@@ -895,8 +974,8 @@ namespace Game.UI
                         float xShift;
                         if (i < _dispatchRejected) xShift = -Mathf.Lerp(0f, 36f, ease);
                         else if (i < _dispatchRejected + _dispatchDestroyed) xShift = Mathf.Lerp(0f, 90f, Mathf.Clamp01(ease * 1.4f));
-                        else xShift = Mathf.Lerp(0f, 260f, ease);
-                        _truckSlots[i].anchoredPosition = new Vector2(xShift, 0f);
+                        else xShift = Mathf.Lerp(0f, 380f, ease);
+                        _truckSlots[i].anchoredPosition = _dispatchStartPos[i] + new Vector2(xShift, 0f);
                     }
                 }
 

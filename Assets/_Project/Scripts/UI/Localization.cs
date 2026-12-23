@@ -9,7 +9,35 @@ namespace Game.UI
     // Resources/loc.txt: key|vi|en|zh (UTF-8, không nhận dòng sai số cột, giải mã \\n -> newline thật)
     public static class Localization
     {
-        public static Lang Current = Lang.VI;
+        public const string LangPrefKey = "MuaVang_Lang";
+        public const Lang DefaultLang = Lang.ZH;
+
+        static bool _langLoaded;
+        static Lang _current = DefaultLang;
+
+        public static Lang Current
+        {
+            get
+            {
+                if (!_langLoaded) LoadSavedLang();
+                return _current;
+            }
+            set
+            {
+                _langLoaded = true;
+                _current = Enum.IsDefined(typeof(Lang), value) ? value : DefaultLang;
+                PlayerPrefs.SetInt(LangPrefKey, (int)_current);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static void LoadSavedLang()
+        {
+            _langLoaded = true;
+            int raw = PlayerPrefs.GetInt(LangPrefKey, (int)DefaultLang);
+            _current = Enum.IsDefined(typeof(Lang), raw) ? (Lang)raw : DefaultLang;
+        }
+
         static Dictionary<string, string[]> _table;
 
         public static void Reload() => _table = null;

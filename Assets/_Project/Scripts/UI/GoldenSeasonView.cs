@@ -87,6 +87,7 @@ namespace Game.UI
         // Center Panel (6-row Accordion Menu)
         TextMeshProUGUI _decHeader;
         GameObject _accordionBackdrop;
+        RectTransform _decisionScrollRt;
         readonly AccordionGroup[] _accordions = new AccordionGroup[6];
         int _openAccordionIdx = -1;
 
@@ -148,13 +149,6 @@ namespace Game.UI
             EnsureEventSystem();
             BuildUI();
             ShowStartScreen();
-
-            // Tự mở HelpPopup đúng 1 lần duy nhất khi vào game lần đầu (có checkbox Không tự hiện lại)
-            if (!UIAssets.HelpSeenOnce && !UIAssets.HelpDontShowAgain)
-            {
-                UIAssets.HelpSeenOnce = true;
-                _helpPopup.ShowOnboarding();
-            }
         }
 
         void Update()
@@ -522,13 +516,14 @@ namespace Game.UI
             var p = UIFactory.Panel(parent, "DecisionPanel", UITheme.PanelBg, true);
             UIFactory.SetRect(p, new Vector2(0.295f, 0), new Vector2(0.715f, 1), new Vector2(8, 0), new Vector2(-8, 0));
 
-            // Invisible backdrop inside DecisionPanel to close open accordion on outside click
+            // Invisible full-screen backdrop inside DecisionPanel (child 0, DecisionPanel raised to last sibling of Body)
             _accordionBackdrop = new GameObject("AccordionBackdrop", typeof(RectTransform), typeof(Image), typeof(Button));
             _accordionBackdrop.transform.SetParent(p.transform, false);
             _accordionBackdrop.GetComponent<Image>().color = new Color(0, 0, 0, 0);
             _accordionBackdrop.GetComponent<Button>().onClick.AddListener(CloseAllAccordions);
-            UIFactory.Stretch(_accordionBackdrop);
+            UIFactory.SetRect(_accordionBackdrop, Vector2.zero, Vector2.one, new Vector2(-2400, -1600), new Vector2(2400, 1600));
             _accordionBackdrop.SetActive(false);
+            p.transform.SetAsLastSibling();
 
             _decHeader = UIFactory.Tmp(p.transform, "", 15, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_decHeader.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -38), new Vector2(-18, -10));
@@ -549,6 +544,7 @@ namespace Game.UI
 
             // ScrollRect houses the 6 compact collapsible accordion rows + _predictBox
             var sr = UIFactory.ScrollArea(p.transform, "DecisionScroll", out var content);
+            _decisionScrollRt = sr.GetComponent<RectTransform>();
             content.GetComponent<VerticalLayoutGroup>().spacing = 5f;
             UIFactory.SetRect(sr.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 178), new Vector2(-18, -82));
 
@@ -749,8 +745,11 @@ namespace Game.UI
 
             // Expandable forecast details popover floating cleanly above EstBox
             _estFormulaPopover = UIFactory.Panel(p.transform, "EstFormulaPopover", UITheme.PanelBg, true);
-            UIFactory.SetRect(_estFormulaPopover, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 174), new Vector2(-18, 256));
+            UIFactory.SetRect(_estFormulaPopover, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 174), new Vector2(-18, 276));
             _estFormulaDetailTxt = UIFactory.Tmp(_estFormulaPopover.transform, "", 12, FontStyles.Normal, UITheme.Cyan, TextAlignmentOptions.MidlineLeft, false);
+            _estFormulaDetailTxt.enableAutoSizing = true;
+            _estFormulaDetailTxt.fontSizeMin = 9.5f;
+            _estFormulaDetailTxt.fontSizeMax = 12f;
             _estFormulaDetailTxt.lineSpacing = 6f;
             UIFactory.SetRect(_estFormulaDetailTxt.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 6), new Vector2(-14, -6));
             _estFormulaPopover.SetActive(false);
@@ -820,7 +819,6 @@ namespace Game.UI
             else
             {
                 _openAccordionIdx = idx;
-                if (idx == 1 || idx == 2) { _t1DidSourceRoute = true; RefreshChecklist(); }
                 _accordionBackdrop.SetActive(true);
                 RefreshAccordionChrome();
                 if (_yardStrip != null && idx >= 0 && idx < _accordions.Length)
@@ -1022,6 +1020,13 @@ namespace Game.UI
             _startErrorKey = null;
             _startErrorText.text = "";
             StartSession(_idInput.text, _seedInput.text, _isGradedMode);
+
+            // Tự mở HelpPopup đúng 1 lần sau khi bấm Bắt đầu lần đầu (có checkbox Không tự hiện lại)
+            if (!UIAssets.HelpSeenOnce && !UIAssets.HelpDontShowAgain)
+            {
+                UIAssets.HelpSeenOnce = true;
+                _helpPopup.ShowOnboarding();
+            }
         }
 
         public void StartSession(string studentId, string seed, bool gradedMode)
@@ -1105,17 +1110,18 @@ namespace Game.UI
             _profitHistory.Add((float)_lastReport.TotalProfitAfter);
             _d.Containers = Mathf.Min(_d.Containers, _game.State.MaxContainers);
 
-            RefreshHistoryAndChart();
-
             if (_yardStrip != null && !UIAssets.ReducedMotion)
             {
+                // Hoãn RefreshHistoryAndChart sang sau dispatch để không lộ HUD Tháng 2 giữa hoạt cảnh xuất bãi Tháng 1
                 _yardStrip.PlayDispatchAnimation(_lastReport, closedDecision, () =>
                 {
+                    RefreshHistoryAndChart();
                     _monthReport.Show(_lastReport, closedDecision, _lastPreEstimate, isReviewMode: false, onContinue: OnAfterMonthReport);
                 });
             }
             else
             {
+                RefreshHistoryAndChart();
                 _monthReport.Show(_lastReport, closedDecision, _lastPreEstimate, isReviewMode: false, onContinue: OnAfterMonthReport);
             }
         }
@@ -1218,7 +1224,7 @@ namespace Game.UI
 
             _yardStrip?.RefreshLocalization();
             RefreshChecklist();
-            if (_game != null) RefreshHistoryAndChart();
+            if (_game != null && (_yardStrip == null || !_yardStrip.IsAnimating)) RefreshHistoryAndChart();
             _monthReport?.RefreshLocalization();
             _endGame?.RefreshLocalization();
             _helpPopup?.RefreshLocalization();
@@ -1290,16 +1296,16 @@ namespace Game.UI
 
             if (_lastReport != null && !string.IsNullOrEmpty(_lastReport.EventKey))
             {
-                _eventCard.GetComponent<Image>().color = UITheme.CrimsonBg;
-                _eventTitle.color = UITheme.CrimsonText;
-                _eventTitle.text = "▲ " + F("last_event", _lastReport.Month) + ": " + T(_lastReport.EventKey);
+                _eventCard.GetComponent<Image>().color = UITheme.CardElevated;
+                _eventTitle.color = UITheme.Amber;
+                _eventTitle.text = "● " + F("prev_event_title", _lastReport.Month) + ": " + T(_lastReport.EventKey);
                 _eventDesc.text = T("ev_desc_" + _lastReport.EventKey);
             }
             else if (_lastReport != null)
             {
                 _eventCard.GetComponent<Image>().color = UITheme.CardBg;
                 _eventTitle.color = UITheme.Emerald;
-                _eventTitle.text = "● " + F("last_event", _lastReport.Month) + ": " + T("no_event");
+                _eventTitle.text = "● " + F("prev_event_title", _lastReport.Month) + ": " + T("no_event");
                 _eventDesc.text = "";
             }
             else
@@ -1442,7 +1448,7 @@ namespace Game.UI
             // Sync 6 Accordion summary values
             _accordions[0].SummaryValue.text = $"{_d.Containers} / {s.MaxContainers} · {est.PlannedLoadPercent}%";
             _accordions[1].SummaryValue.text = F("linked_share", lnkPct);
-            _accordions[2].SummaryValue.text = $"{F("road_share", rdPct)} · {100 - rdPct}%";
+            _accordions[2].SummaryValue.text = F("ui_route_summary_fmt", rdPct, 100 - rdPct);
             _accordions[3].SummaryValue.text = T(_d.Testing == TestTiming.AtFarm ? "ui_test_farm_short" : "ui_test_pack_short");
             _accordions[4].SummaryValue.text = forcedConsign
                 ? T("forced_lock_short")
@@ -1455,7 +1461,7 @@ namespace Game.UI
                 : T("acc_capex_none");
 
             // Market effective risk uses est.EstimatedRisk!
-            _mktRisk.text = F("effective_risk", est.EstimatedRisk);
+            _mktRisk.text = F("effective_risk", est.EstimatedRisk * 100.0);
 
             string beText = est.BreakEvenLots >= 0 ? F("break_even_lots", est.BreakEvenLots) : T("est_break_even_none");
             string projDebtFmt = FormatThresholdNumber(est.ProjectedDebt, Balance.DebtLimit);
@@ -1466,10 +1472,19 @@ namespace Game.UI
                 + " · " + beText;
 
             var m = Balance.Calendar[Mathf.Clamp(s.Month - 1, 0, Balance.Months - 1)];
+            int nPlan = Mathf.Clamp(_d.Containers, 0, s.MaxContainers);
+            double lnkFrac = ReplayCodec.Snap(_d.LinkedShare);
+            double rdFrac = ReplayCodec.Snap(_d.RoadShare);
+            double unitBuyEst = m.Buy * (0.98 + 0.04 * lnkFrac);
+            double unitFrtEst = rdFrac * Balance.RoadCost + (1.0 - rdFrac) * Balance.SeaCost;
+            double unitTestEst = _d.Testing == TestTiming.AtFarm ? Balance.FarmTest : Balance.PackTest;
+            double fixedEst = s.Capacity > Balance.BaseCapacity ? Balance.FixedCostExpanded : Balance.FixedCost;
+            double intEst = s.Debt * Balance.Interest;
+            double capexEst = (pickCold ? Balance.ColdCost : 0.0) + (pickExp ? Balance.ExpandCost : 0.0);
             _estFormulaDetailTxt.text =
-                $"{T("price_basis")} · {F("effective_risk", est.EstimatedRisk)}\n" +
-                $"{F("border_est_detail", m.BorderDays + (s.Compliance < Balance.RedLaneCompliance ? 4 : 0))}\n" +
-                $"{T("debt")}: {F("debt_limit_fmt", est.ProjectedDebt)}";
+                F("mr_est_formula_fmt", nPlan, unitBuyEst, unitFrtEst, unitTestEst, fixedEst, intEst, capexEst, est.EstimatedOutflow, T("unit_bil")) + "\n" +
+                $"{F("effective_risk", est.EstimatedRisk * 100.0)} · {F("border_est_detail", m.BorderDays + (s.Compliance < Balance.RedLaneCompliance ? 4 : 0))}\n" +
+                $"{T("debt")}: {F("debt_limit_fmt", est.ProjectedDebt)} · {F("quality_est", est.ProjectedQuality)}";
 
             var warns = new List<string>();
             if (est.LiquidityWarning)
@@ -1484,8 +1499,8 @@ namespace Game.UI
             _closeBtnText.text = F("close_month", s.Month);
             _btnCloseMonth.interactable = !_isSubmitting && s.Outcome == Outcome.Playing;
 
-            // Synchronize every interaction directly to the 7-stage illustrated yard!
-            _yardStrip?.SyncState(s, _d, est, _lastReport?.EventKey);
+            // Synchronize to the 7-stage illustrated yard WITHOUT leaking last month's weather/event alerts during planning
+            _yardStrip?.SyncState(s, _d, est, null);
         }
 
         // WCAG AA: TextPrimary trên EmeraldDark = 4.95:1, TextDark trên Gold = 10.34:1
@@ -1552,6 +1567,8 @@ namespace Game.UI
             if (_t1ChecklistBar == null) return;
             bool show = _game != null && _game.State.Month == 1 && !_t1Dismissed;
             _t1ChecklistBar.SetActive(show);
+            if (_decisionScrollRt != null)
+                _decisionScrollRt.offsetMax = new Vector2(-18, show ? -82 : -42);
             if (!show) return;
             _t1ChkTitle.text = T("t1_chk_title");
             _t1Chk1.text = (_t1DidCont ? "✓ " : "· ") + T("t1_chk_1");
@@ -1571,10 +1588,13 @@ namespace Game.UI
             lbl = UIFactory.Tmp(card.transform, "", 12, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0.56f), new Vector2(0.86f, 1), new Vector2(14, 0), Vector2.zero);
             val = UIFactory.Tmp(card.transform, "0.00", 20, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
+            val.enableAutoSizing = true;
+            val.fontSizeMin = 12f;
+            val.fontSizeMax = 20f;
             UIFactory.SetRect(val.gameObject, new Vector2(0, 0), new Vector2(1, 0.60f), new Vector2(14, 2), new Vector2(-10, 0));
             pulse = val.gameObject.AddComponent<ValuePulse>();
 
-            var tipBtn = UIFactory.Button(card.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 10.5f, () => _helpPopup.OpenAtCard(helpCardIdx, glossaryKey));
+            var tipBtn = UIFactory.Button(card.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 10.5f, () => ShowTooltip(tipKey));
             UIFactory.SetRect(tipBtn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -22), new Vector2(-4, -3));
         }
 

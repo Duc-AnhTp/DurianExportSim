@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
 using Game.Core;
 using TMPro;
 using UnityEngine;
@@ -23,6 +26,7 @@ namespace Game.UI
         TextMeshProUGUI _stats, _diag, _lessons, _reviewHeader, _submitPrompt, _legacyNotice, _replayTitle, _copyBtnTxt, _restartBtnTxt;
         Image _rankCircle;
         TMP_InputField _replayField;
+        Image _replayFieldBg;
         Button _copyBtn, _restartBtn;
         RectTransform _monthBarRoot;
         readonly List<GameObject> _monthButtons = new List<GameObject>();
@@ -121,7 +125,7 @@ namespace Game.UI
             var barGo = new GameObject("MonthReviewBar", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             barGo.transform.SetParent(card.transform, false);
             _monthBarRoot = barGo.GetComponent<RectTransform>();
-            UIFactory.SetRect(barGo, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -534), new Vector2(-32, -494));
+            UIFactory.SetRect(barGo, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -538), new Vector2(-32, -492));
             var mhl = barGo.GetComponent<HorizontalLayoutGroup>();
             mhl.spacing = 6;
             mhl.childAlignment = TextAnchor.MiddleCenter;
@@ -140,6 +144,7 @@ namespace Game.UI
             UIFactory.SetRect(_replayTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -616), new Vector2(-32, -592));
 
             _replayField = UIFactory.Input(card.transform, "ReplayReadOnly", "", readOnly: true, multiLine: true, fontSize: 13f);
+            _replayFieldBg = _replayField.GetComponent<Image>();
             UIFactory.SetRect(_replayField.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -708), new Vector2(-32, -620));
 
             // Bottom buttons strictly below y=-350 (EndSubmissionCard center=0, bottom=-450 -> button at y=[-426,-372], completely clear of MonthReportView.BtnContinue [-328,-276])
@@ -205,8 +210,16 @@ namespace Game.UI
             if (_restartCooldown > 0f)
             {
                 _restartCooldown -= Time.unscaledDeltaTime;
-                if (_restartCooldown <= 0f && _restartBtn != null)
-                    _restartBtn.interactable = true;
+                if (_restartCooldown <= 0f)
+                {
+                    _restartCooldown = 0f;
+                    if (_restartBtn != null) _restartBtn.interactable = true;
+                    if (_restartBtnTxt != null) _restartBtnTxt.text = T("restart");
+                }
+                else if (_restartBtnTxt != null)
+                {
+                    _restartBtnTxt.text = $"{T("restart")} ({_restartCooldown.ToString("0.0", CultureInfo.InvariantCulture)}s)";
+                }
             }
 
             if (_copiedTimer > 0f)
@@ -248,13 +261,31 @@ namespace Game.UI
 
         public void ClickRestartForTest() => RequestRestart();
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        static extern int CopyTextToClipboard(string text);
+#endif
+
         public void CopyReplayCode()
         {
             if (_session == null) return;
             string code = _session.ReplayCode();
 #if UNITY_WEBGL && !UNITY_EDITOR
-            _copyStateKey = "copy_manual";
-            SelectReplayFieldForManualCopy();
+            try
+            {
+                int ok = CopyTextToClipboard(code);
+                if (ok == 1) _copyStateKey = "copied";
+                else
+                {
+                    _copyStateKey = "copy_manual";
+                    SelectReplayFieldForManualCopy();
+                }
+            }
+            catch
+            {
+                _copyStateKey = "copy_manual";
+                SelectReplayFieldForManualCopy();
+            }
 #else
             try
             {
@@ -291,9 +322,10 @@ namespace Game.UI
                 int monthIdx = i;
                 var r = reps[i];
                 Color bg = r.Unsettled ? UITheme.Crimson : (r.Profit >= 0 ? UITheme.EmeraldDark : new Color(0.50f, 0.16f, 0.18f));
-                var btn = UIFactory.Button(_monthBarRoot, $"EndRev_M{r.Month}", F("month_short", r.Month), bg, UITheme.TextPrimary, 12,
+                string sym = r.Unsettled ? "!" : (r.Profit >= 0 ? "+" : "−");
+                var btn = UIFactory.Button(_monthBarRoot, $"EndRev_M{r.Month}", $"{sym}{F("month_short", r.Month)}", bg, UITheme.TextPrimary, 12,
                     () => _onReviewMonth?.Invoke(monthIdx));
-                btn.GetComponent<RectTransform>().sizeDelta = new Vector2(78f, 38f);
+                btn.GetComponent<RectTransform>().sizeDelta = new Vector2(78f, 44f);
                 _monthButtons.Add(btn.gameObject);
             }
         }
@@ -323,8 +355,10 @@ namespace Game.UI
             _title.text = T("end_title");
             _modeBadge.text = T(_isGraded ? "replay_mode_submit" : "replay_mode_draft");
             bool completed = s.Outcome == Outcome.Completed;
-            bool won = completed && s.Profit >= Balance.WinProfitThreshold;
-            bool withinLimits = peakDebt <= Balance.DebtLimit && s.Compliance >= Balance.ComplianceMin;
+            bool profitMet = s.Profit >= Balance.WinProfitThreshold;
+            bool won = completed && profitMet;
+            bool peakOk = peakDebt <= Balance.DebtLimit;
+            bool phcOk = s.Compliance >= Balance.ComplianceMin;
             _outcome.text = string.Format(ic, T("end_stop_month_fmt"), reps.Count, T(s.Outcome.ToString()));
             _outcome.color = completed ? UITheme.Emerald : UITheme.CrimsonText;
 
@@ -333,13 +367,14 @@ namespace Game.UI
             _rankCircle.color = rank == "S" ? UITheme.Gold : rank == "A" ? UITheme.Emerald : rank == "B" ? UITheme.Cyan : rank == "C" ? UITheme.Amber : UITheme.Crimson;
             _rankComment.text = T("rank_" + rank);
 
-            // Checklist 3 conditions
+            // Checklist 3 conditions (profit decoupled from won; peak debt & PHC displayed separately)
             _chk12m.text = (completed ? "✓ " : "X ") + T("end_chk_12m");
             _chk12m.color = completed ? UITheme.Emerald : UITheme.CrimsonText;
-            _chkProfit.text = (won ? "✓ " : "X ") + T("end_chk_profit");
-            _chkProfit.color = won ? UITheme.Emerald : UITheme.CrimsonText;
-            _chkLimits.text = (withinLimits ? "✓ " : "X ") + T("end_chk_limits");
-            _chkLimits.color = withinLimits ? UITheme.Emerald : UITheme.CrimsonText;
+            _chkProfit.text = (profitMet ? "✓ " : "X ") + T("end_chk_profit");
+            _chkProfit.color = profitMet ? UITheme.Emerald : UITheme.CrimsonText;
+            _chkLimits.text = (peakOk ? "✓ " : "X ") + F("end_chk_peak_fmt", GoldenSeasonView.FormatThresholdNumber(peakDebt, Balance.DebtLimit))
+                + "   |   " + (phcOk ? "✓ " : "X ") + F("end_chk_phc_fmt", s.Compliance);
+            _chkLimits.color = (peakOk && phcOk) ? UITheme.Emerald : UITheme.CrimsonText;
 
             var u = T("unit_bil");
             double pThreshold = Math.Abs(s.Profit - Balance.RankSProfit) < 0.01 ? Balance.RankSProfit
@@ -360,22 +395,51 @@ namespace Game.UI
                 + "  |  " + F("end_cold_exp_fmt", coldActiveMonths, expActiveMonths);
 
             var picks = new List<string>(2);
-            if (peakDebt > Balance.DebtLimit * Balance.LiquidityWarnRatio) picks.Add(F("lesson_cash", peakMonth));
-            if (totDes > 0 && picks.Count < 2) picks.Add(T("lesson_phc"));
-            if (s.ColdStorageReadyMonth > 0 && picks.Count < 2) picks.Add(T("lesson_cold"));
-            if (s.ExpandReadyMonth > 0 && picks.Count < 2) picks.Add(T("lesson_expand"));
-            if (picks.Count < 2) picks.Add(T("lesson_next"));
+            if (won)
+            {
+                if (coldActiveMonths > 0 && picks.Count < 2) picks.Add(T("lesson_cold"));
+                if (expActiveMonths > 0 && picks.Count < 2) picks.Add(T("lesson_expand"));
+                if (picks.Count == 0) picks.Add(T("end_why_win_fallback"));
+                if (picks.Count < 2) picks.Add(T("lesson_next"));
+            }
+            else
+            {
+                if (!peakOk) picks.Add(F("end_reason_bankrupt", peakMonth));
+                if (!phcOk && picks.Count < 2) picks.Add(T("end_reason_revoked"));
+                if (peakDebt > Balance.DebtLimit * Balance.LiquidityWarnRatio && picks.Count < 2) picks.Add(F("lesson_cash", peakMonth));
+                if (totDes > 0 && picks.Count < 2) picks.Add(T("lesson_phc"));
+                if (completed && s.Receivables > 0.01 && picks.Count < 2) picks.Add(T("lesson_pay"));
+                if (coldActiveMonths > 0 && picks.Count < 2) picks.Add(T("lesson_cold"));
+                if (expActiveMonths > 0 && picks.Count < 2) picks.Add(T("lesson_expand"));
+                if (picks.Count < 2) picks.Add(T("lesson_next"));
+            }
             _lessons.text = $"{T(won ? "end_why_win" : "end_why_loss")}: ● {picks[0]}" + (picks.Count > 1 ? $"\n● {picks[1]}" : "");
 
             _reviewHeader.text = T("end_review_months");
             RebuildMonthReviewBar(reps);
 
-            _submitPrompt.text = T("submit");
-            _legacyNotice.text = T("legacy_code_notice");
-            _replayTitle.text = T("replay_title");
+            if (_isGraded)
+            {
+                _submitPrompt.text = T("submit");
+                _submitPrompt.color = UITheme.TextPrimary;
+                _legacyNotice.gameObject.SetActive(true);
+                _legacyNotice.text = T("legacy_code_notice");
+                _replayTitle.text = T("replay_title");
+                if (_replayFieldBg != null) _replayFieldBg.color = UITheme.BgDeep;
+            }
+            else
+            {
+                _submitPrompt.text = T("end_practice_notice");
+                _submitPrompt.color = UITheme.Amber;
+                _legacyNotice.gameObject.SetActive(false);
+                _replayTitle.text = T("replay_mode_draft") + " — " + T("replay_title");
+                if (_replayFieldBg != null) _replayFieldBg.color = new Color(0.22f, 0.16f, 0.08f, 0.95f);
+            }
             _replayField.text = _session.ReplayCode();
             _copyBtnTxt.text = T(_copyStateKey);
-            _restartBtnTxt.text = T("restart");
+            _restartBtnTxt.text = _restartCooldown > 0f
+                ? $"{T("restart")} ({_restartCooldown.ToString("0.0", ic)}s)"
+                : T("restart");
 
             _confirmTitle.text = T("end_confirm_restart_title");
             _confirmBody.text = T("end_confirm_restart_body");

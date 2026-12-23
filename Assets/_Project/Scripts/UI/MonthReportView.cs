@@ -28,6 +28,7 @@ namespace Game.UI
         // 7-stage mini pipeline
         readonly TextMeshProUGUI[] _pipeLabels = new TextMeshProUGUI[7];
         readonly Image[] _pipeBorders = new Image[7];
+        Image _pipe7Icon;
 
         // Overview tab
         TextMeshProUGUI _summaryText, _whyText, _estVsActText, _ledgerText, _lessonText;
@@ -35,7 +36,9 @@ namespace Game.UI
 
         // Formula tab (click-to-expand nested breakdown)
         TextMeshProUGUI _formulaHintTxt, _kpiDeltaText;
+        RectTransform _formulaContentRt;
         readonly List<FormulaSection> _formulaSections = new List<FormulaSection>();
+        readonly string[] _formulaTitleKeys = new string[8];
         int _expandedFormulaIdx = -1;
         bool _showingFormulas;
 
@@ -62,10 +65,11 @@ namespace Game.UI
             public GameObject RowGo;
             public TextMeshProUGUI Label;
             public Image Fill;
-            public SmoothBar Smooth;
+            public RectTransform FillRt;
             public TextMeshProUGUI Value;
             public double TargetAmount;
-            public float TargetNorm;
+            public float StartX;
+            public float EndX;
             public bool Positive;
             public bool Revealed;
         }
@@ -128,6 +132,7 @@ namespace Game.UI
                 UIFactory.SetRect(pIn, Vector2.zero, Vector2.one, new Vector2(1.5f, 1.5f), new Vector2(-1.5f, -1.5f));
                 var ico = UIAssets.CreateArtImage(pIn.transform, "Icon", pipeArt[i], true);
                 UIFactory.SetRect(ico.gameObject, new Vector2(0, 0.14f), new Vector2(0, 0.86f), new Vector2(6, 0), new Vector2(30, 0));
+                if (i == 6) _pipe7Icon = ico;
                 var txt = UIFactory.Tmp(pIn.transform, "", 11, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
                 txt.enableAutoSizing = true;
                 txt.fontSizeMin = 8.5f;
@@ -211,6 +216,7 @@ namespace Game.UI
 
             // Formula Breakdown scroll area (click-to-expand equations)
             var fmSr = UIFactory.ScrollArea(card.transform, "FormulaScroll", out var fmContent);
+            _formulaContentRt = fmContent;
             _formulaPanel = fmSr.gameObject;
             UIFactory.SetRect(_formulaPanel, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 86), new Vector2(-26, -186));
 
@@ -255,8 +261,8 @@ namespace Game.UI
             var stRt = _stampGo.GetComponent<RectTransform>();
             stRt.anchorMin = new Vector2(1, 1);
             stRt.anchorMax = new Vector2(1, 1);
-            stRt.offsetMin = new Vector2(-194, -44);
-            stRt.offsetMax = new Vector2(-12, -10);
+            stRt.offsetMin = new Vector2(-204, -48);
+            stRt.offsetMax = new Vector2(-18, -14);
             stRt.localRotation = Quaternion.Euler(0, 0, -6f);
             _stampGo.SetActive(false);
 
@@ -276,9 +282,11 @@ namespace Game.UI
             var track = UIFactory.Panel(go.transform, "Track", UITheme.BgDeep, true);
             UIFactory.SetRect(track, new Vector2(0.25f, 0.15f), new Vector2(0.81f, 0.85f), Vector2.zero, Vector2.zero);
 
-            var fillGo = UIFactory.Panel(track.transform, "Fill", UITheme.Emerald, true);
+            var fillGo = UIFactory.Panel(track.transform, "Fill", UITheme.Emerald, false);
+            var fillImg = fillGo.GetComponent<Image>();
+            fillImg.sprite = null; // Crisp square bars for cumulative waterfall alignment
+            var fillRt = fillGo.GetComponent<RectTransform>();
             UIFactory.Stretch(fillGo);
-            var smooth = fillGo.AddComponent<SmoothBar>();
 
             var val = UIFactory.Tmp(go.transform, "", 12, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineRight, false);
             UIFactory.SetRect(val.gameObject, new Vector2(0.82f, 0), new Vector2(1, 1), Vector2.zero, Vector2.zero);
@@ -287,8 +295,8 @@ namespace Game.UI
             {
                 RowGo = go,
                 Label = lbl,
-                Fill = fillGo.GetComponent<Image>(),
-                Smooth = smooth,
+                Fill = fillImg,
+                FillRt = fillRt,
                 Value = val
             };
         }
@@ -319,9 +327,18 @@ namespace Game.UI
             UIFactory.SetRect(eq.gameObject, new Vector2(0.36f, 0), new Vector2(1, 1), new Vector2(4, 0), new Vector2(-10, 0));
 
             var noteBox = UIFactory.Panel(wrap.transform, "NoteBox", UITheme.BgDeep, true);
-            noteBox.AddComponent<LayoutElement>().minHeight = 32f;
+            var noteLe = noteBox.AddComponent<LayoutElement>();
+            noteLe.minHeight = 54f;
+            var noteVlg = noteBox.AddComponent<VerticalLayoutGroup>();
+            noteVlg.padding = new RectOffset(10, 10, 8, 8);
+            noteVlg.childControlWidth = true;
+            noteVlg.childControlHeight = true;
+            noteVlg.childForceExpandWidth = true;
+            noteVlg.childForceExpandHeight = false;
+            var noteCsf = noteBox.AddComponent<ContentSizeFitter>();
+            noteCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var note = UIFactory.Tmp(noteBox.transform, "", 12, FontStyles.Italic, UITheme.Cyan, TextAlignmentOptions.MidlineLeft, false);
-            UIFactory.SetRect(note.gameObject, Vector2.zero, Vector2.one, new Vector2(10, 4), new Vector2(-10, -4));
+            note.enableWordWrapping = true;
             noteBox.SetActive(false);
 
             return new FormulaSection
@@ -348,7 +365,14 @@ namespace Game.UI
         void RefreshFormulaExpandStates()
         {
             for (int i = 0; i < _formulaSections.Count; i++)
-                _formulaSections[i].NoteBox.SetActive(i == _expandedFormulaIdx);
+            {
+                bool open = i == _expandedFormulaIdx;
+                _formulaSections[i].NoteBox.SetActive(open);
+                if (!string.IsNullOrEmpty(_formulaTitleKeys[i]))
+                    _formulaSections[i].Title.text = (open ? "▼ " : "▶ ") + T(_formulaTitleKeys[i]);
+            }
+            if (_formulaContentRt != null && _formulaPanel != null && _formulaPanel.activeInHierarchy)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_formulaContentRt);
         }
 
         public void Show(MonthReportSnapshot report, Decision decision, bool isReviewMode, Action onContinue) =>
@@ -402,10 +426,17 @@ namespace Game.UI
                 for (int i = 0; i < _wfRows.Count; i++)
                 {
                     _wfRows[i].Revealed = false;
-                    _wfRows[i].Smooth.SetTarget(0f, instant: true);
+                    ApplyWaterfallFill(_wfRows[i], 0f);
                     _wfRows[i].Value.text = "0.00";
                 }
             }
+        }
+
+        static void ApplyWaterfallFill(WaterfallRow row, float progress)
+        {
+            if (row.FillRt == null) return;
+            row.FillRt.anchorMin = new Vector2(row.StartX, 0f);
+            row.FillRt.anchorMax = new Vector2(Mathf.Lerp(row.StartX, row.EndX, Mathf.Clamp01(progress)), 1f);
         }
 
         public void CompleteWaterfallInstant()
@@ -415,7 +446,7 @@ namespace Game.UI
             {
                 var row = _wfRows[i];
                 row.Revealed = true;
-                row.Smooth.SetTarget(row.TargetNorm, instant: true);
+                ApplyWaterfallFill(row, 1f);
                 string s = row.TargetAmount.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
                 row.Value.text = s;
             }
@@ -455,7 +486,7 @@ namespace Game.UI
                     {
                         var row = _wfRows[i];
                         float rowT = Mathf.Clamp01((_wfAnimTimer - rowStart) / 0.22f);
-                        row.Smooth.SetTarget(row.TargetNorm * rowT, instant: true);
+                        ApplyWaterfallFill(row, rowT);
                         double shown = row.TargetAmount * rowT;
                         row.Value.text = shown.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
                         if (rowT >= 1f) allDone++;
@@ -497,13 +528,14 @@ namespace Game.UI
             _tabOverviewTxt.text = T("mr_tab_overview");
             _tabFormulaTxt.text = T("mr_tab_formula");
 
-            // Diagonal outcome stamp text & color
+            // Diagonal outcome stamp text & color (amber/neutral on cleared loss month)
             string stampKey = r.Unsettled ? "stamp_bankrupt"
                 : r.Destroyed > 0 ? "stamp_destroyed"
                 : b.WasRedLane ? "stamp_redlane"
+                : r.Profit < 0 ? "stamp_cleared_loss"
                 : "stamp_cleared";
             Color stampCol = r.Unsettled || r.Destroyed > 0 ? UITheme.Crimson
-                : b.WasRedLane ? UITheme.Amber
+                : (b.WasRedLane || r.Profit < 0) ? UITheme.Amber
                 : UITheme.Emerald;
             _stampTxt.text = T(stampKey);
             _stampTxt.color = stampCol == UITheme.Crimson ? UITheme.CrimsonText : stampCol;
@@ -515,7 +547,7 @@ namespace Game.UI
             string payShort = b.PaymentConsignment ? T("ui_pay_consign_short") : T("ui_pay_now_short");
             int lnkPct = Mathf.RoundToInt((float)b.LinkedShareUsed * 100f);
             int rdPct = Mathf.RoundToInt((float)b.RoadShareUsed * 100f);
-            string resShort = r.Unsettled ? "UNSET" : $"{r.Profit.ToString("+0.00;-0.00;0.00", ic)}";
+            string resShort = r.Unsettled ? T("mr_pipe_unset") : $"{r.Profit.ToString("+0.00;-0.00;0.00", ic)}";
             _pipeLabels[0].text = F("mr_pipe_s1", b.ContainersOrdered);
             _pipeLabels[1].text = F("mr_pipe_s2", lnkPct);
             _pipeLabels[2].text = F("mr_pipe_s3", testShort);
@@ -524,7 +556,9 @@ namespace Game.UI
             _pipeLabels[5].text = F("mr_pipe_s6", payShort);
             _pipeLabels[6].text = F("mr_pipe_s7", resShort);
             _pipeBorders[4].color = r.Destroyed > 0 ? UITheme.Crimson : UITheme.EmeraldDark;
-            _pipeBorders[6].color = r.Profit >= 0 ? UITheme.Emerald : UITheme.Crimson;
+            _pipeBorders[6].color = (!r.Unsettled && r.Profit >= 0) ? UITheme.Emerald : UITheme.Crimson;
+            if (_pipe7Icon != null)
+                _pipe7Icon.sprite = UIAssets.GetArt((!r.Unsettled && r.Profit >= 0) ? "icon_coin" : "icon_warning");
 
             // Event banner
             bool hasEv = !string.IsNullOrEmpty(r.EventKey);
@@ -553,19 +587,42 @@ namespace Game.UI
             if (b.ColdStorageActive && causes.Count < 3) causes.Add(T("mr_diag_cold"));
             _whyText.text = T("mr_why_title") + "\n● " + string.Join("\n● ", causes);
 
-            // Waterfall bars (using 100% Breakdown values!)
-            double maxScale = Math.Max(0.5, Math.Max(r.Revenue, r.Costs + 0.5 * r.Capex));
-            maxScale = Math.Max(maxScale, Math.Abs(r.Profit));
-            SetWf(0, "mr_wf_export", r.ExportSales, UITheme.Emerald, maxScale, true);
-            SetWf(1, "mr_wf_salvage", r.SalvageRecovery, UITheme.Cyan, maxScale, true);
-            SetWf(2, "mr_wf_offgrade", r.OffGradeRevenue, new Color(0.20f, 0.80f, 0.65f), maxScale, true);
-            SetWf(3, "mr_wf_goods", -b.GoodsCost, UITheme.Crimson, maxScale, false);
-            SetWf(4, "mr_wf_test", -b.TestCost, UITheme.Amber, maxScale, false);
-            SetWf(5, "mr_wf_transport", -b.TransportCost, new Color(0.95f, 0.45f, 0.30f), maxScale, false);
-            SetWf(6, "mr_wf_fixed", -b.FixedCost, UITheme.TextMuted, maxScale, false);
-            SetWf(7, "mr_wf_interest", -r.Interest, UITheme.CrimsonText, maxScale, false);
-            SetWf(8, "mr_wf_capex", -0.5 * r.Capex, UITheme.Amber, maxScale, false);
-            SetWf(9, "mr_wf_total", r.Profit, r.Profit >= 0 ? UITheme.Gold : UITheme.Crimson, maxScale, r.Profit >= 0);
+            // Cumulative waterfall bars (100% from Breakdown values, anchorMin.x..anchorMax.x)
+            double[] wfAmounts =
+            {
+                r.ExportSales, r.SalvageRecovery, r.OffGradeRevenue,
+                -b.GoodsCost, -b.TestCost, -b.TransportCost,
+                -b.FixedCost, -r.Interest, -0.5 * r.Capex,
+                r.Profit
+            };
+            double run = 0, minRun = 0, maxRun = 0.5;
+            var segStarts = new double[10];
+            var segEnds = new double[10];
+            for (int i = 0; i < 9; i++)
+            {
+                segStarts[i] = run;
+                run += wfAmounts[i];
+                segEnds[i] = run;
+                if (run < minRun) minRun = run;
+                if (run > maxRun) maxRun = run;
+            }
+            segStarts[9] = 0;
+            segEnds[9] = r.Profit;
+            if (r.Profit < minRun) minRun = r.Profit;
+            if (r.Profit > maxRun) maxRun = r.Profit;
+            double span = Math.Max(0.5, maxRun - minRun);
+            float MapX(double v) => (float)Math.Max(0.0, Math.Min(1.0, (v - minRun) / span));
+
+            SetWf(0, "mr_wf_export", wfAmounts[0], UITheme.Emerald, MapX(Math.Min(segStarts[0], segEnds[0])), MapX(Math.Max(segStarts[0], segEnds[0])), true);
+            SetWf(1, "mr_wf_salvage", wfAmounts[1], UITheme.Cyan, MapX(Math.Min(segStarts[1], segEnds[1])), MapX(Math.Max(segStarts[1], segEnds[1])), true);
+            SetWf(2, "mr_wf_offgrade", wfAmounts[2], new Color(0.20f, 0.80f, 0.65f), MapX(Math.Min(segStarts[2], segEnds[2])), MapX(Math.Max(segStarts[2], segEnds[2])), true);
+            SetWf(3, "mr_wf_goods", wfAmounts[3], UITheme.Crimson, MapX(Math.Min(segStarts[3], segEnds[3])), MapX(Math.Max(segStarts[3], segEnds[3])), false);
+            SetWf(4, "mr_wf_test", wfAmounts[4], UITheme.Amber, MapX(Math.Min(segStarts[4], segEnds[4])), MapX(Math.Max(segStarts[4], segEnds[4])), false);
+            SetWf(5, "mr_wf_transport", wfAmounts[5], new Color(0.95f, 0.45f, 0.30f), MapX(Math.Min(segStarts[5], segEnds[5])), MapX(Math.Max(segStarts[5], segEnds[5])), false);
+            SetWf(6, "mr_wf_fixed", wfAmounts[6], UITheme.TextMuted, MapX(Math.Min(segStarts[6], segEnds[6])), MapX(Math.Max(segStarts[6], segEnds[6])), false);
+            SetWf(7, "mr_wf_interest", wfAmounts[7], UITheme.CrimsonText, MapX(Math.Min(segStarts[7], segEnds[7])), MapX(Math.Max(segStarts[7], segEnds[7])), false);
+            SetWf(8, "mr_wf_capex", wfAmounts[8], UITheme.Amber, MapX(Math.Min(segStarts[8], segEnds[8])), MapX(Math.Max(segStarts[8], segEnds[8])), false);
+            SetWf(9, "mr_wf_total", wfAmounts[9], r.Profit >= 0 ? UITheme.Gold : UITheme.Crimson, MapX(Math.Min(segStarts[9], segEnds[9])), MapX(Math.Max(segStarts[9], segEnds[9])), r.Profit >= 0);
 
             // Summary
             DelayDisplayText = r.Accepted > 0
@@ -587,13 +644,33 @@ namespace Game.UI
             }
             _summaryText.text = sum.ToString();
 
-            // Forecast vs Actual
+            // Forecast vs Actual (color-coded with variance reason)
             if (_preEstimate != null)
             {
                 double actualOutflow = r.Costs + r.Capex;
                 double diff = actualOutflow - _preEstimate.EstimatedOutflow;
                 string diffStr = diff.ToString("+0.00;-0.00;0.00", ic);
-                _estVsActText.text = F("mr_est_vs_act", _preEstimate.EstimatedOutflow, actualOutflow, diffStr);
+                string reason;
+                Color evaCol;
+                if (Math.Abs(diff) < 0.005)
+                {
+                    evaCol = UITheme.Emerald;
+                    reason = T("mr_eva_match");
+                }
+                else if (diff > 0)
+                {
+                    evaCol = UITheme.CrimsonText;
+                    string src = hasEv ? T(r.EventKey) : (r.Unsettled ? T("unsettled") : T("ledger_cost"));
+                    reason = F("mr_eva_over", src);
+                }
+                else
+                {
+                    evaCol = UITheme.Emerald;
+                    string src = r.Rejected > 0 ? $"{T("rejected")}: {r.Rejected}" : (r.Destroyed > 0 ? $"{T("destroyed")}: {r.Destroyed}" : T("accepted"));
+                    reason = F("mr_eva_under", src);
+                }
+                _estVsActText.color = evaCol;
+                _estVsActText.text = F("mr_est_vs_act", _preEstimate.EstimatedOutflow, actualOutflow, diffStr) + " — " + reason;
                 _estVsActText.transform.parent.gameObject.SetActive(true);
             }
             else
@@ -617,12 +694,15 @@ namespace Game.UI
             _formulaHintTxt.text = T("mr_expand_hint");
             SetFormula(0, "mr_formula_buy", F("fmt_formula_buy_val", b.BaseBuyPrice, b.EventBuyMult, b.LinkedFactor, b.BuyPrice), "note_buy");
             SetFormula(1, "mr_formula_sell", F("fmt_formula_sell_val", b.BaseSellPrice, b.EventSellMult, b.PayModifier, r.QualityAfter, b.SellPrice), "note_sell");
-            SetFormula(2, "mr_formula_rev", F("fmt_formula_rev_val", r.ExportSales, r.SalvageRecovery, b.SalvageRate, r.OffGradeRevenue, r.Revenue), "note_rev");
+            SetFormula(2, "mr_formula_rev", F("fmt_formula_rev_val", r.ExportSales, r.SalvageRecovery, Math.Round(b.SalvageRate * 100.0), r.OffGradeRevenue, r.Revenue), "note_rev");
             SetFormula(3, "mr_formula_cost", F("fmt_formula_cost_val", b.GoodsCost, b.TestCost, b.TransportCost, b.FixedCost, r.Interest, r.Costs), "note_cost");
             SetFormula(4, "mr_formula_pnl", F("fmt_formula_pnl_val", r.Revenue, r.Costs, r.Capex, r.Profit), "note_pnl");
-            SetFormula(5, "mr_formula_risk", F("fmt_formula_risk_val", b.CadmiumRisk, b.YellowORisk, b.EffectiveRisk), "note_risk");
-            SetFormula(6, "mr_formula_delay", F("fmt_formula_delay_val", b.RoadDelayDays, b.RoadLoss, b.SeaDelayDays, b.SeaLoss, r.DelayDaysExact), "note_delay");
-            SetFormula(7, "mr_formula_bridge", $"{Fmt(r.OpeningCash)} + {Fmt(r.PriorReceivablesCollected)} − {Fmt(r.Costs)} − {Fmt(r.Capex)} + {Fmt(r.NewDebt)} + {Fmt(r.CollectedThisMonth)} − {Fmt(r.Repaid)} = {Fmt(r.CashAfter)}", "note_bridge");
+            SetFormula(5, "mr_formula_risk", F("fmt_formula_risk_val", b.CadmiumRisk * 100.0, b.YellowORisk * 100.0, b.EffectiveRisk * 100.0), "note_risk");
+            string delayFormula = b.ContainersOrdered == 0
+                ? F("mr_formula_delay_none", r.QualityAfter)
+                : F("fmt_formula_delay_val", b.RoadDelayDays, b.RoadLoss, b.SeaDelayDays, b.SeaLoss, r.DelayDaysExact, r.QualityAfter);
+            SetFormula(6, "mr_formula_delay", delayFormula, "note_delay");
+            SetFormula(7, "mr_formula_bridge", F("fmt_formula_bridge_val", Fmt(r.OpeningCash), Fmt(r.PriorReceivablesCollected), Fmt(r.Costs), Fmt(r.Capex), Fmt(r.NewDebt), Fmt(r.CollectedThisMonth), Fmt(r.Repaid), Fmt(r.CashAfter)), "note_bridge");
             RefreshFormulaExpandStates();
 
             // KPI Before -> After
@@ -649,16 +729,21 @@ namespace Game.UI
             _continueBtnTxt.text = _isReviewMode ? T("btn_close_short") : T("next");
         }
 
-        void SetWf(int idx, string labelKey, double amount, Color col, double maxScale, bool positive)
+        void SetWf(int idx, string labelKey, double amount, Color col, float startX, float endX, bool positive)
         {
             var row = _wfRows[idx];
             row.Label.text = T(labelKey);
-            float norm = (float)Math.Min(1.0, Math.Abs(amount) / Math.Max(0.01, maxScale));
+            if (Math.Abs(amount) > 0.001 && endX - startX < 0.008f)
+            {
+                endX = Mathf.Min(1f, startX + 0.008f);
+                if (endX - startX < 0.008f) startX = Mathf.Max(0f, endX - 0.008f);
+            }
             row.TargetAmount = amount;
-            row.TargetNorm = norm;
+            row.StartX = startX;
+            row.EndX = endX;
             row.Positive = positive;
             row.Fill.color = col;
-            row.Smooth.SetTarget(norm, instant: UIAssets.ReducedMotion || !_wfAnimating);
+            ApplyWaterfallFill(row, (UIAssets.ReducedMotion || !_wfAnimating) ? 1f : 0f);
             string s = amount.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
             row.Value.text = s;
             row.Value.color = Math.Abs(amount) < 0.005 ? UITheme.TextMuted : (positive ? UITheme.Emerald : UITheme.CrimsonText);
@@ -666,8 +751,9 @@ namespace Game.UI
 
         void SetFormula(int idx, string titleKey, string eqText, string noteKey)
         {
+            _formulaTitleKeys[idx] = titleKey;
             var sec = _formulaSections[idx];
-            sec.Title.text = "v " + T(titleKey);
+            sec.Title.text = (idx == _expandedFormulaIdx ? "▼ " : "▶ ") + T(titleKey);
             sec.Equation.text = eqText;
             sec.Note.text = T(noteKey);
         }

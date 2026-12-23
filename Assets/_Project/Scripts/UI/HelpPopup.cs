@@ -28,6 +28,11 @@ namespace Game.UI
             "stage_3_transport", "stage_4_customs", "stage_5_payment"
         };
 
+        static readonly string[] DefaultGlossaryKeys =
+        {
+            "replay", "phc", "overload", "offgrade", "redlane", "consign"
+        };
+
         GameObject _root;
         RectTransform _cardRt;
         CanvasGroup _rootGroup;
@@ -155,31 +160,39 @@ namespace Game.UI
             dhl.childControlHeight = false;
             for (int i = 0; i < _dots.Length; i++)
             {
-                var dotGo = new GameObject($"Dot_{i}", typeof(RectTransform), typeof(Image));
+                int captured = i;
+                var dotGo = new GameObject($"Dot_{i}", typeof(RectTransform), typeof(Image), typeof(Button));
                 dotGo.transform.SetParent(dotsRow.transform, false);
-                dotGo.GetComponent<RectTransform>().sizeDelta = new Vector2(12, 12);
+                dotGo.GetComponent<RectTransform>().sizeDelta = new Vector2(14, 14);
                 var img = dotGo.GetComponent<Image>();
                 img.sprite = UITheme.CircleSprite();
                 img.color = UITheme.BorderSubtle;
+                img.raycastTarget = true;
+                var dotBtn = dotGo.GetComponent<Button>();
+                dotBtn.targetGraphic = img;
+                dotBtn.transition = Selectable.Transition.ColorTint;
+                dotBtn.onClick.AddListener(() => GoToCard(captured, captured >= _index ? 1f : -1f));
                 _dots[i] = img;
             }
 
-            // "Don't show again" toggle
+            // "Don't show again" toggle (high contrast #1D3830 fill + bright border > 5:1)
             var togGo = new GameObject("DontShowToggle", typeof(RectTransform), typeof(Toggle));
             togGo.transform.SetParent(card.transform, false);
             UIFactory.SetRect(togGo, new Vector2(0, 0), new Vector2(0.45f, 0), new Vector2(28, 78), new Vector2(0, 108));
-            var boxBg = UIFactory.Panel(togGo.transform, "Box", UITheme.BgDeep, true);
-            UIFactory.SetRect(boxBg, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, -10), new Vector2(20, 10));
+            var boxBorder = UIFactory.Panel(togGo.transform, "BoxBorder", UITheme.Gold, true);
+            UIFactory.SetRect(boxBorder, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, -11), new Vector2(22, 11));
+            var boxBg = UIFactory.Panel(boxBorder.transform, "Box", new Color32(0x1D, 0x38, 0x30, 0xFF), true);
+            UIFactory.SetRect(boxBg, Vector2.zero, Vector2.one, new Vector2(2, 2), new Vector2(-2, -2));
             var check = UIFactory.Panel(boxBg.transform, "Check", UITheme.Gold, true);
-            UIFactory.SetRect(check, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
+            UIFactory.SetRect(check, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));
             _dontShowToggle = togGo.GetComponent<Toggle>();
             _dontShowToggle.targetGraphic = boxBg.GetComponent<Image>();
             _dontShowToggle.graphic = check.GetComponent<Image>();
             _dontShowToggle.isOn = UIAssets.HelpDontShowAgain;
             _dontShowToggle.onValueChanged.AddListener(v => UIAssets.HelpDontShowAgain = v);
 
-            _dontShowTxt = UIFactory.Tmp(togGo.transform, "", 12.5f, FontStyles.Normal, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
-            UIFactory.SetRect(_dontShowTxt.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(28, 0), Vector2.zero);
+            _dontShowTxt = UIFactory.Tmp(togGo.transform, "", 12.5f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
+            UIFactory.SetRect(_dontShowTxt.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 0), Vector2.zero);
 
             _skipBtn = UIFactory.Button(card.transform, "BtnSkip", "", UITheme.CardElevated, UITheme.TextPrimary, 15, CloseDone);
             _skipTxt = _skipBtn.GetComponentInChildren<TextMeshProUGUI>();
@@ -207,6 +220,7 @@ namespace Game.UI
         void GoToCard(int nextIdx, float dir)
         {
             _index = Mathf.Clamp(nextIdx, 0, TitleKeys.Length - 1);
+            _activeGlossaryKey = DefaultGlossaryKeys[_index];
             _slideDir = dir;
             if (!UIAssets.ReducedMotion)
             {
@@ -255,7 +269,7 @@ namespace Game.UI
         public void OpenAtCard(int cardIndex, string glossaryKey = null, Action onDone = null)
         {
             _index = Mathf.Clamp(cardIndex, 0, TitleKeys.Length - 1);
-            _activeGlossaryKey = string.IsNullOrEmpty(glossaryKey) ? "phc" : glossaryKey;
+            _activeGlossaryKey = string.IsNullOrEmpty(glossaryKey) ? DefaultGlossaryKeys[_index] : glossaryKey;
             _sliding = false;
             _onDone = onDone;
             _previousSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
