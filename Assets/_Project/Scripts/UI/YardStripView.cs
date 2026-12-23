@@ -489,8 +489,10 @@ namespace Game.UI
             var skipBtn = _skipOverlay.AddComponent<Button>();
             skipBtn.transition = Selectable.Transition.None;
             skipBtn.onClick.AddListener(SkipAnimation);
-            _skipHintTxt = UIFactory.Tmp(_skipOverlay.transform, "", 11, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.BottomRight, false);
-            UIFactory.SetRect(_skipHintTxt.gameObject, new Vector2(0.7f, 0), new Vector2(1, 0), new Vector2(0, 6), new Vector2(-14, 24));
+            var skipPill = UIFactory.Panel(_skipOverlay.transform, "SkipHintPill", new Color(0.04f, 0.09f, 0.07f, 0.92f), true);
+            UIFactory.SetRect(skipPill, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-88, -28), new Vector2(88, -4));
+            _skipHintTxt = UIFactory.Tmp(skipPill.transform, "", 11, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            UIFactory.Stretch(_skipHintTxt.gameObject);
             _skipOverlay.SetActive(false);
 
             // Destroyed -12 PHC floating chip
@@ -643,7 +645,8 @@ namespace Game.UI
                     ? (showTruck ? new Color(0.14f, 0.28f, 0.23f, 0.92f) : new Color(0.10f, 0.19f, 0.16f, 0.65f))
                     : new Color(0.06f, 0.10f, 0.09f, 0.45f);
                 _truckLockLabels[i].gameObject.SetActive(!unlocked);
-                if (!unlocked) _truckLockLabels[i].text = T("yard_locked_slot");
+                if (!unlocked)
+                    _truckLockLabels[i].text = i < 7 ? T("yard_slot_expand") : T("yard_slot_reserve");
             }
 
             // Workers carry crate colored to dominant sourcing mix
@@ -791,9 +794,11 @@ namespace Game.UI
 
             if (!UIAssets.ReducedMotion)
             {
-                // Animate workers bobbing/flipping/tilting (faster when Overload)
+                // Animate workers bobbing/flipping/tilting (patrol strictly within ordered trucks 0..n-1)
                 float speed = _isOverload ? 2.4f : 1.15f;
                 float yardW = _yardArea != null && _yardArea.rect.width > 40f ? _yardArea.rect.width - 36f : 320f;
+                int patrolCols = Mathf.Clamp(_activeContainers, 1, 5);
+                float maxPatrolX = Mathf.Max(28f, yardW * (patrolCols / 5f) - 18f);
                 for (int i = 0; i < WorkerPoolSize; i++)
                 {
                     if (!_workers[i].gameObject.activeSelf) continue;
@@ -801,7 +806,7 @@ namespace Game.UI
                     float cos = Mathf.Cos(_clock * speed + _workerPhase[i]);
                     float normX = 0.5f + 0.45f * wave;
                     float bobY = Mathf.Abs(Mathf.Sin(_clock * speed * 4f + _workerPhase[i])) * 4f;
-                    _workers[i].anchoredPosition = new Vector2(18f + normX * yardW, bobY);
+                    _workers[i].anchoredPosition = new Vector2(14f + normX * maxPatrolX, bobY);
                     _workers[i].localScale = new Vector3(cos >= 0f ? 1f : -1f, 1f, 1f);
                     _workers[i].localRotation = Quaternion.Euler(0, 0, Mathf.Sin(_clock * speed * 4f + _workerPhase[i]) * 5f);
                 }

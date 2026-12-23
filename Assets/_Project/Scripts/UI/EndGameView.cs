@@ -124,10 +124,11 @@ namespace Game.UI
             UIFactory.SetRect(barGo, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -534), new Vector2(-32, -494));
             var mhl = barGo.GetComponent<HorizontalLayoutGroup>();
             mhl.spacing = 6;
-            mhl.childControlWidth = true;
-            mhl.childControlHeight = true;
-            mhl.childForceExpandWidth = true;
-            mhl.childForceExpandHeight = true;
+            mhl.childAlignment = TextAnchor.MiddleCenter;
+            mhl.childControlWidth = false;
+            mhl.childControlHeight = false;
+            mhl.childForceExpandWidth = false;
+            mhl.childForceExpandHeight = false;
 
             _submitPrompt = UIFactory.Tmp(card.transform, "", 12.5f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_submitPrompt.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -564), new Vector2(-32, -540));
@@ -292,6 +293,7 @@ namespace Game.UI
                 Color bg = r.Unsettled ? UITheme.Crimson : (r.Profit >= 0 ? UITheme.EmeraldDark : new Color(0.50f, 0.16f, 0.18f));
                 var btn = UIFactory.Button(_monthBarRoot, $"EndRev_M{r.Month}", F("month_short", r.Month), bg, UITheme.TextPrimary, 12,
                     () => _onReviewMonth?.Invoke(monthIdx));
+                btn.GetComponent<RectTransform>().sizeDelta = new Vector2(78f, 38f);
                 _monthButtons.Add(btn.gameObject);
             }
         }

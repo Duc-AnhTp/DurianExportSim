@@ -255,6 +255,8 @@ yard_s5|5. Vận tải|5. Freight|5.运输
 yard_s6|6. Cửa khẩu|6. Customs|6.口岸
 yard_s7|7. Thu tiền|7. Cash|7.结算
 yard_locked_slot|Khóa|Lock|已闭
+yard_slot_expand|Mở xưởng|Expand|扩建
+yard_slot_reserve|Dự phòng|Reserve|预留
 yard_building_short|Xây T{0}|M{0}|建{0}月
 yard_preview|Dự kiến|Plan|拟建
 yard_cold_on|Kho bật|Cold ON|冷库开
@@ -332,7 +334,7 @@ note_delay|Bộ có thể tắc biên; Biển ổn định hơn; Kho đông gi�
 note_cost|Tổng chi tiền mặt đầu tháng trước khi ghi nhận doanh thu.|Total cash costs paid before revenue is collected.|收款前支付的总成本。
 note_rev|Doanh thu = Xuất khẩu + Thu hồi lô hủy (45% giá mua) + Hàng dạt ngoài cont.|Revenue = Export + Destroyed salvage (45% buy) + Off-grade sales.|收入 = 出口 + 销毁回收(45%) + 次果收入。
 note_pnl|Ghi nhận 50% CAPEX vào lãi/lỗ tháng đầu tư; 100% vẫn trừ tiền mặt ngay.|50% of CAPEX hits P&L immediately; 100% hits cash outflow upfront.|50%投资计入本月损益，100%计入月初现金。
-note_bridge|Tiền cuối = Tiền đầu + Thu cũ − Chi − CAPEX + Vay mới + Thu mới − Trả gốc.|Closing cash = Opening + Prior − Costs − CAPEX + New debt + Collected − Repaid.|期末现金=期初+收旧−支出−投资+新贷+实收−还款。
+note_bridge|Đầu kỳ + Thu nợ cũ − Chi − CAPEX + Vay mới + Thực thu − Trả gốc = Cuối kỳ.|Opening + Prior − Costs − CAPEX + New debt + Collected − Repaid = Closing.|期初 + 收旧 − 支出 − 投资 + 新贷 + 实收 − 还款 = 期末。
 # v2.4.1 Approved UX Highlights (Stamp, Staggered WF, Floating Tags, T1 Checklist, Glossary)
 stamp_cleared|Đạt thông quan|CLEARED|顺利通关
 stamp_redlane|Luồng đỏ|RED LANE|红通道

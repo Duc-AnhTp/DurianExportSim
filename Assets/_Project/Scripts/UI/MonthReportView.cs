@@ -241,23 +241,23 @@ namespace Game.UI
             _continueBtnTxt = _continueBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_continueBtn.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 22), new Vector2(-28, 74));
 
-            // Diagonal outcome stamp badge overlapping top-right corner of ReportCard
+            // Diagonal outcome stamp badge strictly above mini-pipeline (no overlap with final result cell)
             _stampGo = UIFactory.Panel(card.transform, "OutcomeStamp", UITheme.Emerald, true);
             _stampBorder = _stampGo.GetComponent<Image>();
             _stampBorder.raycastTarget = false;
             var stampIn = UIFactory.Panel(_stampGo.transform, "In", UITheme.PanelBg, true);
             _stampBg = stampIn.GetComponent<Image>();
             _stampBg.raycastTarget = false;
-            UIFactory.SetRect(stampIn, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));
-            _stampTxt = UIFactory.Tmp(stampIn.transform, "", 13, FontStyles.Bold, UITheme.Emerald, TextAlignmentOptions.Center, false);
+            UIFactory.SetRect(stampIn, Vector2.zero, Vector2.one, new Vector2(2.5f, 2.5f), new Vector2(-2.5f, -2.5f));
+            _stampTxt = UIFactory.Tmp(stampIn.transform, "", 11.5f, FontStyles.Bold, UITheme.Emerald, TextAlignmentOptions.Center, false);
             _stampTxt.raycastTarget = false;
             UIFactory.Stretch(_stampTxt.gameObject);
             var stRt = _stampGo.GetComponent<RectTransform>();
             stRt.anchorMin = new Vector2(1, 1);
             stRt.anchorMax = new Vector2(1, 1);
-            stRt.offsetMin = new Vector2(-218, -56);
-            stRt.offsetMax = new Vector2(-18, -16);
-            stRt.localRotation = Quaternion.Euler(0, 0, -10f);
+            stRt.offsetMin = new Vector2(-194, -44);
+            stRt.offsetMax = new Vector2(-12, -10);
+            stRt.localRotation = Quaternion.Euler(0, 0, -6f);
             _stampGo.SetActive(false);
 
             UIFactory.AttachCancelTarget(_root, CloseAndContinue, () => IsOpen && _isReviewMode);
@@ -622,7 +622,7 @@ namespace Game.UI
             SetFormula(4, "mr_formula_pnl", F("fmt_formula_pnl_val", r.Revenue, r.Costs, r.Capex, r.Profit), "note_pnl");
             SetFormula(5, "mr_formula_risk", F("fmt_formula_risk_val", b.CadmiumRisk, b.YellowORisk, b.EffectiveRisk), "note_risk");
             SetFormula(6, "mr_formula_delay", F("fmt_formula_delay_val", b.RoadDelayDays, b.RoadLoss, b.SeaDelayDays, b.SeaLoss, r.DelayDaysExact), "note_delay");
-            SetFormula(7, "mr_formula_bridge", $"{Fmt(r.OpeningCash)}+{Fmt(r.PriorReceivablesCollected)}−{Fmt(r.Costs)}−{Fmt(r.Capex)}+{Fmt(r.NewDebt)}+{Fmt(r.CollectedThisMonth)}−{Fmt(r.Repaid)}={Fmt(r.CashAfter)}", "note_bridge");
+            SetFormula(7, "mr_formula_bridge", $"{Fmt(r.OpeningCash)} + {Fmt(r.PriorReceivablesCollected)} − {Fmt(r.Costs)} − {Fmt(r.Capex)} + {Fmt(r.NewDebt)} + {Fmt(r.CollectedThisMonth)} − {Fmt(r.Repaid)} = {Fmt(r.CashAfter)}", "note_bridge");
             RefreshFormulaExpandStates();
 
             // KPI Before -> After
