@@ -177,7 +177,7 @@ public static class CoreContractTests
         check("Loc_RejectZhStrayBareYiEvenWithTenBillion", LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库 2.40 十亿越南盾，另加5亿罚款", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
         check("Loc_AcceptZhTenBillionWithConversion", !LocChecks.ValidateText("cold|Kho đông 2.40 tỷ|Cold storage 2.40 B|冷库 2.40 十亿越南盾（24亿）", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
         check("Loc_AcceptZhTenBillionWithSlashConversion", !LocChecks.ValidateText("rank_A|Từ 5.00 tỷ|At least 5.00 B|（≥5.00 十亿越南盾 / 50亿）", true).Any(e => e.Contains("UNIT_DRIFT_ZH")));
-        check("Loc_AcceptZhExpandWithoutSpaceBeforeNumber", !LocChecks.ValidateText("expand|Xưởng 1.00 tỷ|Plant 1.00 B|扩建1.00 十亿越南盾（10亿）", true).Any(e => e.Contains("expand")));
+        check("Loc_AcceptZhExpandWithoutSpaceBeforeNumber", !LocChecks.ValidateText("expand|Xưởng 1.00 tỷ|Plant 1.00 B|扩建1.00 十亿越南盾（10亿）", true).Any(e => e.Contains("key=expand")));
         check("Loc_RejectMissing400InGoalAndHow3",
             LocChecks.ValidateText("goal|Đi hết 12 tháng và lãi từ 5.00 tỷ|Finish with 5.00 B|满12个月利润5.00 十亿越南盾", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("goal")) &&
             LocChecks.ValidateText("how_3|So nợ với 5.00 tỷ|Compare with 5.00 B|与5.00 十亿越南盾比较", true).Any(e => e.Contains("NUMERIC_DRIFT") && e.Contains("how_3")));
