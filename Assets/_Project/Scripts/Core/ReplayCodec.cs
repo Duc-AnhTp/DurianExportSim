@@ -78,14 +78,14 @@ namespace Game.Core
                 throw new FormatException("EMPTY_CODE: Mã tái lập rỗng.");
             if (code.Length > MaxReplayLength)
                 throw new FormatException($"OVER_LENGTH: Độ dài mã ({code.Length}) vượt giới hạn {MaxReplayLength}.");
+            if (char.IsWhiteSpace(code[0]) || char.IsWhiteSpace(code[code.Length - 1]))
+                throw new FormatException("INVALID_WHITESPACE: Mã tái lập có khoảng trắng đầu/cuối.");
             for (int i = 0; i < code.Length; i++)
             {
                 char ch = code[i];
                 if (ch < 0x20 || ch == 0x7F || ch == '<' || ch == '>')
                     throw new FormatException("INVALID_CHAR: Mã tái lập chứa ký tự điều khiển hoặc thẻ bị cấm.");
             }
-            if (char.IsWhiteSpace(code[0]) || char.IsWhiteSpace(code[code.Length - 1]))
-                throw new FormatException("INVALID_WHITESPACE: Mã tái lập có khoảng trắng đầu/cuối.");
 
             var p = code.Split('|');
             if (p.Length != 5)

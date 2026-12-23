@@ -60,6 +60,9 @@ public static class CoreContractTests
         check("VerifySub_LeadingTabReportsInvalidWhitespace",
             ReplayCodec.InspectVersion("\tv2.3.0|" + Balance.RulesetHash + "|SV|1|3AP0C00") == null &&
             !leadingTab.IsValid && leadingTab.ErrorCode == "INVALID_WHITESPACE");
+        var trailingTab = ReplayCodec.VerifySubmission("v2.3.0|" + Balance.RulesetHash + "|SV|1|3AP0C00\t");
+        check("VerifySub_TrailingTabReportsInvalidWhitespace",
+            !trailingTab.IsValid && trailingTab.ErrorCode == "INVALID_WHITESPACE");
 
         // --- Task 3: Balance, Events, Models, RulesetHash (Audit #6, #13, #19) ---
         check("Balance_VersionIsV230", Balance.RulesetVersion == "v2.3.0");
