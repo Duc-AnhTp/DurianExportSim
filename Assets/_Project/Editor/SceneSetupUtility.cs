@@ -21,12 +21,13 @@ namespace Game.EditorTools
         [MenuItem("Tools/Mua Vang/Run Full Editor Setup (SDF + Scene + Verify)")]
         public static void FullSetupMenu()
         {
+            ArtImportUtility.ConfigureArtTextures();
             TmpFontSetupUtility.BuildOrUpdateSdfAsset();
             CreateOrUpdateGameplayScene();
             ProjectSetupValidator.ValidateBeforeBuild(allowOpenScene: true);
             GlyphCheck.VerifyOrThrow();
             FixtureVerifier.VerifyOrThrow();
-            Debug.Log("FULL_EDITOR_SETUP_PASS: SDF + Gameplay.unity + ProjectSetup + GlyphCheck + 10 Fixtures.");
+            Debug.Log("FULL_EDITOR_SETUP_PASS: Art + SDF + Gameplay.unity + ProjectSetup + GlyphCheck + 10 Fixtures.");
         }
 
         public static void FullSetupCli()

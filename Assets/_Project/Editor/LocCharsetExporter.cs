@@ -33,7 +33,7 @@ namespace Game.EditorTools
                 if (cols.Length != 4) continue;
                 for (int i = 1; i < 4; i++)
                 {
-                    string normalized = cols[i].Normalize(NormalizationForm.FormC);
+                    string normalized = cols[i].Replace("\\n", "\n").Normalize(NormalizationForm.FormC);
                     foreach (char c in normalized)
                         if (!char.IsControl(c)) chars.Add(c);
                 }

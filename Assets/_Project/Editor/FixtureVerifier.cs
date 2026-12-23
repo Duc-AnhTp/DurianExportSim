@@ -64,6 +64,19 @@ namespace Game.EditorTools
                 {
                     throw new InvalidOperationException($"FIXTURE_VERIFY_FAIL: {parts[0]} state mismatch beyond {Eps}");
                 }
+                var reps = res.Session.Reports;
+                for (int i = 0; i < reps.Count; i++)
+                {
+                    var r = reps[i];
+                    var b = r.Breakdown;
+                    if (b == null)
+                        throw new InvalidOperationException($"FIXTURE_VERIFY_FAIL: {parts[0]} M{r.Month} missing Breakdown");
+                    double costSum = b.GoodsCost + b.TestCost + b.TransportCost + b.FixedCost + r.Interest;
+                    if (Math.Abs(costSum - r.Costs) > Eps)
+                        throw new InvalidOperationException($"FIXTURE_VERIFY_FAIL: {parts[0]} M{r.Month} Breakdown cost sum mismatch ({costSum} vs {r.Costs})");
+                    if (b.ComplianceBefore + b.ComplianceDelta != r.ComplianceAfter)
+                        throw new InvalidOperationException($"FIXTURE_VERIFY_FAIL: {parts[0]} M{r.Month} ComplianceDelta mismatch");
+                }
                 count++;
             }
 

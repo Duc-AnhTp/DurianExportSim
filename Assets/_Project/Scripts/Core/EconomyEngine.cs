@@ -21,6 +21,11 @@ namespace Game.Core
 
             var m = Balance.Calendar[s.Month - 1];
             var r = new MonthReport { Month = s.Month };
+            int complianceBefore = s.Compliance;
+            int qualityBefore = s.Quality;
+            int farmerTrustBefore = s.FarmerTrust;
+            int buyerTrustBefore = s.BuyerTrust;
+            double breachChance = s.FarmerTrust < Balance.FarmerTrustLowThreshold ? Balance.FarmerBreachLowTrust : Balance.FarmerBreachHighTrust;
             var e = PickEvent(s, farmerRoll, eventRoll, pickRoll);
             r.EventKey = e.Key;
 
@@ -48,22 +53,29 @@ namespace Game.Core
             var pay = s.BuyerTrust < Balance.BuyerTrustForcedConsign ? Payment.Consignment : d.Payment;
             bool frozen = s.IsColdStorageReady;
 
-            double delayExact;
-            int quality = ComputeQuality(m, e, redLane, atFarm, overload, frozen, road, out delayExact);
+            double delayExact, roadDelayDays, seaDelayDays, roadLoss, seaLoss;
+            int quality = ComputeQuality(m, e, redLane, atFarm, overload, frozen, road, out delayExact, out roadDelayDays, out seaDelayDays, out roadLoss, out seaLoss);
             s.Quality = quality;
             r.DelayDaysExact = n > 0 ? delayExact : 0.0;
             r.DelayDays = n > 0 ? (int)Math.Round(delayExact, MidpointRounding.ToEven) : 0;
 
-            double risk = ComputeRisk(m, e, linked, overload);
+            double cadmiRisk, yellowORisk;
+            double risk = ComputeRisk(m, e, linked, overload, out cadmiRisk, out yellowORisk);
+            double linkedFactor = 0.98 + 0.04 * linked;
             double buy = BuyPrice(m, e, linked);
             double payMod = PaymentModifier(pay, s.BuyerTrust);
             double sell = m.Sell * e.SellMult * payMod * s.Quality / Balance.ReferenceFreshness;
+            double unitRoadFreight = Balance.RoadCost * e.RoadCostMult;
+            double unitSeaFreight = Balance.SeaCost * e.SeaCostMult;
             double transport = TransportCost(e, road);
+            double unitTest = atFarm ? Balance.FarmTest : Balance.PackTest;
+            double unitOffGrade = frozen ? Balance.OffGradeFrozen : Balance.OffGradeDump;
 
-            double goods = 0, ops = 0, sales = 0, salvage = 0, offGradeRev = 0;
+            double goods = 0, ops = 0, testCost = 0, transportCost = 0, sales = 0, salvage = 0, offGradeRev = 0;
             for (int i = 0; i < n; i++)
             {
-                ops += atFarm ? Balance.FarmTest : Balance.PackTest;
+                ops += unitTest;
+                testCost += unitTest;
                 bool bad = riskRoll[i] < risk;
                 if (bad && atFarm) { r.Rejected++; continue; } // không mua, không mua bù
                 goods += buy;
@@ -75,8 +87,9 @@ namespace Game.Core
                 }
                 r.Accepted++;
                 ops += transport;
+                transportCost += transport;
                 sales += sell;
-                offGradeRev += frozen ? Balance.OffGradeFrozen : Balance.OffGradeDump;
+                offGradeRev += unitOffGrade;
             }
             r.OffGrade = (int)Math.Round(r.Accepted * Balance.OffGradeShare, MidpointRounding.ToEven);
             r.OffGradeKg = r.Accepted * Balance.OffGradeKgPerContainer;
@@ -147,6 +160,50 @@ namespace Game.Core
             r.TotalProfitAfter = s.Profit;
             r.QualityAfter = s.Quality;
             r.ComplianceAfter = s.Compliance;
+            r.Breakdown = new MonthBreakdown
+            {
+                GoodsCost = goods,
+                TestCost = testCost,
+                TransportCost = transportCost,
+                FixedCost = fixedCost,
+                BaseBuyPrice = m.Buy,
+                BaseSellPrice = m.Sell,
+                EventBuyMult = e.BuyMult,
+                EventSellMult = e.SellMult,
+                LinkedFactor = linkedFactor,
+                BuyPrice = buy,
+                SellPrice = sell,
+                PayModifier = payMod,
+                CadmiumRisk = cadmiRisk,
+                YellowORisk = yellowORisk,
+                EffectiveRisk = risk,
+                BreachChance = breachChance,
+                RoadShareUsed = road,
+                LinkedShareUsed = linked,
+                ContainersOrdered = n,
+                UnitRoadFreight = unitRoadFreight,
+                UnitSeaFreight = unitSeaFreight,
+                RoadDelayDays = roadDelayDays,
+                SeaDelayDays = seaDelayDays,
+                RoadLoss = roadLoss,
+                SeaLoss = seaLoss,
+                OffGradeUnitRevenue = unitOffGrade,
+                SalvageRate = Balance.PackSalvage,
+                Capacity = capacity,
+                WasRedLane = redLane,
+                WasOverload = overload,
+                ColdStorageActive = frozen,
+                TestingAtFarm = atFarm,
+                PaymentConsignment = pay == Payment.Consignment,
+                ComplianceBefore = complianceBefore,
+                QualityBefore = qualityBefore,
+                FarmerTrustBefore = farmerTrustBefore,
+                FarmerTrustAfter = s.FarmerTrust,
+                BuyerTrustBefore = buyerTrustBefore,
+                BuyerTrustAfter = s.BuyerTrust,
+                LoadAfter = s.Load,
+                ComplianceDelta = s.Compliance - complianceBefore
+            };
             return r;
         }
 
@@ -228,21 +285,27 @@ namespace Game.Core
                 ? Balance.PayUpfront
                 : Balance.PayConsign - (buyerTrust < Balance.BuyerTrustConsignPenalty ? Balance.LowTrustPenalty : 0.0);
 
-        static double ComputeRisk(MonthData m, GameEvent e, double linked, bool overload)
+        static double ComputeRisk(MonthData m, GameEvent e, double linked, bool overload) =>
+            ComputeRisk(m, e, linked, overload, out _, out _);
+
+        static double ComputeRisk(MonthData m, GameEvent e, double linked, bool overload, out double cadmi, out double vangO)
         {
-            double cadmi = Clamp01((m.Risk + e.RiskAdd) * (1.4 - 0.8 * linked));
-            double vangO = (1.0 - linked) * 0.08 + (overload ? 0.06 : 0.0);
+            cadmi = Clamp01((m.Risk + e.RiskAdd) * (1.4 - 0.8 * linked));
+            vangO = (1.0 - linked) * 0.08 + (overload ? 0.06 : 0.0);
             return 1.0 - (1.0 - cadmi) * (1.0 - vangO);
         }
 
-        static int ComputeQuality(MonthData m, GameEvent e, bool redLane, bool atFarm, bool overload, bool frozen, double road, out double delayExact)
+        static int ComputeQuality(MonthData m, GameEvent e, bool redLane, bool atFarm, bool overload, bool frozen, double road, out double delayExact) =>
+            ComputeQuality(m, e, redLane, atFarm, overload, frozen, road, out delayExact, out _, out _, out _, out _);
+
+        static int ComputeQuality(MonthData m, GameEvent e, bool redLane, bool atFarm, bool overload, bool frozen, double road, out double delayExact, out double roadDelay, out double seaDelay, out double roadLoss, out double seaLoss)
         {
-            double roadDelay = m.BorderDays + e.ExtraDays + (redLane ? 4 : 0) + (atFarm ? 3 : 0);
-            double seaDelay = 1 + (redLane ? 4 : 0) + (atFarm ? 3 : 0);
+            roadDelay = m.BorderDays + e.ExtraDays + (redLane ? 4 : 0) + (atFarm ? 3 : 0);
+            seaDelay = 1 + (redLane ? 4 : 0) + (atFarm ? 3 : 0);
             delayExact = road * roadDelay + (1.0 - road) * seaDelay;
 
-            double roadLoss = Math.Max(0, roadDelay - 3) * 5 * (frozen ? Balance.ColdRoadLossFactor : 1.0);
-            double seaLoss = 5 + 3 * (1 + (redLane ? 4 : 0)) + 2 * (atFarm ? 3 : 0);
+            roadLoss = Math.Max(0, roadDelay - 3) * 5 * (frozen ? Balance.ColdRoadLossFactor : 1.0);
+            seaLoss = 5 + 3 * (1 + (redLane ? 4 : 0)) + 2 * (atFarm ? 3 : 0);
             double raw = 92 - (overload ? 15 : 0) - e.QualityPenalty - (road * roadLoss + (1.0 - road) * seaLoss);
             return (int)Math.Round(Math.Max(30, Math.Min(100, raw)), MidpointRounding.ToEven);
         }

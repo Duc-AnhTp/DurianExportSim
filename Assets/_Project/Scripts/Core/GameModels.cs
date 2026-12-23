@@ -86,6 +86,114 @@ namespace Game.Core
         }
     }
 
+    // Chi tiết trung gian của tháng nội bộ trong EconomyEngine (không đổi RNG/công thức)
+    public sealed class MonthBreakdown
+    {
+        public double GoodsCost, TestCost, TransportCost, FixedCost;
+        public double BaseBuyPrice, BaseSellPrice, EventBuyMult, EventSellMult, LinkedFactor, BuyPrice, SellPrice, PayModifier;
+        public double CadmiumRisk, YellowORisk, EffectiveRisk, BreachChance;
+        public double RoadShareUsed, LinkedShareUsed;
+        public int ContainersOrdered;
+        public double UnitRoadFreight, UnitSeaFreight, RoadDelayDays, SeaDelayDays, RoadLoss, SeaLoss;
+        public double OffGradeUnitRevenue, SalvageRate;
+        public int Capacity;
+        public bool WasRedLane, WasOverload, ColdStorageActive, TestingAtFarm, PaymentConsignment;
+        public int ComplianceBefore, QualityBefore, FarmerTrustBefore, FarmerTrustAfter, BuyerTrustBefore, BuyerTrustAfter, LoadAfter, ComplianceDelta;
+
+        public MonthBreakdownSnapshot ToSnapshot() => new MonthBreakdownSnapshot(this);
+    }
+
+    // Bản chụp bất biến chi tiết phép tính tháng phơi bày cho View (UI không tự tính lại kinh tế)
+    public sealed class MonthBreakdownSnapshot
+    {
+        public double GoodsCost { get; }
+        public double TestCost { get; }
+        public double TransportCost { get; }
+        public double FixedCost { get; }
+        public double BaseBuyPrice { get; }
+        public double BaseSellPrice { get; }
+        public double EventBuyMult { get; }
+        public double EventSellMult { get; }
+        public double LinkedFactor { get; }
+        public double BuyPrice { get; }
+        public double SellPrice { get; }
+        public double PayModifier { get; }
+        public double CadmiumRisk { get; }
+        public double YellowORisk { get; }
+        public double EffectiveRisk { get; }
+        public double BreachChance { get; }
+        public double RoadShareUsed { get; }
+        public double LinkedShareUsed { get; }
+        public int ContainersOrdered { get; }
+        public double UnitRoadFreight { get; }
+        public double UnitSeaFreight { get; }
+        public double RoadDelayDays { get; }
+        public double SeaDelayDays { get; }
+        public double RoadLoss { get; }
+        public double SeaLoss { get; }
+        public double OffGradeUnitRevenue { get; }
+        public double SalvageRate { get; }
+        public int Capacity { get; }
+        public bool WasRedLane { get; }
+        public bool WasOverload { get; }
+        public bool ColdStorageActive { get; }
+        public bool TestingAtFarm { get; }
+        public bool PaymentConsignment { get; }
+        public int ComplianceBefore { get; }
+        public int QualityBefore { get; }
+        public int FarmerTrustBefore { get; }
+        public int FarmerTrustAfter { get; }
+        public int BuyerTrustBefore { get; }
+        public int BuyerTrustAfter { get; }
+        public int LoadAfter { get; }
+        public int ComplianceDelta { get; }
+
+        public MonthBreakdownSnapshot(MonthBreakdown b)
+        {
+            GoodsCost = b.GoodsCost;
+            TestCost = b.TestCost;
+            TransportCost = b.TransportCost;
+            FixedCost = b.FixedCost;
+            BaseBuyPrice = b.BaseBuyPrice;
+            BaseSellPrice = b.BaseSellPrice;
+            EventBuyMult = b.EventBuyMult;
+            EventSellMult = b.EventSellMult;
+            LinkedFactor = b.LinkedFactor;
+            BuyPrice = b.BuyPrice;
+            SellPrice = b.SellPrice;
+            PayModifier = b.PayModifier;
+            CadmiumRisk = b.CadmiumRisk;
+            YellowORisk = b.YellowORisk;
+            EffectiveRisk = b.EffectiveRisk;
+            BreachChance = b.BreachChance;
+            RoadShareUsed = b.RoadShareUsed;
+            LinkedShareUsed = b.LinkedShareUsed;
+            ContainersOrdered = b.ContainersOrdered;
+            UnitRoadFreight = b.UnitRoadFreight;
+            UnitSeaFreight = b.UnitSeaFreight;
+            RoadDelayDays = b.RoadDelayDays;
+            SeaDelayDays = b.SeaDelayDays;
+            RoadLoss = b.RoadLoss;
+            SeaLoss = b.SeaLoss;
+            OffGradeUnitRevenue = b.OffGradeUnitRevenue;
+            SalvageRate = b.SalvageRate;
+            Capacity = b.Capacity;
+            WasRedLane = b.WasRedLane;
+            WasOverload = b.WasOverload;
+            ColdStorageActive = b.ColdStorageActive;
+            TestingAtFarm = b.TestingAtFarm;
+            PaymentConsignment = b.PaymentConsignment;
+            ComplianceBefore = b.ComplianceBefore;
+            QualityBefore = b.QualityBefore;
+            FarmerTrustBefore = b.FarmerTrustBefore;
+            FarmerTrustAfter = b.FarmerTrustAfter;
+            BuyerTrustBefore = b.BuyerTrustBefore;
+            BuyerTrustAfter = b.BuyerTrustAfter;
+            LoadAfter = b.LoadAfter;
+            ComplianceDelta = b.ComplianceDelta;
+        }
+    }
+
     // Báo cáo tháng nội bộ trong quá trình tính toán của EconomyEngine (đã bỏ trường Notes rỗng theo ponytail audit #19)
     public sealed class MonthReport
     {
@@ -99,6 +207,7 @@ namespace Game.Core
         public int QualityAfter, ComplianceAfter;
         public bool ForcedConsignment, Unsettled;
         public string EventKey; // null = không có biến cố
+        public MonthBreakdown Breakdown = new MonthBreakdown();
 
         public MonthReportSnapshot ToSnapshot() => new MonthReportSnapshot(this);
     }
@@ -137,6 +246,7 @@ namespace Game.Core
         public bool ForcedConsignment { get; }
         public bool Unsettled { get; }
         public string EventKey { get; }
+        public MonthBreakdownSnapshot Breakdown { get; }
 
         public MonthReportSnapshot(MonthReport r)
         {
@@ -171,6 +281,7 @@ namespace Game.Core
             ForcedConsignment = r.ForcedConsignment;
             Unsettled = r.Unsettled;
             EventKey = r.EventKey;
+            Breakdown = (r.Breakdown ?? new MonthBreakdown()).ToSnapshot();
         }
     }
 

@@ -21,6 +21,8 @@ namespace Game.Tests.PlayMode
         {
             Localization.Current = Lang.VI;
             Localization.Reload();
+            UIAssets.ReducedMotion = true; // Fast deterministic tests by default
+            UIAssets.HelpSeenOnce = true;
             _root = new GameObject("GameRoot_Test");
             _view = _root.AddComponent<GoldenSeasonView>();
             yield return null;
@@ -102,6 +104,7 @@ namespace Game.Tests.PlayMode
             var hudMonth = GetField<TextMeshProUGUI>("_hudMonth").GetComponent<RectTransform>();
             var hud = langBar.parent.Find("Dashboard/TopHUD") as RectTransform;
             var help = hud.Find("BtnHudHelp") as RectTransform;
+            var utils = hud.Find("BtnUtilities") as RectTransform;
             var pills = hud.Find("MonthPills") as RectTransform;
             ovl.gameObject.SetActive(true);
             red.gameObject.SetActive(true);
@@ -115,7 +118,8 @@ namespace Game.Tests.PlayMode
                 return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
             }
             Assert.IsFalse(WorldRect(red).Overlaps(WorldRect(ovl)));
-            Assert.IsFalse(WorldRect(ovl).Overlaps(WorldRect(help)));
+            Assert.IsFalse(WorldRect(ovl).Overlaps(WorldRect(utils)));
+            Assert.IsFalse(WorldRect(utils).Overlaps(WorldRect(help)));
             Assert.IsFalse(WorldRect(help).Overlaps(WorldRect(langBar)));
             Assert.IsFalse(WorldRect(ovl).Overlaps(WorldRect(langBar)));
             Assert.IsFalse(WorldRect(hudMonth).Overlaps(WorldRect(red)));
@@ -381,6 +385,159 @@ namespace Game.Tests.PlayMode
             mrBtn = mrRoot.GetComponentInChildren<Button>().gameObject;
             ExecuteEvents.ExecuteHierarchy<ICancelHandler>(mrBtn, new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
             Assert.IsFalse(mr.IsOpen);
+        }
+
+        [UnityTest]
+        public IEnumerator EndGame_BtnRestart_DoesNotOverlap_MonthReport_BtnContinue()
+        {
+            var mr = GetField<MonthReportView>("_monthReport");
+            var end = GetField<EndGameView>("_endGame");
+            var mrRoot = typeof(MonthReportView).GetField("_root", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(mr) as GameObject;
+            var endRoot = typeof(EndGameView).GetField("_root", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(end) as GameObject;
+            mrRoot.SetActive(true);
+            endRoot.SetActive(true);
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            Rect WorldRect(RectTransform rt)
+            {
+                var c = new Vector3[4];
+                rt.GetWorldCorners(c);
+                return new Rect(c[0].x, c[0].y, c[2].x - c[0].x, c[2].y - c[0].y);
+            }
+            Assert.IsFalse(WorldRect(mr.ContinueButtonRect).Overlaps(WorldRect(end.RestartButtonRect)));
+            mrRoot.SetActive(false);
+            endRoot.SetActive(false);
+        }
+
+        [UnityTest]
+        public IEnumerator HelpPopup_SixCards_AllStageSpritesLoaded()
+        {
+            var help = GetField<HelpPopup>("_helpPopup");
+            Assert.AreEqual(6, help.CardCount);
+            Assert.IsTrue(help.AllSpritesLoaded, "All 6 HelpPopup stage JPG sprites must load from Resources/Art/");
+            help.ShowOnboarding();
+            for (int i = 0; i < 6; i++)
+            {
+                help.SetCardForTest(i);
+                Assert.NotNull(help.CurrentSprite, $"HelpPopup card {i} missing illustration sprite");
+            }
+            help.ClickSkipForTest();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator YardStripView_ExactTruckCounts_AndAllSpritesLoaded()
+        {
+            _view.StartSession("SVYARD", "23", gradedMode: false);
+            yield return null;
+
+            var yard = _view.YardStrip;
+            Assert.NotNull(yard);
+            Assert.AreEqual(9, yard.TotalTruckPoolSize);
+            Assert.IsTrue(yard.AllSpritesLoaded, "All 15 YardStripView sprites must load from Resources/Art/");
+
+            foreach (int c in new[] { 0, 3, 5 })
+            {
+                _view.SetContainersForTest(c);
+                Assert.AreEqual(c, yard.ActiveTruckCount);
+            }
+
+            // Test expanded capacity (7 containers)
+            var d = typeof(GoldenSeasonView).GetField("_d", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_view) as Decision;
+            d.Containers = 2;
+            d.ExpandPlant = true;
+            _view.TryCloseMonth();
+            var mr = GetField<MonthReportView>("_monthReport");
+            typeof(MonthReportView).GetMethod("CloseAndContinue", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(mr, null);
+            yield return null;
+
+            _view.SetContainersForTest(7);
+            Assert.AreEqual(7, yard.ActiveTruckCount);
+        }
+
+        [UnityTest]
+        public IEnumerator Accordion_SingleOpen_AndHighlightsMatchingYardStage()
+        {
+            _view.StartSession("SVACC", "23", gradedMode: false);
+            yield return null;
+
+            _view.ToggleAccordion(1);
+            Assert.AreEqual(1, _view.OpenAccordionIndex);
+            Assert.AreEqual(1, _view.YardStrip.HighlightedStage);
+
+            _view.ToggleAccordion(2);
+            Assert.AreEqual(2, _view.OpenAccordionIndex);
+            Assert.AreEqual(5, _view.YardStrip.HighlightedStage);
+
+            _view.CloseAllAccordions();
+            Assert.AreEqual(-1, _view.OpenAccordionIndex);
+            Assert.IsNull(_view.YardStrip.HighlightedStage);
+        }
+
+        [UnityTest]
+        public IEnumerator MonthReport_WaterfallAndFormulas_MatchBreakdown()
+        {
+            _view.StartSession("SVMR", "1", gradedMode: false);
+            _view.SetContainersForTest(4);
+            _view.TryCloseMonth();
+            yield return null;
+
+            var mr = GetField<MonthReportView>("_monthReport");
+            Assert.IsTrue(mr.IsOpen);
+            Assert.AreEqual(10, mr.WaterfallBarCount);
+            Assert.AreEqual(8, mr.FormulaSectionCount);
+
+            mr.SetTab(true);
+            Assert.IsTrue(mr.IsFormulaTabOpen);
+
+            var rep = typeof(GoldenSeasonView).GetField("_lastReport", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_view) as MonthReportSnapshot;
+            Assert.NotNull(rep.Breakdown);
+            double sum = rep.Breakdown.GoodsCost + rep.Breakdown.TestCost + rep.Breakdown.TransportCost + rep.Breakdown.FixedCost + rep.Interest;
+            Assert.AreEqual(rep.Costs, sum, 1e-9);
+        }
+
+        [UnityTest]
+        public IEnumerator EndGame_RestartConfirm_AndReviewMonthBar()
+        {
+            _view.StartSession("FXB2", "1", gradedMode: true);
+            var d = new Decision { Containers = 5, LinkedShare = 1f, RoadShare = 1f, Testing = TestTiming.AfterPacking, Payment = Payment.Upfront, BuyColdStorage = true, ExpandPlant = true };
+            typeof(GoldenSeasonView).GetField("_d", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_view, d);
+            _view.TryCloseMonth();
+            GetField<RiskConfirmPopup>("_riskConfirm").Confirm();
+            yield return null;
+
+            var mr = GetField<MonthReportView>("_monthReport");
+            typeof(MonthReportView).GetMethod("CloseAndContinue", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(mr, null);
+            yield return null;
+
+            var end = GetField<EndGameView>("_endGame");
+            Assert.IsTrue(end.IsOpen);
+            Assert.AreEqual(1, end.ReviewMonthButtonCount);
+
+            // Cooldown blocks immediate restart click
+            end.ClickRestartForTest();
+            Assert.IsFalse(end.IsConfirmRestartOpen);
+
+            // Wait past 0.6s cooldown -> confirmation dialog opens
+            yield return new WaitForSecondsRealtime(0.7f);
+            end.ClickRestartForTest();
+            Assert.IsTrue(end.IsConfirmRestartOpen);
+            end.ConfirmRestartNow();
+            Assert.IsFalse(end.IsOpen);
+        }
+
+        [UnityTest]
+        public IEnumerator ReducedMotion_SkipsDispatchAnimationImmediately()
+        {
+            UIAssets.ReducedMotion = true;
+            _view.StartSession("SVRM", "23", gradedMode: false);
+            _view.SetContainersForTest(3);
+            _view.TryCloseMonth();
+            yield return null;
+
+            Assert.IsFalse(_view.YardStrip.IsAnimating);
+            Assert.IsTrue(_view.IsMonthReportVisible);
         }
     }
 }

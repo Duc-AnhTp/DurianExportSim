@@ -38,6 +38,35 @@ namespace Game.Tools
                 CheckFinite(r.DebtAfter, p + ".DebtAfter");
                 CheckFinite(r.ReceivablesAfter, p + ".ReceivablesAfter");
                 CheckFinite(r.TotalProfitAfter, p + ".TotalProfitAfter");
+                if (r.Breakdown == null)
+                    throw new Exception($"Missing Breakdown at {p}");
+                var b = r.Breakdown;
+                CheckFinite(b.GoodsCost, p + ".Breakdown.GoodsCost");
+                CheckFinite(b.TestCost, p + ".Breakdown.TestCost");
+                CheckFinite(b.TransportCost, p + ".Breakdown.TransportCost");
+                CheckFinite(b.FixedCost, p + ".Breakdown.FixedCost");
+                CheckFinite(b.BaseBuyPrice, p + ".Breakdown.BaseBuyPrice");
+                CheckFinite(b.BaseSellPrice, p + ".Breakdown.BaseSellPrice");
+                CheckFinite(b.EventBuyMult, p + ".Breakdown.EventBuyMult");
+                CheckFinite(b.EventSellMult, p + ".Breakdown.EventSellMult");
+                CheckFinite(b.LinkedFactor, p + ".Breakdown.LinkedFactor");
+                CheckFinite(b.BuyPrice, p + ".Breakdown.BuyPrice");
+                CheckFinite(b.SellPrice, p + ".Breakdown.SellPrice");
+                CheckFinite(b.PayModifier, p + ".Breakdown.PayModifier");
+                CheckFinite(b.CadmiumRisk, p + ".Breakdown.CadmiumRisk");
+                CheckFinite(b.YellowORisk, p + ".Breakdown.YellowORisk");
+                CheckFinite(b.EffectiveRisk, p + ".Breakdown.EffectiveRisk");
+                CheckFinite(b.BreachChance, p + ".Breakdown.BreachChance");
+                CheckFinite(b.RoadShareUsed, p + ".Breakdown.RoadShareUsed");
+                CheckFinite(b.LinkedShareUsed, p + ".Breakdown.LinkedShareUsed");
+                CheckFinite(b.UnitRoadFreight, p + ".Breakdown.UnitRoadFreight");
+                CheckFinite(b.UnitSeaFreight, p + ".Breakdown.UnitSeaFreight");
+                CheckFinite(b.RoadDelayDays, p + ".Breakdown.RoadDelayDays");
+                CheckFinite(b.SeaDelayDays, p + ".Breakdown.SeaDelayDays");
+                CheckFinite(b.RoadLoss, p + ".Breakdown.RoadLoss");
+                CheckFinite(b.SeaLoss, p + ".Breakdown.SeaLoss");
+                CheckFinite(b.OffGradeUnitRevenue, p + ".Breakdown.OffGradeUnitRevenue");
+                CheckFinite(b.SalvageRate, p + ".Breakdown.SalvageRate");
             }
         }
 
@@ -88,11 +117,58 @@ namespace Game.Tools
                     !Close(x.CashAfter, y.CashAfter) ||
                     !Close(x.DebtAfter, y.DebtAfter) ||
                     !Close(x.ReceivablesAfter, y.ReceivablesAfter) ||
-                    !Close(x.TotalProfitAfter, y.TotalProfitAfter))
+                    !Close(x.TotalProfitAfter, y.TotalProfitAfter) ||
+                    !BreakdownEqual(x.Breakdown, y.Breakdown))
                 {
                     throw new Exception($"Replay mismatch MonthReport M{x.Month} at {context}");
                 }
             }
+        }
+
+        static bool BreakdownEqual(MonthBreakdownSnapshot a, MonthBreakdownSnapshot b)
+        {
+            if (a == null || b == null) return a == b;
+            return a.ContainersOrdered == b.ContainersOrdered &&
+                   a.Capacity == b.Capacity &&
+                   a.WasRedLane == b.WasRedLane &&
+                   a.WasOverload == b.WasOverload &&
+                   a.ColdStorageActive == b.ColdStorageActive &&
+                   a.TestingAtFarm == b.TestingAtFarm &&
+                   a.PaymentConsignment == b.PaymentConsignment &&
+                   a.ComplianceBefore == b.ComplianceBefore &&
+                   a.QualityBefore == b.QualityBefore &&
+                   a.FarmerTrustBefore == b.FarmerTrustBefore &&
+                   a.FarmerTrustAfter == b.FarmerTrustAfter &&
+                   a.BuyerTrustBefore == b.BuyerTrustBefore &&
+                   a.BuyerTrustAfter == b.BuyerTrustAfter &&
+                   a.LoadAfter == b.LoadAfter &&
+                   a.ComplianceDelta == b.ComplianceDelta &&
+                   Close(a.GoodsCost, b.GoodsCost) &&
+                   Close(a.TestCost, b.TestCost) &&
+                   Close(a.TransportCost, b.TransportCost) &&
+                   Close(a.FixedCost, b.FixedCost) &&
+                   Close(a.BaseBuyPrice, b.BaseBuyPrice) &&
+                   Close(a.BaseSellPrice, b.BaseSellPrice) &&
+                   Close(a.EventBuyMult, b.EventBuyMult) &&
+                   Close(a.EventSellMult, b.EventSellMult) &&
+                   Close(a.LinkedFactor, b.LinkedFactor) &&
+                   Close(a.BuyPrice, b.BuyPrice) &&
+                   Close(a.SellPrice, b.SellPrice) &&
+                   Close(a.PayModifier, b.PayModifier) &&
+                   Close(a.CadmiumRisk, b.CadmiumRisk) &&
+                   Close(a.YellowORisk, b.YellowORisk) &&
+                   Close(a.EffectiveRisk, b.EffectiveRisk) &&
+                   Close(a.BreachChance, b.BreachChance) &&
+                   Close(a.RoadShareUsed, b.RoadShareUsed) &&
+                   Close(a.LinkedShareUsed, b.LinkedShareUsed) &&
+                   Close(a.UnitRoadFreight, b.UnitRoadFreight) &&
+                   Close(a.UnitSeaFreight, b.UnitSeaFreight) &&
+                   Close(a.RoadDelayDays, b.RoadDelayDays) &&
+                   Close(a.SeaDelayDays, b.SeaDelayDays) &&
+                   Close(a.RoadLoss, b.RoadLoss) &&
+                   Close(a.SeaLoss, b.SeaLoss) &&
+                   Close(a.OffGradeUnitRevenue, b.OffGradeUnitRevenue) &&
+                   Close(a.SalvageRate, b.SalvageRate);
         }
 
         public static void AssertReplayMatches(GameSession orig, ReplayMode mode = ReplayMode.Draft)

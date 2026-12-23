@@ -204,3 +204,174 @@ ui_test_farm_short|Tại vườn|Farm|果园
 ui_test_pack_short|Sau đóng|Packed|装箱后
 ui_pay_now_short|Trả ngay|Upfront|现结
 ui_pay_consign_short|Ký gửi|Consign|寄售
+# v2.4.0 UX Illustrated Yard & Waterfall Breakdown keys
+help_dont_show_again|Không tự hiện lại lần sau|Don't show again automatically|下次不再自动显示
+help_c1_title|Mục tiêu & Xếp hạng (S/A/B/C/F)|Goal & Ranks (S/A/B/C/F)|达标与评级 (S/A/B/C/F)
+help_c1_body|Đi hết 12 tháng, lãi ≥ 4.00 tỷ để thắng:\n● S: Lãi ≥ 6.00 & PHC ≥ 80 · A: ≥ 5.00 · B: ≥ 4.00 · C: < 4.00\n● F: Nợ đỉnh > 4.00 tỷ (phá sản) hoặc PHC < 20 (thu hồi mã).|Finish 12 months with profit ≥ 4.00 B:\n● S: ≥ 6.00 & PHC ≥ 80 · A: ≥ 5.00 · B: ≥ 4.00 · C: < 4.00\n● F: Peak debt > 4.00 B (bankrupt) or PHC < 20 (license revoked).|满12月且利润 ≥ 4.00 十亿越南盾达标：\n● S: ≥6.00且合规≥80 · A: ≥5.00 · B: ≥4.00 · C: <4.00\n● F: 最高负债>4.00(破产) 或 合规<20(吊销)。
+help_c2_title|Chặng 1: Nguồn hàng & Vườn|Stage 1: Orchard & Sourcing|第1项：果园与货源
+help_c2_body|Mỗi container đạt chuẩn = 18 tấn (giá niêm yết ở độ tươi 90%).\n● Vùng liên kết: đắt hơn chút nhưng giảm mạnh lỗi Cadimi/Vàng O.\n● Uy tín nông dân < 75 làm tăng nguy cơ bẻ kèo (+9% giá mua).|Each cleared container = 18 t (quoted at 90% freshness).\n● Linked farms cost slightly more but sharply cut Cadmium/Auramine O risk.\n● Farmer trust < 75 raises breach risk (+9% buy price).|每合格柜=18吨（按90%新鲜度报价）。\n● 合作果园成本略高，但大大降低农残与碱性嫩黄风险。\n● 果农信任<75会提高毁约率（采购价+9%）。
+help_c3_title|Chặng 2: Xưởng đóng & Kho đông|Stage 2: Packing & Cold Storage|第2项：包装厂与冷库
+help_c3_body|Xưởng cơ bản chịu tải 4 cont (quá tải 5 cont: −15 tươi, +6% Vàng O, −3 PHC).\n● Mở rộng xưởng (1.00 tỷ, sau 1T): 4 → 6 chuẩn (tối đa 7).\n● Kho đông (2.40 tỷ, sau 2T): giảm hao hụt đường bộ & tăng giá hàng dạt.|Base capacity is 4 lots (overload 5: −15 freshness, +6% risk, −3 PHC).\n● Expand plant (1.00 B, +1M): 4 → 6 base (max 7).\n● Cold storage (2.40 B, +2M): cuts road freshness loss & lifts off-grade value.|标准产能4柜（超负荷5柜：新鲜度−15，风险+6%，合规−3）。\n● 扩建（1.00，下月后）：4→6（上限7）。\n● 冷库（2.40，2月后）：降低陆运损并提高次果收入。
+help_c4_title|Chặng 3: Vận chuyển Bộ & Biển|Stage 3: Road & Sea Freight|第3项：陆运与海运
+help_c4_body|Chọn tỷ lệ Bộ / Biển trên thanh trượt bước 10%:\n● Đường bộ: nhanh khi thông thoáng, chịu tắc biên mạnh (0.16 tỷ/cont).\n● Đường biển: cước rẻ hơn (0.12 tỷ/cont), ổn định nhưng mất độ tươi nền.|Split Road / Sea in 10% steps:\n● Road: faster when clear, exposed to border jams (0.16 B/lot).\n● Sea: cheaper freight (0.12 B/lot), stable queue, lower base freshness.|按10%分配陆运/海运：\n● 陆运：畅通时少等，受口岸拥堵影响（0.16/柜）。\n● 海运：运费较低（0.12/柜），更稳但基础新鲜度略低。
+help_c5_title|Chặng 4: Kiểm nghiệm & Thông quan|Stage 4: Testing & Customs|第4项：检测与通关
+help_c5_body|Quyết định nơi kiểm Cadimi/Vàng O:\n● Tại vườn (0.04 tỷ/cont): tránh mua lô lỗi, nhưng +3 ngày chờ.\n● Sau đóng (0.015 tỷ/cont): rẻ hơn nhưng lô lỗi bị hủy (−12 PHC, thu hồi 45%).\nPHC < 50 rơi vào Luồng đỏ (+4 ngày chờ thông quan).|Choose where to test Cadmium/Auramine O:\n● At farm (0.04 B/lot): skips bad buys, adds +3 wait days.\n● After packing (0.015 B/lot): cheaper, but bad lots are destroyed (−12 PHC, 45% recovery).\nPHC < 50 triggers Red Lane (+4 wait days).|选择农残与碱性嫩黄检测时机：\n● 果园检测（0.04/柜）：避买问题货，多等3天。\n● 装箱后（0.015/柜）：省成本，但销毁扣12分合规，回收45%。\nPHC<50会落入红通道（+4天等待）。
+help_c6_title|Chặng 5–6: Thanh toán & Bảng kê|Stages 5–6: Payment & Report|第5–6项：结算与月报
+help_c6_body|Trả ngay thu 98% cuối tháng sau bước chi. Ký gửi 103% (còn 96% nếu uy tín khách < 60), treo 60% sang tháng sau.\nSau mỗi tháng, mở Bảng kê Waterfall & Công thức để xem vì sao lãi/lỗ.\nCuối năm, sao chép Replay Code rồi nộp cùng ảnh tổng kết.|Upfront pays 98% after costs. Consignment pays 103% (96% if trust < 60), deferring 60% to next month.\nOpen the Waterfall & Formula breakdown each month to see why you won or lost.\nAt year end, copy your Replay Code with a summary screenshot.|现结98%先支出后收款。寄售103%（信任<60为96%），延期60%至下月。\n每月可查看收支图与计算公式复盘盈亏原因。\n年末复制校验码并随总结截图提交。
+acc_cont|Container|Containers|集装箱
+acc_source|Nguồn hàng|Sourcing|货源
+acc_route|Tuyến xuất|Route|路线
+acc_test|Kiểm nghiệm|Testing|检测
+acc_pay|Thanh toán|Payment|结算
+acc_capex|Đầu tư (CAPEX)|CAPEX|投资
+acc_capex_none|Không đầu tư|None|无新增
+acc_capex_cold|Kho đông|Cold Storage|冷库
+acc_capex_expand|Mở rộng xưởng|Expand Plant|扩建
+acc_capex_both|Kho + Xưởng|Cold + Expand|冷库+扩建
+acc_formula_est|Xem công thức dự toán|View forecast details|查看预计公式
+acc_formula_est_hide|Ẩn công thức dự toán|Hide forecast details|关闭预计公式
+acc_utilities|Tiện ích|Tools|选项
+reduced_motion|Giảm chuyển động|Reduced motion|减少动项
+reduced_motion_on|Đang bật|On|已开
+reduced_motion_off|Đang tắt|Off|已关
+start_mode_desc_practice|Chơi thử: thử chiến thuật tự do, không tính điểm.|Practice: experiment freely, ungraded.|练习：按需调策略，不计分。
+start_mode_desc_graded|Ván nộp: khóa MSSV + Seed để xuất Replay Code nộp bài.|Graded run: records ID + Seed for submission code.|提交：按学号与种子生成校验码。
+tip_cash|Tiền mặt khả dụng để trả chi phí đầu tháng & CAPEX trước khi thu doanh thu.|Cash available to pay upfront bills & CAPEX before sales settle.|可用于支付月初支出与投资的现金。
+tip_debt|Nợ vay tích lũy. Phải trả lãi 1%/tháng; vượt 4.00 tỷ ở bước chi sẽ phá sản!|Accumulated debt. 1%/month interest; exceeding 4.00 B upfront ends the game!|累计债务，月息1%，超4.00破产！
+tip_rec|Tiền bán ký gửi đang treo, sẽ tự động thu về vào đầu tháng sau (trừ T12).|Deferred consignment sales collected automatically at next month's open (except M12).|寄售应收款，下月初自动收回（12月外）。
+tip_profit|Tổng lãi/lỗ tích lũy. ≥ 4.00 B · ≥ 5.00 A · ≥ 6.00 & PHC ≥ 80 là S.|Cumulative net profit. ≥ 4.00 B · ≥ 5.00 A · ≥ 6.00 & PHC ≥ 80 for S.|累计利润：≥4.00 B · ≥5.00 A · ≥6.00且合规≥80为S。
+tip_compliance|Tuân thủ PHC (20–100). Dưới 50 vào Luồng đỏ (+4 ngày); dưới 20 bị thu hồi mã.|PHC compliance (20–100). < 50 triggers Red Lane (+4 days); < 20 revokes license.|PHC合规分(20–100)，<50红通道(+4天)，<20吊销。
+tip_quality|Độ tươi ảnh hưởng trực tiếp giá bán thực tế (chuẩn 90%).|Freshness scales realized selling price directly (baseline 90%).|新鲜度影响实际售价（基准90%）。
+tip_farmer|Uy tín nông dân. < 75 tăng nguy cơ bẻ kèo lên 35% (+9% giá mua).|Farmer trust. < 75 lifts breach chance to 35% (+9% buy price).|果农信任。<75时毁约率升至35%（采购价+9%）。
+tip_buyer|Uy tín khách hàng. < 60 giảm giá ký gửi còn 96%; < 40 bắt buộc ký gửi.|Buyer trust. < 60 cuts consignment to 96%; < 40 forces consignment.|客户信誉。<60寄售降至96%，<40强制寄售。
+tip_load|Tải xưởng = số cont / công suất. > 100% là Quá tải (−15 tươi, +6% rủi ro, −3 PHC).|Load = lots / capacity. > 100% overloads (−15 freshness, +6% risk, −3 PHC).|负荷=柜数/产能。>100%超负荷。
+tip_redlane|Luồng đỏ đang bật vì PHC < 50: thời gian chờ thông quan tăng thêm +4 ngày.|Red Lane active (PHC < 50): customs wait increases by +4 days.|红通道已开（PHC<50）：等待增加4天。
+tip_overload|Quá tải xưởng: giảm 15 độ tươi, tăng 6 điểm % Vàng O và trừ 3 PHC tháng này.|Overload active: −15 freshness, +6 pp Auramine O risk, −3 PHC this month.|超负荷：新鲜度−15，风险+6个百分点，合规−3。
+yard_s1|1. Vườn|1. Orchard|1.果园
+yard_s2|2. Xưởng|2. Packing|2.包装
+yard_s3|3. Bãi xe|3. Yard|3.车场
+yard_s4|4. Kiểm dịch|4. Testing|4.检测
+yard_s5|5. Vận tải|5. Freight|5.运输
+yard_s6|6. Cửa khẩu|6. Customs|6.口岸
+yard_s7|7. Thu tiền|7. Cash|7.结算
+yard_locked_slot|Khóa|Lock|已闭
+yard_building_short|Xây T{0}|M{0}|建{0}月
+yard_preview|Dự kiến|Plan|拟建
+yard_cold_on|Kho bật|Cold ON|冷库开
+yard_expanded_on|6 chuẩn|Cap 6|产能6
+yard_red_gate|ĐỎ +4d|RED +4d|红+4天
+yard_skip_hint|Nhấp để bỏ qua|Click to skip|按后跳过
+yard_chip_fmt|Lãi/Lỗ: {0} tỷ|P&L: {0} B|盈亏: {0}
+mr_tab_overview|Tổng quan & Waterfall|Overview & Waterfall|盈亏总计与收支图
+mr_tab_formula|Công thức & Phép tính|Formulas & Details|公式与计算
+mr_why_title|Vì sao tháng này lãi / lỗ?|Why this month gained / lost|本月盈亏原因
+mr_wf_export|+ Xuất khẩu|+ Export|+ 出口
+mr_wf_salvage|+ Thu hồi (45%)|+ Salvage (45%)|+ 回收(45%)
+mr_wf_offgrade|+ Hàng dạt|+ Off-grade|+ 次果
+mr_wf_goods|− Mua hàng|− Goods|− 采购
+mr_wf_test|− Kiểm nghiệm|− Testing|− 检测
+mr_wf_transport|− Vận tải|− Freight|− 运费
+mr_wf_fixed|− Định phí|− Fixed|− 固定
+mr_wf_interest|− Lãi vay|− Interest|− 利息
+mr_wf_capex|− 50% CAPEX|− 50% CAPEX|− 50%投资
+mr_wf_total|= Lãi/Lỗ|= Net P&L|= 盈亏
+mr_est_vs_act|Dự toán chi: {0:0.00} → Thực chi: {1:0.00} tỷ (chênh {2})|Est. outflow: {0:0.00} → Actual: {1:0.00} B (diff {2})|预计支出:{0:0.00} → 实际:{1:0.00}（差{2}）
+mr_kpi_delta_title|Biến động chỉ số (Trước → Sau)|KPI Changes (Before → After)|数值变化（前 → 后）
+mr_formula_toggle|Công thức & phép tính chi tiết|Detailed formulas & math|查看公式与计算
+mr_formula_toggle_hide|Thu gọn công thức chi tiết|Hide detailed formulas|关闭公式与计算
+mr_expand_hint|Nhấp từng dòng để xem chú thích & thay số thực.|Click any row to expand notes & actual values.|点击行查看提示与实际数值。
+mr_formula_buy|Giá mua thực / cont|Unit buy price|实际采购单价
+mr_formula_sell|Giá bán thực / cont|Unit sell price|实际销售单价
+mr_formula_rev|Doanh thu tháng|Monthly revenue|本月收入
+mr_formula_cost|Tổng chi phí|Total costs|总成本
+mr_formula_pnl|Lãi / Lỗ tháng|Monthly P&L|本月盈亏
+mr_formula_risk|Rủi ro lỗi tổng hợp|Combined defect risk|综合检疫风险
+mr_formula_delay|Ngày chờ & Độ tươi|Wait days & freshness|等待天数与新鲜度
+mr_formula_bridge|Cầu nối tiền mặt 4 bước|4-step cash bridge|4项现金流转
+mr_diag_win|Đóng góp dương lớn nhất: {0} lô thông quan mang về +{1:0.00} tỷ.|Top gain: {0} cleared lots earned +{1:0.00} B.|最大盈利：{0}柜通关收入+{1:0.00}。
+mr_diag_loss|Áp lực lớn nhất: {0} ({1:0.00} tỷ).|Largest drag: {0} ({1:0.00} B).|最大支出：{0}（{1:0.00}）。
+mr_diag_destroyed|Mất {0} lô hủy sau đóng (−{1} PHC, thu hồi {2:0.00} tỷ).|{0} packed lots destroyed (−{1} PHC, recovered {2:0.00} B).|销毁{0}柜（合规−{1}，回收{2:0.00}）。
+mr_diag_event|Biến cố {0} tác động trực tiếp tháng này.|Event {0} impacted this month.|本月受事件 "{0}" 影响。
+mr_diag_redlane|Luồng đỏ (PHC < 50) kéo dài +4 ngày chờ biên.|Red Lane (PHC < 50) added +4 border wait days.|红通道（PHC<50）增加4天等待。
+mr_diag_overload|Quá tải xưởng: −15 tươi, +6% Vàng O, −3 PHC.|Overload: −15 freshness, +6% risk, −3 PHC.|超负荷：新鲜度−15，风险+6%，合规−3。
+mr_diag_cold|Kho đông giúp giảm 20% hao hụt đường bộ & tăng giá hàng dạt.|Cold storage cut road loss by 20% & boosted off-grade sales.|冷库降低20%陆运损并提高次果收入。
+mr_diag_unsettled|Nợ đỉnh vượt 4.00 tỷ ở bước chi — chưa bán hàng, dừng ván.|Peak debt exceeded 4.00 B upfront — sales unsettled, run ended.|月初债务超4.00，未结算销售并截止。
+mr_pipe_s1|Đặt {0}|Order {0}|买{0}柜
+mr_pipe_s2|LK {0}%|Link {0}%|合作{0}%
+mr_pipe_s3|Kiểm {0}|Test {0}|{0}测
+mr_pipe_s4|Bộ {0}%|Road {0}%|陆{0}%
+mr_pipe_s5|Qua {0}|OK {0}|通{0}
+mr_pipe_s6|{0}|{0}|{0}
+mr_pipe_s7|{0}|{0}|{0}
+end_chk_12m|Hoàn thành đủ 12/12 tháng|Completed 12/12 months|完成 12/12 个月
+end_chk_profit|Lãi ≥ 4.00 tỷ (A ≥ 5.00 · S ≥ 6.00 & PHC ≥ 80)|Profit ≥ 4.00 B (A ≥ 5.00 · S ≥ 6.00 & PHC ≥ 80)|利润 ≥ 4.00（A≥5 · S≥6且合规≥80）
+end_chk_limits|Nợ đỉnh ≤ 4.00 tỷ & PHC ≥ 20|Peak debt ≤ 4.00 B & PHC ≥ 20|最高债务 ≤ 4.00 且 PHC ≥ 20
+end_why_win|Vì sao thắng|Why you won|达标原因
+end_why_loss|Vì sao thua / chưa đạt|Why you missed / lost|未达标原因
+end_review_months|Xem lại từng tháng (chỉ đọc):|Review any month (read-only):|点击回顾每月（只读）：
+end_confirm_restart_title|Chơi ván mới?|Start a new season?|确定重新开始？
+end_confirm_restart_body|Bạn đã sao chép Replay Code chưa? Quay về màn hình đầu sẽ đóng bảng tổng kết này.|Have you copied your Replay Code? Returning to start will close this summary.|已复制校验码了吗？返回首页将关闭本总结。
+end_confirm_restart_yes|Về màn hình đầu|Return to Start|返回首页
+end_confirm_restart_no|Giữ lại sao chép|Stay & Copy|保留并复制
+end_damage_fmt|Thiệt hại từ chối/hủy: {0} / {1} lô|Rejected / Destroyed lots: {0} / {1}|拒收/销毁：{0}/{1} 柜
+end_best_worst_fmt|Lỗ nhất: T{0} ({1:0.00}) · Nợ đỉnh: T{2} ({3:0.00})|Worst: M{0} ({1:0.00}) · Peak debt: M{2} ({3:0.00})|最差:{0}月({1:0.00}) · 峰债:{2}月({3:0.00})
+end_cold_exp_fmt|Hưởng lợi Kho đông: {0} tháng · Xưởng mở rộng: {1} tháng|Cold storage: {0} mo · Expanded plant: {1} mo|冷库运行:{0}月 · 扩建运行:{1}月
+cont_quick_max|Tối đa {0}|Max {0}|最多{0}
+forced_lock_short|Khóa ký gửi|Locked|已闭
+fmt_formula_buy_val|({0:0.00} * {1:0.00} * {2:0.000}) = {3:0.000} tỷ/cont|({0:0.00} * {1:0.00} * {2:0.000}) = {3:0.000} B/lot|({0:0.00} * {1:0.00} * {2:0.000}) = {3:0.000}/柜
+fmt_formula_sell_val|({0:0.000} * {1:0.00} * {2:0.00} * {3}/90) = {4:0.000} tỷ/cont|({0:0.000} * {1:0.00} * {2:0.00} * {3}/90) = {4:0.000} B/lot|({0:0.000} * {1:0.00} * {2:0.00} * {3}/90) = {4:0.000}/柜
+fmt_formula_risk_val|1 − (1 − {0:P1}) * (1 − {1:P1}) = {2:P1}|1 − (1 − {0:P1}) * (1 − {1:P1}) = {2:P1}|1 − (1 − {0:P1}) * (1 − {1:P1}) = {2:P1}
+fmt_formula_delay_val|Bộ {0:0.0}d (−{1:0.0} tươi) · Biển {2:0.0}d (−{3:0.0} tươi) → TB {4:0.0}d|Road {0:0.0}d (−{1:0.0}) · Sea {2:0.0}d (−{3:0.0}) → Avg {4:0.0}d|陆{0:0.0}天(−{1:0.0}) · 海{2:0.0}天(−{3:0.0}) → 均{4:0.0}天
+fmt_formula_cost_val|Mua {0:0.00} + Kiểm {1:0.00} + Vận {2:0.00} + Định {3:0.00} + Lãi {4:0.00} = {5:0.00}|Buy {0:0.00} + Test {1:0.00} + Frt {2:0.00} + Fix {3:0.00} + Int {4:0.00} = {5:0.00}|采{0:0.00}+检{1:0.00}+运{2:0.00}+固{3:0.00}+息{4:0.00}={5:0.00}
+fmt_formula_rev_val|XK {0:0.00} + Hủy {1:0.00} ({2:P0}) + Dạt {3:0.00} = {4:0.00}|Exp {0:0.00} + Salv {1:0.00} ({2:P0}) + Off {3:0.00} = {4:0.00}|出{0:0.00}+回{1:0.00}({2:P0})+次{3:0.00}={4:0.00}
+fmt_formula_pnl_val|{0:0.00} − {1:0.00} − 0.5*{2:0.00} = {3:+0.00;-0.00;0.00}|{0:0.00} − {1:0.00} − 0.5*{2:0.00} = {3:+0.00;-0.00;0.00}|{0:0.00}−{1:0.00}−0.5*{2:0.00}={3:+0.00;-0.00;0.00}
+note_buy|Giá mua nền * hệ số biến cố * (0.98 + 0.04 * tỷ lệ liên kết).|Base buy * event mult * (0.98 + 0.04 * linked share).|基准采购价 * 事件数 * (0.98+0.04*合作比例)。
+note_sell|Giá bán nền (tươi 90%) * biến cố * hệ số thanh toán * độ tươi / 90.|Base sell (90% freshness) * event * pay term * freshness / 90.|基准售价(90%) * 事件 * 结算数 * 新鲜度/90。
+note_risk|Xác suất lỗi = 1 − (1 − Cadimi) * (1 − Vàng O).|Defect chance = 1 − (1 − Cadmium) * (1 − Auramine O).|综合风险 = 1−(1−镉)*(1−碱性嫩黄)。
+note_delay|Bộ có thể tắc biên; Biển ổn định hơn; Kho đông giảm 20% hao hụt đường bộ.|Road faces border jams; Sea is steadier; Cold storage cuts road loss by 20%.|陆运常拥堵，海运较稳，冷库减20%陆运损。
+note_cost|Tổng chi tiền mặt đầu tháng trước khi ghi nhận doanh thu.|Total cash costs paid before revenue is collected.|收款前支付的总成本。
+note_rev|Doanh thu = Xuất khẩu + Thu hồi lô hủy (45% giá mua) + Hàng dạt ngoài cont.|Revenue = Export + Destroyed salvage (45% buy) + Off-grade sales.|收入 = 出口 + 销毁回收(45%) + 次果收入。
+note_pnl|Ghi nhận 50% CAPEX vào lãi/lỗ tháng đầu tư; 100% vẫn trừ tiền mặt ngay.|50% of CAPEX hits P&L immediately; 100% hits cash outflow upfront.|50%投资计入本月损益，100%计入月初现金。
+note_bridge|Tiền cuối = Tiền đầu + Thu cũ − Chi − CAPEX + Vay mới + Thu mới − Trả gốc.|Closing cash = Opening + Prior − Costs − CAPEX + New debt + Collected − Repaid.|期末现金=期初+收旧−支出−投资+新贷+实收−还款。
+# v2.4.1 Approved UX Highlights (Stamp, Staggered WF, Floating Tags, T1 Checklist, Glossary)
+stamp_cleared|Đạt thông quan|CLEARED|顺利通关
+stamp_redlane|Luồng đỏ|RED LANE|红通道
+stamp_destroyed|Bị hủy lô|DESTROYED|批次销毁
+stamp_bankrupt|Phá sản|BANKRUPT|破产
+tag_truck_plus|+{0} xe|+{0} lot|+{0}柜
+tag_truck_minus|−{0} xe|−{0} lot|−{0}柜
+tag_linked|LK {0}%|Link {0}%|合作{0}%
+tag_route|Bộ {0}%|Road {0}%|陆{0}%
+tag_test_farm|Tại vườn +3d|Farm +3d|园测+3天
+tag_test_pack|Sau đóng −12?|Pack −12?|装后−12?
+tag_pay_now|Thu ngay 98%|Upfront 98%|现结98%
+tag_pay_consign|Ký gửi treo 60%|Consign 60%|寄售延60%
+tag_cold_on|Kho đông dự kiến|Cold planned|拟建冷库
+tag_cold_off|Bỏ kho đông|Cold removed|取消冷库
+tag_exp_on|Mở xưởng dự kiến|Expand planned|拟扩建
+tag_exp_off|Bỏ mở xưởng|Expand removed|取消扩建
+lock_max_cont|[!] Đã đạt tối đa ({0}/{0} xe)|[!] Max reached ({0}/{0} lots)|[!] 已达上限（{0}/{0}柜）
+lock_capex_ready|[!] Đang vận hành|[!] Already active|[!] 已运行
+lock_capex_building|[!] Đang xây (xong T{0})|[!] Building (M{0})|[!] 建设中（{0}月）
+lock_capex_late|[!] Không kịp trước T12|[!] Too late before M12|[!] 年底前无法启用
+lock_forced_pay|[!] Uy tín KH < 40: bắt buộc ký gửi|[!] Trust < 40: consignment forced|[!] 信誉<40：强制寄售
+t1_chk_title|Mới chơi · 3 mục T1|First Month · 3 Items|首月3项提示
+t1_chk_1|1. Đặt số xe (container)|1. Set container count|1. 设定集装箱数
+t1_chk_2|2. Chỉnh nguồn / tuyến|2. Adjust source / route|2. 调整货源/路线
+t1_chk_3|3. Chốt tháng 1|3. Close Month 1|3. 结算第1月
+price_delta_na|—|—|—
+glossary_title|Từ điển:|Glossary:|查验：
+gl_phc|PHC|PHC|PHC
+gl_redlane|Luồng đỏ|Red Lane|红通道
+gl_overload|Quá tải|Overload|超负荷
+gl_consign|Ký gửi|Consign|寄售
+gl_offgrade|Hàng dạt|Off-grade|次果
+gl_capex|CAPEX|CAPEX|投资
+gl_replay|Replay Code|Replay Code|校验码
+gl_desc_phc|Mã đóng gói PHC (20–100). Lô hủy sau đóng trừ 12 điểm; dưới 20 thua.|Packing House Code (20–100). Destroyed packed lots cost 12; below 20 loses.|包装厂代码(20–100)，销毁扣12分，低于20吊销。
+gl_desc_redlane|PHC < 50 bật Luồng đỏ, mọi chuyến phải chờ thêm +4 ngày thông quan.|PHC < 50 triggers Red Lane, adding +4 days wait time.|PHC<50会开红通道，等待额外+4天。
+gl_desc_overload|Đặt cont vượt công suất xưởng: −15 độ tươi, +6% Vàng O, −3 PHC.|Exceeding capacity: −15 freshness, +6% Auramine O risk, −3 PHC.|超负荷：新鲜度−15，风险+6%，合规−3。
+gl_desc_consign|Trả chậm 60% doanh thu XK sang tháng sau (80% nếu gặp biến cố chậm trả).|Defers 60% of export sales to next month (80% during late-payment event).|60%出口收入延至下月（延迟事件为80%）。
+gl_desc_offgrade|2.7 tấn sầu riêng dạt/cont đạt chuẩn; kho đông giúp tăng giá từ 0.04 lên 0.115.|2.7 t off-grade per cleared lot; cold storage lifts value 0.04 → 0.115 B.|每合格柜2.7吨次果，冷库且次果增至0.115。
+gl_desc_capex|Đầu tư dài hạn trừ 100% tiền mặt ngay, ghi 50% vào lãi/lỗ tháng đó.|Long-term investment hits cash 100% upfront, 50% hits monthly P&L.|长期投资月初扣100%现金，50%计入本月损益。
+gl_desc_replay|Chuỗi 7 ký tự/tháng ghi lại toàn bộ quyết định để giảng viên kiểm chứng.|7 chars/month deterministic code used to verify and grade your run.|每7字/月记录决策，用于教师复现评分。

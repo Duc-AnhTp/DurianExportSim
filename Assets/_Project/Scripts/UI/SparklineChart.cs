@@ -10,6 +10,9 @@ namespace Game.UI
         readonly List<float> _cash = new List<float>();
         readonly List<float> _profit = new List<float>();
         public int RebuildVersion { get; private set; }
+        public float CurrentMin { get; private set; } = -1f;
+        public float CurrentMax { get; private set; } = 7f;
+        public System.Action<float, float> OnRangeChanged;
 
         public void SetData(IReadOnlyList<float> cash, IReadOnlyList<float> profit)
         {
@@ -19,6 +22,14 @@ namespace Game.UI
             _profit.Clear();
             if (cash != null) _cash.AddRange(cash);
             if (profit != null) _profit.AddRange(profit);
+
+            float minV = -1f, maxV = 7f;
+            for (int i = 0; i < _cash.Count; i++) { if (_cash[i] < minV) minV = _cash[i]; if (_cash[i] > maxV) maxV = _cash[i]; }
+            for (int i = 0; i < _profit.Count; i++) { if (_profit[i] < minV) minV = _profit[i]; if (_profit[i] > maxV) maxV = _profit[i]; }
+            CurrentMin = minV;
+            CurrentMax = maxV;
+            OnRangeChanged?.Invoke(minV, maxV);
+
             RebuildVersion++;
             SetVerticesDirty();
         }

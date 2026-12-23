@@ -127,6 +127,19 @@ public static class CoreContractTests
         double rhs = rx.Profit - 0.5 * rx.Capex;
         check("Resolve_CashBridgeInvariant", Math.Abs(lhs - rhs) < 1e-9);
         check("Resolve_OffGradeKgExact", rx.OffGradeKg == rx.Accepted * 2700);
+        var bkx = rx.Breakdown;
+        check("Resolve_BreakdownMatchesTotalsAndState",
+            bkx != null &&
+            Math.Abs((bkx.GoodsCost + bkx.TestCost + bkx.TransportCost + bkx.FixedCost + rx.Interest) - rx.Costs) < 1e-9 &&
+            bkx.ComplianceBefore == 80 &&
+            bkx.ComplianceBefore + bkx.ComplianceDelta == rx.ComplianceAfter &&
+            bkx.QualityBefore == 85 &&
+            bkx.FarmerTrustAfter == gx.State.FarmerTrust &&
+            bkx.BuyerTrustAfter == gx.State.BuyerTrust &&
+            bkx.LoadAfter == gx.State.Load &&
+            bkx.ContainersOrdered == 4 &&
+            Math.Abs(bkx.BuyPrice - bkx.BaseBuyPrice * bkx.EventBuyMult * bkx.LinkedFactor) < 1e-9 &&
+            Math.Abs(bkx.EffectiveRisk - (1.0 - (1.0 - bkx.CadmiumRisk) * (1.0 - bkx.YellowORisk))) < 1e-9);
 
         var gSeaF = new GameSession("SV1", "42");
         var rSeaF = gSeaF.Play(new Decision { Containers = 1, LinkedShare = 1f, RoadShare = 0f, Testing = TestTiming.AtFarm, Payment = Payment.Upfront });

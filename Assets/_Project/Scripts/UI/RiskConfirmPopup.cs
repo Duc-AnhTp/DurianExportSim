@@ -11,6 +11,8 @@ namespace Game.UI
     public sealed class RiskConfirmPopup : MonoBehaviour
     {
         GameObject _root;
+        CanvasGroup _rootGroup;
+        PopupAnimator _animator;
         TextMeshProUGUI _title, _detail, _prompt, _cancelTxt, _confirmTxt;
         Button _cancelBtn, _confirmBtn;
         double _stressPeakDebt;
@@ -25,10 +27,12 @@ namespace Game.UI
             if (_root != null) return;
             _root = UIFactory.Panel(parent, "RiskConfirmPopup", new Color(0.02f, 0.06f, 0.05f, 0.90f), false);
             UIFactory.Stretch(_root);
-            UIFactory.EnsureOverlayGroup(_root);
+            _rootGroup = UIFactory.EnsureOverlayGroup(_root);
 
             var card = UIFactory.Panel(_root.transform, "RiskCard", UITheme.PanelBg, true);
             UIFactory.SetRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340, -160), new Vector2(340, 160));
+            _animator = _root.AddComponent<PopupAnimator>();
+            _animator.Configure(_rootGroup, card.GetComponent<RectTransform>(), 0.18f);
 
             _title = UIFactory.Tmp(card.transform, "", 20, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_title.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -56), new Vector2(-28, -18));
@@ -62,6 +66,7 @@ namespace Game.UI
             _previousSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             _root.SetActive(true);
             RefreshLocalization();
+            _animator?.PlayOpen();
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(_cancelBtn.gameObject);
         }
 
