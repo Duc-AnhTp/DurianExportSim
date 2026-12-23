@@ -36,20 +36,24 @@ jobs:
 
       - name: Build Tests and Sim (Release, net8.0, warnaserror)
         run: |
-          dotnet build Tools/Tests/Tests.csproj -c Release -warnaserror | tee QA/ci-artifacts/build-tests.log
-          dotnet build Tools/Sim/Sim.csproj -c Release -warnaserror | tee QA/ci-artifacts/build-sim.log
+          set -euo pipefail
+          dotnet build Tools/Tests/Tests.csproj -c Release -warnaserror 2>&1 | tee QA/ci-artifacts/build-tests.log
+          dotnet build Tools/Sim/Sim.csproj -c Release -warnaserror 2>&1 | tee QA/ci-artifacts/build-sim.log
 
       - name: Run Tools/Tests (fail-closed incl. 10 canonical fixtures, T12 seed 23, LocChecks, TeacherCli)
         run: |
-          dotnet run --no-build -c Release --project Tools/Tests | tee QA/ci-artifacts/tests.log
+          set -euo pipefail
+          dotnet run --no-build -c Release --project Tools/Tests 2>&1 | tee QA/ci-artifacts/tests.log
 
       - name: Run Tools/Sim 480x200 (seeds 0..199, assert targets)
         run: |
-          dotnet run --no-build -c Release --project Tools/Sim -- --offset 0 --count 200 --out-dir QA/ci-artifacts --assert-targets | tee QA/ci-artifacts/sim-0-200.log
+          set -euo pipefail
+          dotnet run --no-build -c Release --project Tools/Sim -- --offset 0 --count 200 --out-dir QA/ci-artifacts --assert-targets 2>&1 | tee QA/ci-artifacts/sim-0-200.log
 
       - name: Run Tools/Sim 2000 new seeds (20000..21999, assert targets)
         run: |
-          dotnet run --no-build -c Release --project Tools/Sim -- --offset 20000 --count 2000 --out-dir QA/ci-artifacts --assert-targets | tee QA/ci-artifacts/sim-20000-2000.log
+          set -euo pipefail
+          dotnet run --no-build -c Release --project Tools/Sim -- --offset 20000 --count 2000 --out-dir QA/ci-artifacts --assert-targets 2>&1 | tee QA/ci-artifacts/sim-20000-2000.log
 
       - name: TeacherVerifyCli smoke checks (single, invalid, BOM quoted CSV with Unsettled)
         run: |

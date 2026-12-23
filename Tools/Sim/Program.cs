@@ -40,7 +40,12 @@ foreach (bool expand in new[] { false, true })
     uniqueEffective.Add($"{effN}|{linked}|{road}|{test}|{pay}|{cold}|{expand}");
     string label = $"({n},{(int)Math.Round(linked * 10)},{(test == TestTiming.AtFarm ? 1 : 0)},{(int)Math.Round(road * 10)},{(pay == Payment.Upfront ? 1 : 0)},{(cold ? 1 : 0)},{(expand ? 1 : 0)})";
 
-    fixedRows.Add(RunPolicy(label, offset, count, _ => d.Clone(), replayLimit: 2));
+    fixedRows.Add(RunPolicy(label, offset, count, s =>
+    {
+        var decision = d.Clone();
+        decision.Containers = Math.Min(decision.Containers, s.MaxContainers);
+        return decision;
+    }, replayLimit: 2));
 }
 
 Console.WriteLine($"Fixed Strategies: {fixedRows.Count} (unique effective after clamp: {uniqueEffective.Count}), win>=50%: {fixedRows.Count(r => r.Won * 2 >= count)}");
