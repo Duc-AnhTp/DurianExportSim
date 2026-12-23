@@ -77,11 +77,11 @@ namespace Game.UI
         public void Build(Transform parent)
         {
             if (_root != null) return;
-            _root = UIFactory.Panel(parent, "HelpPopup", new Color(0.02f, 0.06f, 0.05f, 0.90f), false);
+            _root = UIFactory.Panel(parent, "HelpPopup", UITheme.ScrimModal, false, raycastTarget: true);
             UIFactory.Stretch(_root);
             _rootGroup = UIFactory.EnsureOverlayGroup(_root);
 
-            var card = UIFactory.Panel(_root.transform, "HelpCard", UITheme.PanelBg, true);
+            var card = UIFactory.LedgerPanel(_root.transform, "HelpCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
             _cardRt = card.GetComponent<RectTransform>();
             UIFactory.SetRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-460, -330), new Vector2(460, 330));
 
@@ -167,11 +167,12 @@ namespace Game.UI
                 var img = dotGo.GetComponent<Image>();
                 img.sprite = UITheme.CircleSprite();
                 img.color = UITheme.BorderSubtle;
-                img.raycastTarget = true;
+                UIFactory.ExpandHitArea(img, 7f);
                 var dotBtn = dotGo.GetComponent<Button>();
                 dotBtn.targetGraphic = img;
                 dotBtn.transition = Selectable.Transition.ColorTint;
-                dotBtn.onClick.AddListener(() => GoToCard(captured, captured >= _index ? 1f : -1f));
+                dotBtn.colors = UIFactory.DefaultColorBlock();
+                dotBtn.onClick.AddListener(() => { SoundManager.Play(SfxId.Click, 0.6f); GoToCard(captured, captured >= _index ? 1f : -1f); });
                 _dots[i] = img;
             }
 
@@ -181,7 +182,7 @@ namespace Game.UI
             UIFactory.SetRect(togGo, new Vector2(0, 0), new Vector2(0.45f, 0), new Vector2(28, 78), new Vector2(0, 108));
             var boxBorder = UIFactory.Panel(togGo.transform, "BoxBorder", UITheme.Gold, true);
             UIFactory.SetRect(boxBorder, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, -11), new Vector2(22, 11));
-            var boxBg = UIFactory.Panel(boxBorder.transform, "Box", new Color32(0x1D, 0x38, 0x30, 0xFF), true);
+            var boxBg = UIFactory.Panel(boxBorder.transform, "Box", UITheme.ToggleWell, true, raycastTarget: true);
             UIFactory.SetRect(boxBg, Vector2.zero, Vector2.one, new Vector2(2, 2), new Vector2(-2, -2));
             var check = UIFactory.Panel(boxBg.transform, "Check", UITheme.Gold, true);
             UIFactory.SetRect(check, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));

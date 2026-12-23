@@ -725,5 +725,107 @@ namespace Game.Tests.PlayMode
             for (int i = 0; i < dots.Length; i++)
                 Assert.NotNull(dots[i].GetComponent<Button>(), $"HelpPopup dot {i} missing Button");
         }
+
+        [UnityTest]
+        public IEnumerator YardStripView_HasOwnSubCanvas_AndIconLockLoaded()
+        {
+            _view.StartSession("SVCANV", "23", gradedMode: false);
+            yield return null;
+
+            var yard = _view.YardStrip;
+            var rootRt = typeof(YardStripView).GetField("_rootRt", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(yard) as RectTransform;
+            Assert.NotNull(rootRt);
+            var subCanvas = rootRt.GetComponent<Canvas>();
+            Assert.NotNull(subCanvas, "YardStripView must live on its own child Canvas for WebGL perf");
+            Assert.IsFalse(subCanvas.overrideSorting);
+            Assert.NotNull(subCanvas.GetComponent<GraphicRaycaster>());
+            Assert.NotNull(UIAssets.GetArt("icon_lock"), "icon_lock.png must load from Resources/Art/");
+            Assert.NotNull(UITheme.PanelFrameSprite());
+            Assert.NotNull(UITheme.CardRecessedSprite());
+            Assert.NotNull(UITheme.CardElevatedSprite());
+            Assert.NotNull(UITheme.StampFrameSprite());
+            Assert.NotNull(UITheme.LedgerPatternSprite());
+        }
+
+        [UnityTest]
+        public IEnumerator UIFactory_DecorativePanelsAndTmp_DefaultRaycastTargetFalse()
+        {
+            var p = UIFactory.Panel(_root.transform, "DecoPanel", UITheme.CardBg, true);
+            Assert.IsFalse(p.GetComponent<Image>().raycastTarget);
+            var t = UIFactory.Tmp(p.transform, "DecoText", 14, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.Center);
+            Assert.IsFalse(t.raycastTarget);
+            var btn = UIFactory.Button(_root.transform, "ClickBtn", "OK", UITheme.Gold, UITheme.TextDark, 14, null);
+            Assert.IsTrue(btn.GetComponent<Image>().raycastTarget);
+            Assert.IsFalse(btn.GetComponentInChildren<TextMeshProUGUI>().raycastTarget);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TopHud_FiveMetersHaveThresholdTickMarks()
+        {
+            _view.StartSession("SVTICK", "23", gradedMode: false);
+            yield return null;
+
+            var barRow = GameObject.Find("BarRow").transform;
+            Assert.AreEqual(5, barRow.childCount);
+            Assert.NotNull(barRow.GetChild(0).Find("Track/Tick_20"));
+            Assert.NotNull(barRow.GetChild(0).Find("Track/Tick_50"));
+            Assert.NotNull(barRow.GetChild(0).Find("Track/Tick_80"));
+            Assert.NotNull(barRow.GetChild(1).Find("Track/Tick_75"));
+            Assert.NotNull(barRow.GetChild(1).Find("Track/Tick_90"));
+            Assert.NotNull(barRow.GetChild(2).Find("Track/Tick_75"));
+            Assert.NotNull(barRow.GetChild(3).Find("Track/Tick_40"));
+            Assert.NotNull(barRow.GetChild(3).Find("Track/Tick_60"));
+            Assert.NotNull(barRow.GetChild(4).Find("Track/Tick_100"));
+        }
+
+        [UnityTest]
+        public IEnumerator SoundManager_MutePersists_AndLoadsAll8ClipsUnder300KB()
+        {
+            PlayerPrefs.DeleteKey(SoundManager.MutePrefKey);
+            SoundManager.LoadSavedMute();
+            Assert.IsFalse(SoundManager.Muted);
+            Assert.IsTrue(SoundManager.ToggleMute());
+            SoundManager.LoadSavedMute();
+            Assert.IsTrue(SoundManager.Muted);
+            Assert.DoesNotThrow(() => SoundManager.Play(SfxId.Click));
+            PlayerPrefs.DeleteKey(SoundManager.MutePrefKey);
+            SoundManager.LoadSavedMute();
+
+            Assert.NotNull(SoundManager.Instance);
+            Assert.AreEqual(8, SoundManager.Instance.LoadedClipCount);
+
+            string sfxDir = System.IO.Path.Combine(Application.dataPath, "_Project/Resources/Audio/SFX");
+            long total = 0;
+            foreach (var f in System.IO.Directory.GetFiles(sfxDir, "*.*"))
+            {
+                if (f.EndsWith(".meta")) continue;
+                total += new System.IO.FileInfo(f).Length;
+            }
+            Assert.LessOrEqual(total, 307200L, $"SFX dir must be <= 300 KB, got {total} bytes");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator UIEffect_AttachedOnlyToMainCtas_AndReducedMotionDisablesShiny()
+        {
+            var btnStart = GetField<Button>("_btnStart");
+            var btnClose = GetField<Button>("_btnCloseMonth");
+            var fxStart = btnStart.GetComponent<Coffee.UIEffects.UIEffect>();
+            var fxClose = btnClose.GetComponent<Coffee.UIEffects.UIEffect>();
+            Assert.NotNull(fxStart);
+            Assert.NotNull(fxClose);
+
+            // Under ReducedMotion = true (SetUp default), shiny transition must be None
+            Assert.AreEqual(Coffee.UIEffects.TransitionFilter.None, fxStart.transitionFilter);
+            Assert.AreEqual(Coffee.UIEffects.TransitionFilter.None, fxClose.transitionFilter);
+
+            // PrimeTween helper must snap cleanly when ReducedMotion is enabled
+            UIJuice.PopScale(btnStart.transform, 0.5f, 0.25f);
+            Assert.AreEqual(Vector3.one, btnStart.transform.localScale);
+            UIJuice.PunchScale(btnStart.transform, 0.1f, 0.15f);
+            Assert.AreEqual(Vector3.one, btnStart.transform.localScale);
+            yield return null;
+        }
     }
 }

@@ -11,13 +11,26 @@ namespace Game.UI
     // Bộ tạo control uGUI + TextMeshPro dùng chung (một nguồn token UITheme, không phụ thuộc OS font)
     public static class UIFactory
     {
-        public static GameObject Panel(Transform parent, string name, Color col, bool rounded = true)
+        public static GameObject Panel(Transform parent, string name, Color col, bool rounded = true, bool raycastTarget = false)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
             img.color = col;
-            if (rounded) { img.sprite = UITheme.RoundedSprite(); img.type = Image.Type.Sliced; }
+            img.raycastTarget = raycastTarget;
+            if (rounded) { img.sprite = UITheme.CardElevatedSprite(); img.type = Image.Type.Sliced; }
+            return go;
+        }
+
+        public static GameObject LedgerPanel(Transform parent, string name, Color col, bool recessed = false, bool raycastTarget = false)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var img = go.GetComponent<Image>();
+            img.color = col;
+            img.raycastTarget = raycastTarget;
+            img.sprite = recessed ? UITheme.CardRecessedSprite() : UITheme.PanelFrameSprite();
+            img.type = Image.Type.Sliced;
             return go;
         }
 
@@ -34,6 +47,7 @@ namespace Game.UI
             t.color = col;
             t.alignment = align;
             t.richText = richText;
+            t.raycastTarget = false;
 #if UNITY_6000_0_OR_NEWER
             t.textWrappingMode = TextWrappingModes.Normal;
 #else
@@ -43,11 +57,33 @@ namespace Game.UI
             return t;
         }
 
+        public static ColorBlock DefaultColorBlock()
+        {
+            return new ColorBlock
+            {
+                normalColor = Color.white,
+                highlightedColor = new Color(1.08f, 1.08f, 1.08f, 1f),
+                pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f),
+                selectedColor = new Color(1.04f, 1.04f, 1.04f, 1f),
+                disabledColor = new Color(0.62f, 0.66f, 0.65f, 0.72f),
+                colorMultiplier = 1f,
+                fadeDuration = 0.08f
+            };
+        }
+
+        public static void ExpandHitArea(Graphic graphic, float padding = 6f)
+        {
+            if (graphic == null) return;
+            graphic.raycastTarget = true;
+            graphic.raycastPadding = new Vector4(-padding, -padding, -padding, -padding);
+        }
+
         public static Button Button(Transform parent, string name, string label, Color bg, Color txtCol, float fontSize, Action onClick)
         {
-            var go = Panel(parent, name, bg, true);
+            var go = Panel(parent, name, bg, true, raycastTarget: true);
             var btn = go.AddComponent<Button>();
-            btn.onClick.AddListener(() => onClick?.Invoke());
+            btn.colors = DefaultColorBlock();
+            btn.onClick.AddListener(() => { SoundManager.UnlockAudio(); onClick?.Invoke(); });
             var txt = Tmp(go.transform, label, fontSize, FontStyles.Bold, txtCol, TextAlignmentOptions.Center, false);
             Stretch(txt.gameObject);
             var le = go.AddComponent<LayoutElement>();
@@ -57,7 +93,8 @@ namespace Game.UI
 
         public static TMP_InputField Input(Transform parent, string name, string initial, bool readOnly = false, bool multiLine = false, float fontSize = 18f)
         {
-            var go = Panel(parent, name, UITheme.BgDeep, true);
+            var go = Panel(parent, name, UITheme.BgDeep, true, raycastTarget: true);
+            go.GetComponent<Image>().sprite = UITheme.CardRecessedSprite();
             var area = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
             area.transform.SetParent(go.transform, false);
             SetRect(area, Vector2.zero, Vector2.one, new Vector2(12, 6), new Vector2(-12, -6));

@@ -398,3 +398,15 @@ end_chk_phc_fmt|PHC {0} ≥ 20|PHC {0} ≥ 20|PHC {0} ≥ 20
 end_why_win_fallback|Duy trì được lãi mục tiêu và tuân thủ suốt 12 tháng.|Maintained target profit and compliance across all 12 months.|全年12个月保持达标利润与合规水平。
 end_reason_bankrupt|Nợ đỉnh vượt hạn mức 4.00 tỷ ở bước chi tháng {0}.|Peak debt exceeded the 4.00 B limit upfront in month {0}.|第{0}月月初债务超出 4.00 十亿盾上限。
 end_reason_revoked|PHC tụt dưới 20 điểm do nhiều lô bị hủy hoặc quá tải.|PHC fell below 20 due to destroyed lots or overload.|因批次销毁或超负荷，PHC低于20分被吊销。
+# v2.5.0 Batch 2 Ledger Polish & Audio keys (0 new CJK glyphs)
+sfx_mute|Tiếng|Sound|SFX
+sfx_on|Bật|On|开
+sfx_off|Tắt|Off|关
+chart_cash_short|Tiền|Cash|现金
+chart_profit_short|Lãi|P&L|利润
+id_rule_hint|0-9, A-Z, giữ số 0 đầu|0-9, A-Z, keeps leading 0|学号：0-9、A-Z，保留首0
+id_char_blocked|Đã chặn ký tự không hợp lệ (chỉ 0-9, A-Z)|Blocked invalid character (0-9, A-Z only)|仅允许英文字母和数字
+yard_tag_linked|LK|L|合
+yard_tag_spot|TD|S|散
+yard_tag_road|B|R|陆
+yard_tag_sea|Bi|S|海

@@ -58,6 +58,7 @@ namespace Game.UI
 
         float _wfAnimTimer;
         bool _wfAnimating;
+        PrimeTween.Tween _pnlRollTween;
         const float WfStepSec = 0.12f;
 
         sealed class WaterfallRow
@@ -95,11 +96,11 @@ namespace Game.UI
         public void Build(Transform parent)
         {
             if (_root != null) return;
-            _root = UIFactory.Panel(parent, "MonthReportView", new Color(0.02f, 0.06f, 0.05f, 0.90f), false);
+            _root = UIFactory.Panel(parent, "MonthReportView", UITheme.ScrimModal, false, raycastTarget: true);
             UIFactory.Stretch(_root);
             _rootGroup = UIFactory.EnsureOverlayGroup(_root);
 
-            var card = UIFactory.Panel(_root.transform, "ReportCard", UITheme.PanelBg, true);
+            var card = UIFactory.LedgerPanel(_root.transform, "ReportCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
             _cardRt = card.GetComponent<RectTransform>();
             // Bottom edge at -350, BtnContinue bottom at -328, top at -276 (geometrically clear of EndGameView.BtnRestart)
             UIFactory.SetRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-500, -350), new Vector2(500, 380));
@@ -175,7 +176,7 @@ namespace Game.UI
             UIFactory.SetRect(_whyText.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 6), new Vector2(-14, -6));
 
             // Waterfall card (10 rows, click anywhere to fast-complete staggered animation)
-            var wfCard = UIFactory.Panel(ovContent, "WaterfallCard", UITheme.CardBg, true);
+            var wfCard = UIFactory.Panel(ovContent, "WaterfallCard", UITheme.CardBg, true, raycastTarget: true);
             var wfSkipBtn = wfCard.AddComponent<Button>();
             wfSkipBtn.transition = Selectable.Transition.None;
             wfSkipBtn.onClick.AddListener(CompleteWaterfallInstant);
@@ -247,14 +248,16 @@ namespace Game.UI
             _continueBtnTxt = _continueBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_continueBtn.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 22), new Vector2(-28, 74));
 
-            // Diagonal outcome stamp badge strictly above mini-pipeline (no overlap with final result cell)
+            // Diagonal outcome stamp badge strictly above mini-pipeline (double-border StampFrameSprite)
             _stampGo = UIFactory.Panel(card.transform, "OutcomeStamp", UITheme.Emerald, true);
             _stampBorder = _stampGo.GetComponent<Image>();
+            _stampBorder.sprite = UITheme.StampFrameSprite();
+            _stampBorder.type = Image.Type.Sliced;
             _stampBorder.raycastTarget = false;
             var stampIn = UIFactory.Panel(_stampGo.transform, "In", UITheme.PanelBg, true);
             _stampBg = stampIn.GetComponent<Image>();
             _stampBg.raycastTarget = false;
-            UIFactory.SetRect(stampIn, Vector2.zero, Vector2.one, new Vector2(2.5f, 2.5f), new Vector2(-2.5f, -2.5f));
+            UIFactory.SetRect(stampIn, Vector2.zero, Vector2.one, new Vector2(4f, 4f), new Vector2(-4f, -4f));
             _stampTxt = UIFactory.Tmp(stampIn.transform, "", 11.5f, FontStyles.Bold, UITheme.Emerald, TextAlignmentOptions.Center, false);
             _stampTxt.raycastTarget = false;
             UIFactory.Stretch(_stampTxt.gameObject);
@@ -284,7 +287,7 @@ namespace Game.UI
 
             var fillGo = UIFactory.Panel(track.transform, "Fill", UITheme.Emerald, false);
             var fillImg = fillGo.GetComponent<Image>();
-            fillImg.sprite = null; // Crisp square bars for cumulative waterfall alignment
+            fillImg.sprite = UITheme.SquareSprite(); // Crisp square bars for cumulative waterfall alignment
             var fillRt = fillGo.GetComponent<RectTransform>();
             UIFactory.Stretch(fillGo);
 
@@ -312,10 +315,11 @@ namespace Game.UI
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            var hdrGo = UIFactory.Panel(wrap.transform, "Header", UITheme.CardElevated, true);
+            var hdrGo = UIFactory.Panel(wrap.transform, "Header", UITheme.CardElevated, true, raycastTarget: true);
             hdrGo.AddComponent<LayoutElement>().minHeight = 34f;
             var btn = hdrGo.AddComponent<Button>();
-            btn.onClick.AddListener(() => onToggle?.Invoke());
+            btn.colors = UIFactory.DefaultColorBlock();
+            btn.onClick.AddListener(() => { SoundManager.Play(SfxId.Click, 0.7f); onToggle?.Invoke(); });
 
             var title = UIFactory.Tmp(hdrGo.transform, "", 12.5f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(title.gameObject, new Vector2(0, 0), new Vector2(0.36f, 1), new Vector2(10, 0), new Vector2(-4, 0));
@@ -394,24 +398,29 @@ namespace Game.UI
             RefreshLocalization();
             _animator?.PlayOpen();
             StartStampAndWaterfallAnim();
+            if (!_isReviewMode)
+            {
+                SoundManager.Play(SfxId.Stamp, 0.85f);
+                SoundManager.Play((!_report.Unsettled && _report.Profit >= 0) ? SfxId.Gain : SfxId.Loss, 0.75f);
+            }
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(_continueBtn.gameObject);
         }
 
         void StartStampAndWaterfallAnim()
         {
+            if (_pnlRollTween.isAlive) _pnlRollTween.Stop();
+
             if (_stampGo != null)
             {
                 _stampGo.SetActive(true);
+                _stampAnimating = false;
                 if (UIAssets.ReducedMotion || _isReviewMode)
                 {
-                    _stampAnimating = false;
                     _stampGo.transform.localScale = Vector3.one;
                 }
                 else
                 {
-                    _stampAnimating = true;
-                    _stampTimer = 0f;
-                    _stampGo.transform.localScale = new Vector3(1.85f, 1.85f, 1f);
+                    UIJuice.PopScale(_stampGo.transform, 1.75f, 0.24f);
                 }
             }
 
@@ -429,6 +438,16 @@ namespace Game.UI
                     ApplyWaterfallFill(_wfRows[i], 0f);
                     _wfRows[i].Value.text = "0.00";
                 }
+                if (_wfRows.Count >= 10)
+                {
+                    var totalRow = _wfRows[9];
+                    float target = (float)totalRow.TargetAmount;
+                    _pnlRollTween = UIJuice.CounterRoll(0f, target, 0.45f, v =>
+                    {
+                        if (totalRow.Value != null)
+                            totalRow.Value.text = v.ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture);
+                    });
+                }
             }
         }
 
@@ -441,6 +460,7 @@ namespace Game.UI
 
         public void CompleteWaterfallInstant()
         {
+            if (_pnlRollTween.isAlive) _pnlRollTween.Stop();
             _wfAnimating = false;
             for (int i = 0; i < _wfRows.Count; i++)
             {
@@ -615,10 +635,10 @@ namespace Game.UI
 
             SetWf(0, "mr_wf_export", wfAmounts[0], UITheme.Emerald, MapX(Math.Min(segStarts[0], segEnds[0])), MapX(Math.Max(segStarts[0], segEnds[0])), true);
             SetWf(1, "mr_wf_salvage", wfAmounts[1], UITheme.Cyan, MapX(Math.Min(segStarts[1], segEnds[1])), MapX(Math.Max(segStarts[1], segEnds[1])), true);
-            SetWf(2, "mr_wf_offgrade", wfAmounts[2], new Color(0.20f, 0.80f, 0.65f), MapX(Math.Min(segStarts[2], segEnds[2])), MapX(Math.Max(segStarts[2], segEnds[2])), true);
+            SetWf(2, "mr_wf_offgrade", wfAmounts[2], UITheme.Mint, MapX(Math.Min(segStarts[2], segEnds[2])), MapX(Math.Max(segStarts[2], segEnds[2])), true);
             SetWf(3, "mr_wf_goods", wfAmounts[3], UITheme.Crimson, MapX(Math.Min(segStarts[3], segEnds[3])), MapX(Math.Max(segStarts[3], segEnds[3])), false);
             SetWf(4, "mr_wf_test", wfAmounts[4], UITheme.Amber, MapX(Math.Min(segStarts[4], segEnds[4])), MapX(Math.Max(segStarts[4], segEnds[4])), false);
-            SetWf(5, "mr_wf_transport", wfAmounts[5], new Color(0.95f, 0.45f, 0.30f), MapX(Math.Min(segStarts[5], segEnds[5])), MapX(Math.Max(segStarts[5], segEnds[5])), false);
+            SetWf(5, "mr_wf_transport", wfAmounts[5], UITheme.Coral, MapX(Math.Min(segStarts[5], segEnds[5])), MapX(Math.Max(segStarts[5], segEnds[5])), false);
             SetWf(6, "mr_wf_fixed", wfAmounts[6], UITheme.TextMuted, MapX(Math.Min(segStarts[6], segEnds[6])), MapX(Math.Max(segStarts[6], segEnds[6])), false);
             SetWf(7, "mr_wf_interest", wfAmounts[7], UITheme.CrimsonText, MapX(Math.Min(segStarts[7], segEnds[7])), MapX(Math.Max(segStarts[7], segEnds[7])), false);
             SetWf(8, "mr_wf_capex", wfAmounts[8], UITheme.Amber, MapX(Math.Min(segStarts[8], segEnds[8])), MapX(Math.Max(segStarts[8], segEnds[8])), false);

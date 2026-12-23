@@ -6,6 +6,8 @@
         "Game.UI",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
+        "Coffee.UIEffect",
+        "PrimeTween.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

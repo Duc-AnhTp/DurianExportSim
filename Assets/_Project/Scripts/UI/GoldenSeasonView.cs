@@ -50,13 +50,16 @@ namespace Game.UI
         Button _btnUtilities;
         TextMeshProUGUI _utilitiesBtnTxt;
         TextMeshProUGUI _reducedMotionBtnTxt;
+        TextMeshProUGUI _muteBtnTxt;
         TextMeshProUGUI _utilHelpBtnTxt;
 
         // Start screen
         TMP_InputField _idInput, _seedInput;
-        TextMeshProUGUI _startTitle, _startSub, _startGoal, _modeDescText, _idLabel, _seedLabel, _seedHint, _startErrorText;
+        TextMeshProUGUI _startTitle, _startSub, _startGoal, _modeDescText, _idLabel, _idRuleHint, _seedLabel, _seedHint, _startErrorText;
         TextMeshProUGUI _practiceTxt, _gradedTxt, _startHelpTxt, _startBtnText, _randBtnText;
-        Button _btnPractice, _btnGraded;
+        Button _btnPractice, _btnGraded, _btnStart;
+        Image _gradedBorder;
+        float _blockedCharFlashTimer;
 
         // Top HUD
         TextMeshProUGUI _hudTitle, _hudMonth, _hudModeBadge, _hudHelpTxt;
@@ -79,7 +82,7 @@ namespace Game.UI
 
         // Left Panel (Market & Sparkline)
         TextMeshProUGUI _mktHeader, _mktNews, _mktPrice, _mktPriceDelta, _mktPriceBasis, _mktBorder, _mktRisk, _chartTitle, _chartEmpty;
-        TextMeshProUGUI _chartMinLbl, _chartMaxLbl;
+        TextMeshProUGUI _chartMinLbl, _chartMaxLbl, _chartCashEndLbl, _chartProfitEndLbl;
         SparklineChart _chart;
         GameObject _eventCard;
         TextMeshProUGUI _eventTitle, _eventDesc;
@@ -113,7 +116,9 @@ namespace Game.UI
         TextMeshProUGUI _roadLeft, _roadRight, _roadHint;
         Slider _roadSlider;
         Button _btnTestFarm, _btnTestPack, _btnPayNow, _btnPayConsign;
+        Image _payNowLockIcon;
         Button _btnCold, _btnExpand, _btnCloseMonth;
+        bool _prevWarnDebt, _prevWarnLoad, _prevRedLane;
         TextMeshProUGUI _txtTestFarm, _txtTestPack, _txtPayNow, _txtPayConsign, _forcedConsignTxt;
         TextMeshProUGUI _txtTestHint, _txtPayHint;
         TextMeshProUGUI _txtCold, _txtExpand, _txtColdStatus, _txtExpandStatus, _capexLockTxt;
@@ -146,6 +151,7 @@ namespace Game.UI
         {
             if (bundledTmpFont != null) UITheme.SetTmpFont(bundledTmpFont);
             if (bundledFont != null) UITheme.SetCustomFont(bundledFont);
+            SoundManager.EnsureAttached(gameObject);
             EnsureEventSystem();
             BuildUI();
             ShowStartScreen();
@@ -187,6 +193,17 @@ namespace Game.UI
                 }
             }
 
+            // 2s flash warning when ValidateAsciiAlnum blocks an invalid character
+            if (_blockedCharFlashTimer > 0f)
+            {
+                _blockedCharFlashTimer -= dt;
+                if (_blockedCharFlashTimer <= 0f && _startErrorText != null && _startErrorKey == "id_char_blocked")
+                {
+                    _startErrorKey = null;
+                    _startErrorText.text = "";
+                }
+            }
+
             // Close open accordion / tooltip / utilities with Esc when no modal popup is open
             if (!IsAnyModalOpen() && UIFactory.IsCancelPressed())
             {
@@ -195,6 +212,21 @@ namespace Game.UI
                 else if (_estFormulaOpen) SetEstFormulaOpen(false);
                 else if (_openAccordionIdx >= 0) CloseAllAccordions();
             }
+
+            // Allow Enter key on Start screen to launch the session
+            if (_startOverlay != null && _startOverlay.activeSelf && !IsAnyModalOpen() && IsSubmitPressed())
+            {
+                OnStartGame();
+            }
+        }
+
+        static bool IsSubmitPressed()
+        {
+#if ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+#else
+            return false;
+#endif
         }
 
         bool IsAnyModalOpen() =>
@@ -255,6 +287,16 @@ namespace Game.UI
             var bg = UIFactory.Panel(canvasGo.transform, "Background", UITheme.BgDeep, false);
             UIFactory.Stretch(bg);
 
+            // Subtle tiled tropical export ledger background pattern (alpha 4-6%, 0 raycast)
+            var patGo = new GameObject("LedgerPattern", typeof(RectTransform), typeof(Image));
+            patGo.transform.SetParent(bg.transform, false);
+            var patImg = patGo.GetComponent<Image>();
+            patImg.sprite = UITheme.LedgerPatternSprite();
+            patImg.type = Image.Type.Tiled;
+            patImg.raycastTarget = false;
+            patImg.color = Color.white;
+            UIFactory.Stretch(patGo);
+
             BuildDashboard(bg.transform);
             BuildUtilitiesAndTooltipOverlays(bg.transform);
             BuildStartOverlay(bg.transform);
@@ -298,8 +340,8 @@ namespace Game.UI
         void BuildUtilitiesAndTooltipOverlays(Transform root)
         {
             // Utilities popover anchored top-right below TopHUD utilities button
-            _utilitiesPopup = UIFactory.Panel(root, "UtilitiesPopup", UITheme.PanelBg, true);
-            UIFactory.SetRect(_utilitiesPopup, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-500, -164), new Vector2(-268, -62));
+            _utilitiesPopup = UIFactory.LedgerPanel(root, "UtilitiesPopup", UITheme.PanelBg, recessed: false, raycastTarget: false);
+            UIFactory.SetRect(_utilitiesPopup, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-500, -206), new Vector2(-268, -62));
             var vlg = _utilitiesPopup.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 6;
             vlg.padding = new RectOffset(10, 10, 10, 10);
@@ -311,10 +353,21 @@ namespace Game.UI
             var rmBtn = UIFactory.Button(_utilitiesPopup.transform, "BtnReducedMotion", "", UITheme.CardElevated, UITheme.TextPrimary, 13, () =>
             {
                 UIAssets.ReducedMotion = !UIAssets.ReducedMotion;
+                UIJuice.ApplyCtaShiny(_btnStart != null ? _btnStart.gameObject : null, !UIAssets.ReducedMotion, addShadow: true);
+                UIJuice.ApplyCtaShiny(_btnCloseMonth != null ? _btnCloseMonth.gameObject : null, !UIAssets.ReducedMotion && _btnCloseMonth != null && _btnCloseMonth.interactable, addShadow: true);
                 RefreshUtilitiesText();
             });
             _reducedMotionBtnTxt = rmBtn.GetComponentInChildren<TextMeshProUGUI>();
             rmBtn.GetComponent<LayoutElement>().minHeight = 36f;
+
+            var muteBtn = UIFactory.Button(_utilitiesPopup.transform, "BtnMute", "", UITheme.CardElevated, UITheme.TextPrimary, 13, () =>
+            {
+                SoundManager.ToggleMute();
+                RefreshUtilitiesText();
+                SoundManager.Play(SfxId.Click, 0.8f);
+            });
+            _muteBtnTxt = muteBtn.GetComponentInChildren<TextMeshProUGUI>();
+            muteBtn.GetComponent<LayoutElement>().minHeight = 36f;
 
             var helpItemBtn = UIFactory.Button(_utilitiesPopup.transform, "BtnUtilHelp", "?", UITheme.CardBg, UITheme.Gold, 13, () =>
             {
@@ -327,7 +380,7 @@ namespace Game.UI
             _utilitiesPopup.SetActive(false);
 
             // Click-to-dismiss tooltip popover
-            _tooltipPopup = UIFactory.Panel(root, "TooltipPopover", new Color(0.04f, 0.10f, 0.08f, 0.96f), true);
+            _tooltipPopup = UIFactory.Panel(root, "TooltipPopover", UITheme.TooltipBg, true, raycastTarget: true);
             UIFactory.SetRect(_tooltipPopup, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-270, -214), new Vector2(270, -148));
             var tBtn = _tooltipPopup.AddComponent<Button>();
             tBtn.transition = Selectable.Transition.None;
@@ -355,9 +408,11 @@ namespace Game.UI
 
         void RefreshUtilitiesText()
         {
-            if (_utilitiesBtnTxt != null) _utilitiesBtnTxt.text = T("acc_utilities") + " v";
+            if (_utilitiesBtnTxt != null) _utilitiesBtnTxt.text = T("acc_utilities") + " ▼";
             if (_reducedMotionBtnTxt != null)
                 _reducedMotionBtnTxt.text = $"{T("reduced_motion")}: {T(UIAssets.ReducedMotion ? "reduced_motion_on" : "reduced_motion_off")}";
+            if (_muteBtnTxt != null)
+                _muteBtnTxt.text = $"{T("sfx_mute")}: {T(SoundManager.Muted ? "sfx_off" : "sfx_on")}";
             if (_utilHelpBtnTxt != null)
                 _utilHelpBtnTxt.text = T("help");
         }
@@ -368,8 +423,8 @@ namespace Game.UI
             _dashboardRoot.transform.SetParent(root, false);
             UIFactory.Stretch(_dashboardRoot);
 
-            // Compact TopHUD (~156px tall)
-            var top = UIFactory.Panel(_dashboardRoot.transform, "TopHUD", UITheme.PanelBg, true);
+            // Compact TopHUD (~156px tall) with 9-slice ledger frame
+            var top = UIFactory.LedgerPanel(_dashboardRoot.transform, "TopHUD", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -168), new Vector2(-20, -12));
 
             _hudTitle = UIFactory.Tmp(top.transform, "", 20, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
@@ -428,11 +483,11 @@ namespace Game.UI
             var brl = barRow.GetComponent<HorizontalLayoutGroup>();
             brl.spacing = 12; brl.childForceExpandWidth = true; brl.childForceExpandHeight = true;
 
-            CreateMeter(barRow.transform, "tip_compliance", 4, "phc", out _lblCompliance, out _barCompliance, out _smoothCompliance);
-            CreateMeter(barRow.transform, "tip_quality", 3, "offgrade", out _lblQuality, out _barQuality, out _smoothQuality);
-            CreateMeter(barRow.transform, "tip_farmer", 1, "phc", out _lblFarmer, out _barFarmer, out _smoothFarmer);
-            CreateMeter(barRow.transform, "tip_buyer", 5, "consign", out _lblBuyer, out _barBuyer, out _smoothBuyer);
-            CreateMeter(barRow.transform, "tip_load", 2, "overload", out _lblLoad, out _barLoad, out _smoothLoad);
+            CreateMeter(barRow.transform, "tip_compliance", 4, "phc", new[] { 20, 50, 80 }, 100f, out _lblCompliance, out _barCompliance, out _smoothCompliance);
+            CreateMeter(barRow.transform, "tip_quality", 3, "offgrade", new[] { 75, 90 }, 100f, out _lblQuality, out _barQuality, out _smoothQuality);
+            CreateMeter(barRow.transform, "tip_farmer", 1, "phc", new[] { 75 }, 100f, out _lblFarmer, out _barFarmer, out _smoothFarmer);
+            CreateMeter(barRow.transform, "tip_buyer", 5, "consign", new[] { 40, 60 }, 100f, out _lblBuyer, out _barBuyer, out _smoothBuyer);
+            CreateMeter(barRow.transform, "tip_load", 2, "overload", new[] { 100 }, 130f, out _lblLoad, out _barLoad, out _smoothLoad);
 
             // Full-width animated 7-stage YardStripView (~164px tall) between TopHUD and Body
             _yardStrip = gameObject.GetComponent<YardStripView>() ?? gameObject.AddComponent<YardStripView>();
@@ -452,7 +507,7 @@ namespace Game.UI
 
         void BuildMarketPanel(Transform parent)
         {
-            var p = UIFactory.Panel(parent, "MarketPanel", UITheme.PanelBg, true);
+            var p = UIFactory.LedgerPanel(parent, "MarketPanel", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(p, new Vector2(0, 0), new Vector2(0.295f, 1), Vector2.zero, new Vector2(-8, 0));
 
             _mktHeader = UIFactory.Tmp(p.transform, "", 15, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
@@ -506,6 +561,21 @@ namespace Game.UI
                 _chartMinLbl.text = mn.ToString("0.0", CultureInfo.InvariantCulture);
                 _chartMaxLbl.text = mx.ToString("0.0", CultureInfo.InvariantCulture);
             };
+            _chartCashEndLbl = UIFactory.Tmp(chartBox.transform, "", 9.5f, FontStyles.Bold, UITheme.Emerald, TextAlignmentOptions.MidlineRight, false);
+            UIFactory.SetRect(_chartCashEndLbl.gameObject, new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -26), new Vector2(-10, -8));
+            _chartProfitEndLbl = UIFactory.Tmp(chartBox.transform, "", 9.5f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineRight, false);
+            UIFactory.SetRect(_chartProfitEndLbl.gameObject, new Vector2(0.75f, 1), new Vector2(1, 1), new Vector2(0, -44), new Vector2(-10, -26));
+            _chart.OnEndPointsUpdated = (cNorm, pNorm, cnt) =>
+            {
+                bool show = cnt >= 2;
+                _chartCashEndLbl.gameObject.SetActive(show);
+                _chartProfitEndLbl.gameObject.SetActive(show);
+                if (show)
+                {
+                    _chartCashEndLbl.text = "● " + T("chart_cash_short");
+                    _chartProfitEndLbl.text = "▲ " + T("chart_profit_short");
+                }
+            };
 
             _chartEmpty = UIFactory.Tmp(chartBox.transform, "", 13, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_chartEmpty.gameObject, Vector2.zero, Vector2.one, new Vector2(44, 14), new Vector2(-12, -32));
@@ -513,7 +583,7 @@ namespace Game.UI
 
         void BuildDecisionPanel(Transform parent)
         {
-            var p = UIFactory.Panel(parent, "DecisionPanel", UITheme.PanelBg, true);
+            var p = UIFactory.LedgerPanel(parent, "DecisionPanel", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(p, new Vector2(0.295f, 0), new Vector2(0.715f, 1), new Vector2(8, 0), new Vector2(-8, 0));
 
             // Invisible full-screen backdrop inside DecisionPanel (child 0, DecisionPanel raised to last sibling of Body)
@@ -541,6 +611,7 @@ namespace Game.UI
             UIFactory.SetRect(_t1Chk3.gameObject, new Vector2(0.76f, 0), new Vector2(0.94f, 1), Vector2.zero, Vector2.zero);
             var dismissChk = UIFactory.Button(_t1ChecklistBar.transform, "BtnHideChk", "X", UITheme.CardBg, UITheme.TextMuted, 12, () => { _t1Dismissed = true; RefreshChecklist(); });
             UIFactory.SetRect(dismissChk.gameObject, new Vector2(0.94f, 0.14f), new Vector2(0.99f, 0.86f), Vector2.zero, Vector2.zero);
+            UIFactory.ExpandHitArea(dismissChk.GetComponent<Image>(), 6f);
 
             // ScrollRect houses the 6 compact collapsible accordion rows + _predictBox
             var sr = UIFactory.ScrollArea(p.transform, "DecisionScroll", out var content);
@@ -559,7 +630,13 @@ namespace Game.UI
             {
                 int prev = _d.Containers;
                 _d.Containers = Mathf.Max(0, _d.Containers - 1);
-                if (_d.Containers != prev) { _t1DidCont = true; _yardStrip?.SpawnFloatingTag(3, F("tag_truck_minus", prev - _d.Containers), UITheme.CardElevated, UITheme.Amber); }
+                if (_d.Containers != prev)
+                {
+                    _t1DidCont = true;
+                    _yardStrip?.SpawnFloatingTag(3, F("tag_truck_minus", prev - _d.Containers), UITheme.CardElevated, UITheme.Amber);
+                    UIJuice.PunchScale(_contValText.transform, 0.10f, 0.12f);
+                    SoundManager.Play(SfxId.Click, 0.8f);
+                }
                 RefreshForecastOnly();
             });
             UIFactory.SetRect(minus.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-168, -22), new Vector2(-120, 22));
@@ -570,7 +647,13 @@ namespace Game.UI
                 if (_game == null) return;
                 int prev = _d.Containers;
                 _d.Containers = Mathf.Min(_game.State.MaxContainers, _d.Containers + 1);
-                if (_d.Containers != prev) { _t1DidCont = true; _yardStrip?.SpawnFloatingTag(3, F("tag_truck_plus", _d.Containers - prev), UITheme.EmeraldDark, UITheme.TextPrimary); }
+                if (_d.Containers != prev)
+                {
+                    _t1DidCont = true;
+                    _yardStrip?.SpawnFloatingTag(3, F("tag_truck_plus", _d.Containers - prev), UITheme.EmeraldDark, UITheme.TextPrimary);
+                    UIJuice.PunchScale(_contValText.transform, 0.10f, 0.12f);
+                    SoundManager.Play(SfxId.Click, 0.8f);
+                }
                 RefreshForecastOnly();
             });
             UIFactory.SetRect(plus.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-56, -22), new Vector2(-8, 22));
@@ -616,6 +699,7 @@ namespace Game.UI
             {
                 _d.LinkedShare = v / 10f;
                 _t1DidSourceRoute = true;
+                SoundManager.Play(SfxId.Tick, 0.5f);
                 _yardStrip?.SpawnFloatingTag(1, F("tag_linked", v * 10), UITheme.EmeraldDark, UITheme.TextPrimary);
                 RefreshForecastOnly();
             });
@@ -637,6 +721,7 @@ namespace Game.UI
             {
                 _d.RoadShare = v / 10f;
                 _t1DidSourceRoute = true;
+                SoundManager.Play(SfxId.Tick, 0.5f);
                 _yardStrip?.SpawnFloatingTag(5, F("tag_route", v * 10), UITheme.CardElevated, UITheme.Cyan);
                 RefreshForecastOnly();
             });
@@ -679,8 +764,12 @@ namespace Game.UI
             {
                 _d.Payment = Payment.Upfront;
                 _yardStrip?.SpawnFloatingTag(7, T("tag_pay_now"), UITheme.EmeraldDark, UITheme.TextPrimary);
+                SoundManager.Play(SfxId.Click, 0.75f);
                 RefreshForecastOnly();
             });
+            _payNowLockIcon = UIAssets.CreateArtImage(_btnPayNow.transform, "PayNowLockIcon", "icon_lock", true);
+            UIFactory.SetRect(_payNowLockIcon.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -22), new Vector2(-4, -4));
+            _payNowLockIcon.gameObject.SetActive(false);
             _txtPayNow = _btnPayNow.GetComponentInChildren<TextMeshProUGUI>();
             _btnPayConsign = UIFactory.Button(pRow.transform, "BtnPayConsign", "", UITheme.CardBg, UITheme.TextPrimary, 12, () =>
             {
@@ -757,6 +846,7 @@ namespace Game.UI
             _btnCloseMonth = UIFactory.Button(p.transform, "BtnCloseMonth", "", UITheme.Gold, UITheme.TextDark, 19, TryCloseMonth);
             _closeBtnText = _btnCloseMonth.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_btnCloseMonth.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 14), new Vector2(-18, 68));
+            UIJuice.ApplyCtaShiny(_btnCloseMonth.gameObject, active: true, addShadow: true);
         }
 
         AccordionGroup CreateAccordion(Transform content, int idx, string iconArt, int stageHighlight, int helpCardIdx, string glossaryKey, float bodyHeight, out GameObject bodyGo)
@@ -770,7 +860,7 @@ namespace Game.UI
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            var hdr = UIFactory.Panel(border.transform, "Header", UITheme.CardElevated, true);
+            var hdr = UIFactory.Panel(border.transform, "Header", UITheme.CardElevated, true, raycastTarget: true);
             hdr.AddComponent<LayoutElement>().minHeight = 42f;
             var btn = hdr.AddComponent<Button>();
             btn.onClick.AddListener(() => ToggleAccordion(idx));
@@ -787,8 +877,9 @@ namespace Game.UI
 
             var helpMini = UIFactory.Button(hdr.transform, "BtnAccHelp", "?", UITheme.CardBg, UITheme.Cyan, 11, () => _helpPopup.OpenAtCard(helpCardIdx, glossaryKey));
             UIFactory.SetRect(helpMini.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-56, -12), new Vector2(-34, 12));
+            UIFactory.ExpandHitArea(helpMini.GetComponent<Image>(), 5f);
 
-            var chev = UIFactory.Tmp(hdr.transform, "v", 13, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            var chev = UIFactory.Tmp(hdr.transform, "▼", 13, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(chev.gameObject, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-32, 0), new Vector2(-6, 0));
 
             bodyGo = UIFactory.Panel(border.transform, "Body", UITheme.CardBg, true);
@@ -820,6 +911,7 @@ namespace Game.UI
             {
                 _openAccordionIdx = idx;
                 _accordionBackdrop.SetActive(true);
+                SoundManager.Play(SfxId.Switch, 0.65f);
                 RefreshAccordionChrome();
                 if (_yardStrip != null && idx >= 0 && idx < _accordions.Length)
                     _yardStrip.SetHighlightedStage(_accordions[idx].StageHighlight);
@@ -842,7 +934,7 @@ namespace Game.UI
                 if (g == null) continue;
                 bool open = i == _openAccordionIdx;
                 g.BorderImg.color = open ? UITheme.Gold : UITheme.BorderSubtle;
-                g.Chevron.text = open ? "▲" : "v";
+                g.Chevron.text = open ? "▲" : "▼";
             }
         }
 
@@ -855,7 +947,7 @@ namespace Game.UI
 
         void BuildLedgerPanel(Transform parent)
         {
-            var p = UIFactory.Panel(parent, "LedgerPanel", UITheme.PanelBg, true);
+            var p = UIFactory.LedgerPanel(parent, "LedgerPanel", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(p, new Vector2(0.715f, 0), new Vector2(1, 1), new Vector2(8, 0), Vector2.zero);
 
             _ldgHeader = UIFactory.Tmp(p.transform, "", 15, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
@@ -882,11 +974,11 @@ namespace Game.UI
 
         void BuildStartOverlay(Transform parent)
         {
-            _startOverlay = UIFactory.Panel(parent, "StartOverlay", new Color(0.03f, 0.08f, 0.06f, 0.94f), false);
+            _startOverlay = UIFactory.Panel(parent, "StartOverlay", UITheme.ScrimStart, false, raycastTarget: true);
             UIFactory.Stretch(_startOverlay);
             UIFactory.EnsureOverlayGroup(_startOverlay);
 
-            var card = UIFactory.Panel(_startOverlay.transform, "StartCard", UITheme.PanelBg, true);
+            var card = UIFactory.LedgerPanel(_startOverlay.transform, "StartCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-420, -370), new Vector2(420, 370));
 
             _startTitle = UIFactory.Tmp(card.transform, "", 28, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
@@ -919,16 +1011,21 @@ namespace Game.UI
             var mhl = modeRow.GetComponent<HorizontalLayoutGroup>();
             mhl.spacing = 10; mhl.childControlWidth = true; mhl.childControlHeight = true;
             mhl.childForceExpandWidth = true; mhl.childForceExpandHeight = true;
-            _btnPractice = UIFactory.Button(modeRow.transform, "BtnPractice", "", UITheme.EmeraldDark, UITheme.TextPrimary, 14, () => { _isGradedMode = false; RefreshModeButtons(); });
+            _btnPractice = UIFactory.Button(modeRow.transform, "BtnPractice", "", UITheme.PracticeTeal, UITheme.TextPrimary, 14, () => { _isGradedMode = false; RefreshModeButtons(); });
             _practiceTxt = _btnPractice.GetComponentInChildren<TextMeshProUGUI>();
-            _btnGraded = UIFactory.Button(modeRow.transform, "BtnGraded", "", UITheme.CardBg, UITheme.TextMuted, 14, () => { _isGradedMode = true; RefreshModeButtons(); });
+            var gradedWrap = UIFactory.Panel(modeRow.transform, "GradedWrap", UITheme.BorderSubtle, true);
+            _gradedBorder = gradedWrap.GetComponent<Image>();
+            _btnGraded = UIFactory.Button(gradedWrap.transform, "BtnGraded", "", UITheme.CardBg, UITheme.TextMuted, 14, () => { _isGradedMode = true; RefreshModeButtons(); });
+            UIFactory.SetRect(_btnGraded.gameObject, Vector2.zero, Vector2.one, new Vector2(2, 2), new Vector2(-2, -2));
             _gradedTxt = _btnGraded.GetComponentInChildren<TextMeshProUGUI>();
 
             _modeDescText = UIFactory.Tmp(card.transform, "", 12, FontStyles.Italic, UITheme.Cyan, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_modeDescText.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -298), new Vector2(-36, -276));
 
             _idLabel = UIFactory.Tmp(card.transform, "", 14, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
-            UIFactory.SetRect(_idLabel.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -330), new Vector2(-36, -304));
+            UIFactory.SetRect(_idLabel.gameObject, new Vector2(0, 1), new Vector2(0.55f, 1), new Vector2(36, -330), new Vector2(0, -304));
+            _idRuleHint = UIFactory.Tmp(card.transform, "", 11, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.MidlineRight, false);
+            UIFactory.SetRect(_idRuleHint.gameObject, new Vector2(0.55f, 1), new Vector2(1, 1), Vector2.zero, new Vector2(-36, -304));
             _idInput = UIFactory.Input(card.transform, "IdInput", "SV001");
             _idInput.characterLimit = TokenValidation.MaxStudentIdLength;
             _idInput.onValidateInput += ValidateAsciiAlnum;
@@ -956,24 +1053,33 @@ namespace Game.UI
             _startHelpTxt = helpBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(helpBtn.gameObject, new Vector2(0, 0), new Vector2(0.30f, 0), new Vector2(36, 26), new Vector2(-6, 80));
 
-            var startBtn = UIFactory.Button(card.transform, "BtnStart", "", UITheme.Gold, UITheme.TextDark, 20, OnStartGame);
-            _startBtnText = startBtn.GetComponentInChildren<TextMeshProUGUI>();
-            UIFactory.SetRect(startBtn.gameObject, new Vector2(0.30f, 0), new Vector2(1, 0), new Vector2(6, 26), new Vector2(-36, 80));
+            _btnStart = UIFactory.Button(card.transform, "BtnStart", "", UITheme.Gold, UITheme.TextDark, 20, OnStartGame);
+            _startBtnText = _btnStart.GetComponentInChildren<TextMeshProUGUI>();
+            UIFactory.SetRect(_btnStart.gameObject, new Vector2(0.30f, 0), new Vector2(1, 0), new Vector2(6, 26), new Vector2(-36, 80));
+            UIJuice.ApplyCtaShiny(_btnStart.gameObject, active: true, addShadow: true);
         }
 
-        static char ValidateAsciiAlnum(string text, int charIndex, char addedChar)
+        char ValidateAsciiAlnum(string text, int charIndex, char addedChar)
         {
             bool ok = (addedChar >= '0' && addedChar <= '9') || (addedChar >= 'A' && addedChar <= 'Z') || (addedChar >= 'a' && addedChar <= 'z');
+            if (!ok)
+            {
+                _startErrorKey = "id_char_blocked";
+                _blockedCharFlashTimer = 2f;
+                if (_startErrorText != null) _startErrorText.text = T("id_char_blocked");
+                SoundManager.Play(SfxId.Warn, 0.55f);
+            }
             return ok ? addedChar : '\0';
         }
 
         void RefreshModeButtons()
         {
             if (_btnPractice == null || _btnGraded == null) return;
-            _btnPractice.GetComponent<Image>().color = !_isGradedMode ? UITheme.EmeraldDark : UITheme.CardBg;
+            _btnPractice.GetComponent<Image>().color = !_isGradedMode ? UITheme.PracticeTeal : UITheme.CardBg;
             _practiceTxt.color = !_isGradedMode ? UITheme.TextPrimary : UITheme.TextMuted;
             _btnGraded.GetComponent<Image>().color = _isGradedMode ? UITheme.EmeraldDark : UITheme.CardBg;
             _gradedTxt.color = _isGradedMode ? UITheme.TextPrimary : UITheme.TextMuted;
+            if (_gradedBorder != null) _gradedBorder.color = _isGradedMode ? UITheme.Gold : UITheme.BorderSubtle;
             if (_modeDescText != null)
                 _modeDescText.text = T(_isGradedMode ? "start_mode_desc_graded" : "start_mode_desc_practice");
         }
@@ -1163,6 +1269,7 @@ namespace Game.UI
             _gradedTxt.text = T("graded");
             _startHelpTxt.text = T("help");
             _idLabel.text = T("student_id");
+            if (_idRuleHint != null) _idRuleHint.text = T("id_rule_hint");
             _seedLabel.text = T("seed_label");
             _seedHint.text = T("seed_hint");
             _startBtnText.text = T("start");
@@ -1265,11 +1372,11 @@ namespace Game.UI
             if (!double.IsNaN(_prevProfit) && Math.Abs(s.Profit - _prevProfit) > 0.001) _pulseProfit?.Pulse();
             _prevCash = s.Cash; _prevDebt = s.Debt; _prevRec = s.Receivables; _prevProfit = s.Profit;
 
-            SetMeter(_lblCompliance, _barCompliance, _smoothCompliance, T("compliance"), s.Compliance, s.Compliance < 50 ? UITheme.Crimson : s.Compliance < 75 ? UITheme.Amber : UITheme.Emerald);
-            SetMeter(_lblQuality, _barQuality, _smoothQuality, T("quality"), s.Quality, s.Quality < 70 ? UITheme.Crimson : s.Quality < 82 ? UITheme.Amber : UITheme.Cyan);
-            SetMeter(_lblFarmer, _barFarmer, _smoothFarmer, T("farmer_trust"), s.FarmerTrust, s.FarmerTrust < 75 ? UITheme.Amber : UITheme.Emerald);
-            SetMeter(_lblBuyer, _barBuyer, _smoothBuyer, T("buyer_trust"), s.BuyerTrust, s.BuyerTrust < 40 ? UITheme.Crimson : s.BuyerTrust < 60 ? UITheme.Amber : UITheme.Emerald);
-            SetMeter(_lblLoad, _barLoad, _smoothLoad, T("load"), Mathf.Min(130, s.Load), s.Load > 100 ? UITheme.Amber : UITheme.Cyan, 130f);
+            SetMeter(_lblCompliance, _barCompliance, _smoothCompliance, T("compliance"), s.Compliance, s.Compliance < Balance.RedLaneCompliance ? UITheme.Crimson : s.Compliance < Balance.RankSCompliance ? UITheme.Amber : UITheme.Emerald);
+            SetMeter(_lblQuality, _barQuality, _smoothQuality, T("quality"), s.Quality, s.Quality < Balance.FreshnessTrustThreshold ? UITheme.Crimson : s.Quality < Balance.ReferenceFreshness ? UITheme.Amber : UITheme.Cyan, suffix: "%");
+            SetMeter(_lblFarmer, _barFarmer, _smoothFarmer, T("farmer_trust"), s.FarmerTrust, s.FarmerTrust < Balance.FarmerTrustLowThreshold ? UITheme.Amber : UITheme.Emerald);
+            SetMeter(_lblBuyer, _barBuyer, _smoothBuyer, T("buyer_trust"), s.BuyerTrust, s.BuyerTrust < Balance.BuyerTrustForcedConsign ? UITheme.Crimson : s.BuyerTrust < Balance.BuyerTrustConsignPenalty ? UITheme.Amber : UITheme.Emerald);
+            SetMeter(_lblLoad, _barLoad, _smoothLoad, T("load"), Mathf.Min(130, s.Load), s.Load > 100 ? UITheme.Amber : UITheme.Cyan, 130f, suffix: "%");
 
             _badgeRedLane.SetActive(s.Compliance < Balance.RedLaneCompliance);
 
@@ -1419,6 +1526,8 @@ namespace Game.UI
             _forcedConsignTxt.text = T("lock_forced_pay");
             _forcedConsignTxt.gameObject.SetActive(forcedConsign);
             _btnPayNow.interactable = !forcedConsign;
+            if (_payNowLockIcon != null) _payNowLockIcon.gameObject.SetActive(forcedConsign);
+            UIJuice.ApplyLockedTone(_btnPayNow.gameObject, forcedConsign);
             var effectivePay = forcedConsign ? Payment.Consignment : _d.Payment;
             StyleToggle(_btnPayNow, effectivePay == Payment.Upfront);
             StyleToggle(_btnPayConsign, effectivePay == Payment.Consignment);
@@ -1496,8 +1605,21 @@ namespace Game.UI
             _estWarnText.color = (est.StressLiquidityWarning || est.LiquidityWarning) ? UITheme.CrimsonText : UITheme.Amber;
             _estWarnText.text = string.Join(" | ", warns);
 
+            bool canClose = !_isSubmitting && s.Outcome == Outcome.Playing;
             _closeBtnText.text = F("close_month", s.Month);
-            _btnCloseMonth.interactable = !_isSubmitting && s.Outcome == Outcome.Playing;
+            _btnCloseMonth.interactable = canClose;
+            UIJuice.ApplyCtaShiny(_btnCloseMonth.gameObject, canClose, addShadow: true);
+
+            // Shake debt KPI & play warn sound once when transitioning into danger thresholds
+            bool nowRed = s.Compliance < Balance.RedLaneCompliance;
+            if ((est.LiquidityWarning && !_prevWarnDebt) || (est.OverloadWarning && !_prevWarnLoad) || (nowRed && !_prevRedLane))
+            {
+                UIJuice.ShakeHorizontal(_kpiDebtVal.transform, 4f, 0.25f);
+                SoundManager.Play(SfxId.Warn, 0.65f);
+            }
+            _prevWarnDebt = est.LiquidityWarning;
+            _prevWarnLoad = est.OverloadWarning;
+            _prevRedLane = nowRed;
 
             // Synchronize to the 7-stage illustrated yard WITHOUT leaking last month's weather/event alerts during planning
             _yardStrip?.SyncState(s, _d, est, null);
@@ -1507,6 +1629,7 @@ namespace Game.UI
         static void UpdateInvestCard(Button btn, TextMeshProUGUI title, TextMeshProUGUI status, bool isReady, int readyMonth, bool canInvest, bool selected)
         {
             btn.interactable = canInvest;
+            UIJuice.ApplyLockedTone(btn.gameObject, !canInvest && !isReady && readyMonth == 0);
             if (isReady)
             {
                 status.text = "✓ " + T("status_ready");
@@ -1543,18 +1666,19 @@ namespace Game.UI
             btn.GetComponentInChildren<TextMeshProUGUI>().color = active ? Color.white : UITheme.TextMuted;
         }
 
-        static void SetMeter(TextMeshProUGUI lbl, Image fill, SmoothBar smooth, string title, int val, Color col, float maxVal = 100f)
+        static void SetMeter(TextMeshProUGUI lbl, Image fill, SmoothBar smooth, string title, int val, Color col, float maxVal = 100f, string suffix = "")
         {
-            lbl.text = $"{title}: {val}";
+            lbl.text = $"{title}: {val}{suffix}";
             fill.color = col;
             smooth.SetTarget(Mathf.Clamp01(val / maxVal));
         }
 
         static Button CreateInvestButton(Transform parent, string name, out TextMeshProUGUI title, out TextMeshProUGUI status, Action onClick)
         {
-            var go = UIFactory.Panel(parent, name, UITheme.CardBg, true);
+            var go = UIFactory.Panel(parent, name, UITheme.CardBg, true, raycastTarget: true);
             var btn = go.AddComponent<Button>();
-            btn.onClick.AddListener(() => onClick?.Invoke());
+            btn.colors = UIFactory.DefaultColorBlock();
+            btn.onClick.AddListener(() => { SoundManager.Play(SfxId.Click, 0.75f); onClick?.Invoke(); });
             title = UIFactory.Tmp(go.transform, "", 12, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.TopLeft, false);
             UIFactory.SetRect(title.gameObject, new Vector2(0, 0.42f), new Vector2(1, 1), new Vector2(10, 0), new Vector2(-10, -6));
             status = UIFactory.Tmp(go.transform, "", 11.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.BottomLeft, false);
@@ -1596,15 +1720,17 @@ namespace Game.UI
 
             var tipBtn = UIFactory.Button(card.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 10.5f, () => ShowTooltip(tipKey));
             UIFactory.SetRect(tipBtn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-24, -22), new Vector2(-4, -3));
+            UIFactory.ExpandHitArea(tipBtn.GetComponent<Image>(), 5f);
         }
 
-        void CreateMeter(Transform parent, string tipKey, int helpCardIdx, string glossaryKey, out TextMeshProUGUI lbl, out Image fill, out SmoothBar smooth)
+        void CreateMeter(Transform parent, string tipKey, int helpCardIdx, string glossaryKey, int[] ticks, float maxVal, out TextMeshProUGUI lbl, out Image fill, out SmoothBar smooth)
         {
             var box = UIFactory.Panel(parent, "Meter", UITheme.CardBg, true);
             lbl = UIFactory.Tmp(box.transform, "", 11.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0.42f), new Vector2(0.88f, 1), new Vector2(8, 0), Vector2.zero);
             var tipBtn = UIFactory.Button(box.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 9.5f, () => _helpPopup.OpenAtCard(helpCardIdx, glossaryKey));
             UIFactory.SetRect(tipBtn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -19), new Vector2(-3, -2));
+            UIFactory.ExpandHitArea(tipBtn.GetComponent<Image>(), 6f);
 
             var track = UIFactory.Panel(box.transform, "Track", UITheme.BgDeep, true);
             UIFactory.SetRect(track, new Vector2(0, 0), new Vector2(1, 0), new Vector2(8, 5), new Vector2(-8, 12));
@@ -1612,12 +1738,26 @@ namespace Game.UI
             fill = fillGo.GetComponent<Image>();
             smooth = fillGo.AddComponent<SmoothBar>();
             UIFactory.Stretch(fillGo);
+
+            if (ticks != null)
+            {
+                for (int i = 0; i < ticks.Length; i++)
+                {
+                    float nx = Mathf.Clamp01(ticks[i] / maxVal);
+                    var tk = UIFactory.Panel(track.transform, $"Tick_{ticks[i]}", new Color(1f, 1f, 1f, 0.72f), false);
+                    tk.GetComponent<Image>().sprite = UITheme.SquareSprite();
+                    UIFactory.SetRect(tk, new Vector2(nx, 0f), new Vector2(nx, 1f), new Vector2(-0.75f, -2f), new Vector2(0.75f, 2f));
+                    var tlbl = UIFactory.Tmp(track.transform, ticks[i].ToString(CultureInfo.InvariantCulture), 7.5f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.Bottom, false);
+                    UIFactory.SetRect(tlbl.gameObject, new Vector2(nx, 1f), new Vector2(nx, 1f), new Vector2(-14f, 0f), new Vector2(14f, 10f));
+                }
+            }
         }
 
         static GameObject CreateBadge(Transform parent, Color col, out TextMeshProUGUI txt, Action onClick)
         {
-            var b = UIFactory.Panel(parent, "Badge", col, true);
+            var b = UIFactory.Panel(parent, "Badge", col, true, raycastTarget: true);
             var btn = b.AddComponent<Button>();
+            btn.colors = UIFactory.DefaultColorBlock();
             btn.onClick.AddListener(() => onClick?.Invoke());
             txt = UIFactory.Tmp(b.transform, "", 11.5f, FontStyles.Bold, UITheme.TextDark, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(txt.gameObject);

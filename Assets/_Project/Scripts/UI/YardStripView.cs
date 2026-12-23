@@ -22,14 +22,14 @@ namespace Game.UI
             "truck_road", "truck_sea", "worker_carry", "cargo_ship",
             "factory_base", "factory_expanded", "cold_storage",
             "border_gate", "barrier_arm", "crate_linked", "crate_spot",
-            "icon_coin", "icon_hourglass", "icon_warning", "icon_durian"
+            "icon_coin", "icon_hourglass", "icon_warning", "icon_durian", "icon_lock"
         };
 
         // Cached sprites
         Sprite _sprTruckRoad, _sprTruckSea, _sprWorker, _sprShip;
         Sprite _sprFactoryBase, _sprFactoryExp, _sprCold;
         Sprite _sprGate, _sprBarrier, _sprCrateLinked, _sprCrateSpot;
-        Sprite _sprCoin, _sprHourglass, _sprWarn, _sprDurian;
+        Sprite _sprCoin, _sprHourglass, _sprWarn, _sprDurian, _sprLock;
 
         RectTransform _rootRt;
         readonly GameObject[] _stageCards = new GameObject[StageCount];
@@ -39,6 +39,7 @@ namespace Game.UI
 
         // Stage 1: Orchard
         readonly Image[] _orchardCrates = new Image[CratePoolSize];
+        TextMeshProUGUI _s1MixTag;
         Image _s1Warn;
 
         // Stage 2: Packing & Cold Storage
@@ -50,6 +51,7 @@ namespace Game.UI
         readonly RectTransform[] _truckSlots = new RectTransform[MaxTruckPool];
         readonly Image[] _truckSlotBg = new Image[MaxTruckPool];
         readonly Image[] _truckImages = new Image[MaxTruckPool];
+        readonly TextMeshProUGUI[] _truckModeTags = new TextMeshProUGUI[MaxTruckPool];
         readonly TextMeshProUGUI[] _truckStatusLabels = new TextMeshProUGUI[MaxTruckPool];
         readonly TextMeshProUGUI[] _truckLockLabels = new TextMeshProUGUI[MaxTruckPool];
         readonly Vector2[] _truckRestPos = new Vector2[MaxTruckPool];
@@ -171,7 +173,11 @@ namespace Game.UI
             if (_rootRt != null) return;
             CacheSprites();
 
-            var root = UIFactory.Panel(parent, "YardStripView", UITheme.PanelBg, true);
+            // Multi-canvas isolation for WebGL perf: dynamic yard animations rebuild only this sub-canvas
+            var root = UIFactory.LedgerPanel(parent, "YardStripView", UITheme.PanelBg, recessed: false, raycastTarget: false);
+            var subCanvas = root.AddComponent<Canvas>();
+            subCanvas.overrideSorting = false;
+            root.AddComponent<GraphicRaycaster>();
             _rootRt = root.GetComponent<RectTransform>();
 
             // Thin top/bottom emerald accent lines
@@ -239,6 +245,7 @@ namespace Game.UI
             _sprHourglass = UIAssets.GetArt("icon_hourglass");
             _sprWarn = UIAssets.GetArt("icon_warning");
             _sprDurian = UIAssets.GetArt("icon_durian");
+            _sprLock = UIAssets.GetArt("icon_lock");
         }
 
         void BuildStage1Orchard(Transform p)
@@ -257,6 +264,9 @@ namespace Game.UI
                 UIFactory.SetRect(img.gameObject, new Vector2(0, 0), new Vector2(0, 0), new Vector2(x, y), new Vector2(x + 26f, y + 24f));
                 _orchardCrates[i] = img;
             }
+
+            _s1MixTag = UIFactory.Tmp(p, "", 9.5f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.Center, false);
+            UIFactory.SetRect(_s1MixTag.gameObject, new Vector2(0.02f, 0f), new Vector2(0.98f, 0.14f), Vector2.zero, Vector2.zero);
 
             _s1Warn = CreateRawImage(p, "WarnS1", _sprWarn, true);
             UIFactory.SetRect(_s1Warn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-28, -26), new Vector2(-4, -2));
@@ -302,9 +312,9 @@ namespace Game.UI
             UIFactory.SetRect(yardGo, new Vector2(0, 0), new Vector2(1, 1), new Vector2(6, 6), new Vector2(-6, -24));
 
             // Road lane strips
-            var lane1 = UIFactory.Panel(yardGo.transform, "Lane1", new Color(0.05f, 0.10f, 0.09f, 0.9f), true);
+            var lane1 = UIFactory.Panel(yardGo.transform, "Lane1", UITheme.LaneBg, true);
             UIFactory.SetRect(lane1, new Vector2(0, 0.52f), new Vector2(1, 0.94f), Vector2.zero, Vector2.zero);
-            var lane2 = UIFactory.Panel(yardGo.transform, "Lane2", new Color(0.05f, 0.10f, 0.09f, 0.9f), true);
+            var lane2 = UIFactory.Panel(yardGo.transform, "Lane2", UITheme.LaneBg, true);
             UIFactory.SetRect(lane2, new Vector2(0, 0.06f), new Vector2(1, 0.48f), Vector2.zero, Vector2.zero);
 
             // 9 pooled truck slots (5 top row, 4 bottom row)
@@ -330,6 +340,12 @@ namespace Game.UI
 
                 var truckImg = CreateRawImage(slotBg.transform, $"Truck_{i + 1}", _sprTruckRoad, true);
                 UIFactory.SetRect(truckImg.gameObject, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), Vector2.zero, Vector2.zero);
+                var modeTag = UIFactory.Tmp(truckImg.transform, "", 8.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.BottomRight, false);
+                modeTag.enableAutoSizing = true;
+                modeTag.fontSizeMin = 7f;
+                modeTag.fontSizeMax = 8.5f;
+                UIFactory.SetRect(modeTag.gameObject, new Vector2(0.50f, 0f), new Vector2(0.98f, 0.42f), Vector2.zero, Vector2.zero);
+                _truckModeTags[i] = modeTag;
                 var statusTxt = UIFactory.Tmp(truckImg.transform, "", 8.5f, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.Top, false);
                 statusTxt.enableAutoSizing = true;
                 statusTxt.fontSizeMin = 7f;
@@ -400,7 +416,7 @@ namespace Game.UI
             UIFactory.SetRect(_roadPctTxt.gameObject, new Vector2(0.42f, 0.66f), new Vector2(0.94f, 0.84f), Vector2.zero, Vector2.zero);
 
             // Sea lane + cargo ship (bottom half)
-            _seaLaneBar = UIFactory.Panel(p, "SeaLane", new Color(0.08f, 0.45f, 0.48f, 1f), true).GetComponent<Image>();
+            _seaLaneBar = UIFactory.Panel(p, "SeaLane", UITheme.SeaWater, true).GetComponent<Image>();
             UIFactory.SetRect(_seaLaneBar.gameObject, new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.22f), Vector2.zero, Vector2.zero);
 
             var shipImg = CreateRawImage(p, "CargoShip", _sprShip, true);
@@ -474,9 +490,9 @@ namespace Game.UI
             UIFactory.SetRect(_payDashArrow.gameObject, new Vector2(0.14f, 0.20f), new Vector2(0.86f, 0.24f), Vector2.zero, Vector2.zero);
             _payDashArrow.gameObject.SetActive(false);
 
-            _payLockIcon = CreateRawImage(p, "PayLock", _sprWarn, true);
-            _payLockIcon.color = UITheme.Gold;
-            UIFactory.SetRect(_payLockIcon.gameObject, new Vector2(0.68f, 0.56f), new Vector2(0.95f, 0.79f), Vector2.zero, Vector2.zero);
+            _payLockIcon = CreateRawImage(p, "PayLock", _sprLock ?? _sprWarn, true);
+            _payLockIcon.color = Color.white;
+            UIFactory.SetRect(_payLockIcon.gameObject, new Vector2(0.66f, 0.54f), new Vector2(0.95f, 0.80f), Vector2.zero, Vector2.zero);
             _payLockIcon.gameObject.SetActive(false);
 
             _payModeTxt = UIFactory.Tmp(p, "", 10f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
@@ -513,22 +529,22 @@ namespace Game.UI
             }
 
             // Click-to-skip transparent overlay active during close-month dispatch animation
-            _skipOverlay = UIFactory.Panel(root, "SkipDispatchOverlay", new Color(0, 0, 0, 0.01f), false);
+            _skipOverlay = UIFactory.Panel(root, "SkipDispatchOverlay", new Color(0, 0, 0, 0.01f), false, raycastTarget: true);
             UIFactory.Stretch(_skipOverlay);
             var skipBtn = _skipOverlay.AddComponent<Button>();
             skipBtn.transition = Selectable.Transition.None;
             skipBtn.onClick.AddListener(SkipAnimation);
-            var skipPill = UIFactory.Panel(_skipOverlay.transform, "SkipHintPill", new Color(0.04f, 0.09f, 0.07f, 0.92f), true);
+            var skipPill = UIFactory.Panel(_skipOverlay.transform, "SkipHintPill", UITheme.PillDarkBg, true);
             _skipPillRt = skipPill.GetComponent<RectTransform>();
             UIFactory.SetRect(skipPill, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-88, 4), new Vector2(88, 28));
             _skipHintTxt = UIFactory.Tmp(skipPill.transform, "", 11, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(_skipHintTxt.gameObject);
             _skipOverlay.SetActive(false);
 
-            // Destroyed -12 PHC floating chip
+            // Destroyed PHC penalty floating chip (text set via loc.txt)
             _destroyChip = UIFactory.Panel(root, "DestroyChip", UITheme.CrimsonBg, true);
             UIFactory.SetRect(_destroyChip, new Vector2(0.56f, 0.72f), new Vector2(0.68f, 0.92f), Vector2.zero, Vector2.zero);
-            _destroyChipTxt = UIFactory.Tmp(_destroyChip.transform, "-12 PHC", 12, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.Center, false);
+            _destroyChipTxt = UIFactory.Tmp(_destroyChip.transform, "", 12, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(_destroyChipTxt.gameObject);
             _destroyChip.SetActive(false);
 
@@ -636,6 +652,11 @@ namespace Game.UI
             int linkedCrates = Mathf.RoundToInt(_linkedShare * CratePoolSize);
             for (int i = 0; i < CratePoolSize; i++)
                 _orchardCrates[i].sprite = i < linkedCrates ? _sprCrateLinked : _sprCrateSpot;
+            if (_s1MixTag != null)
+            {
+                int lPct = Mathf.RoundToInt(_linkedShare * 100f);
+                _s1MixTag.text = $"{T("yard_tag_linked")} {lPct}% · {T("yard_tag_spot")} {100 - lPct}%";
+            }
             bool s1Alert = _farmerTrustLow || _activeEventKey == Events.FarmerBreachKey;
             _s1Warn.gameObject.SetActive(s1Alert);
 
@@ -668,7 +689,13 @@ namespace Game.UI
                 _truckImages[i].gameObject.SetActive(showTruck);
                 if (showTruck)
                 {
-                    _truckImages[i].sprite = i < roadTrucks ? _sprTruckRoad : _sprTruckSea;
+                    bool isRoad = i < roadTrucks;
+                    _truckImages[i].sprite = isRoad ? _sprTruckRoad : _sprTruckSea;
+                    if (_truckModeTags[i] != null)
+                    {
+                        _truckModeTags[i].text = T(isRoad ? "yard_tag_road" : "yard_tag_sea");
+                        _truckModeTags[i].color = isRoad ? UITheme.Cyan : UITheme.Emerald;
+                    }
                     if (!_isDispatching)
                     {
                         _truckImages[i].color = Color.white;
@@ -677,8 +704,8 @@ namespace Game.UI
                     }
                 }
                 _truckSlotBg[i].color = unlocked
-                    ? (showTruck ? new Color(0.14f, 0.28f, 0.23f, 0.92f) : new Color(0.10f, 0.19f, 0.16f, 0.65f))
-                    : new Color(0.06f, 0.10f, 0.09f, 0.45f);
+                    ? (showTruck ? UITheme.SlotActive : UITheme.SlotEmpty)
+                    : UITheme.SlotLocked;
                 _truckLockLabels[i].gameObject.SetActive(!unlocked);
                 if (!unlocked)
                     _truckLockLabels[i].text = i < 7 ? $"({i + 1}) {T("yard_slot_expand")}" : T("yard_slot_reserve");

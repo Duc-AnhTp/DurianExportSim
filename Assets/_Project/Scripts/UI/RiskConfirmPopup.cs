@@ -12,6 +12,7 @@ namespace Game.UI
     {
         GameObject _root;
         CanvasGroup _rootGroup;
+        RectTransform _cardRt;
         PopupAnimator _animator;
         TextMeshProUGUI _title, _detail, _prompt, _cancelTxt, _confirmTxt;
         Button _cancelBtn, _confirmBtn;
@@ -25,11 +26,12 @@ namespace Game.UI
         public void Build(Transform parent)
         {
             if (_root != null) return;
-            _root = UIFactory.Panel(parent, "RiskConfirmPopup", new Color(0.02f, 0.06f, 0.05f, 0.90f), false);
+            _root = UIFactory.Panel(parent, "RiskConfirmPopup", UITheme.ScrimModal, false, raycastTarget: true);
             UIFactory.Stretch(_root);
             _rootGroup = UIFactory.EnsureOverlayGroup(_root);
 
-            var card = UIFactory.Panel(_root.transform, "RiskCard", UITheme.PanelBg, true);
+            var card = UIFactory.LedgerPanel(_root.transform, "RiskCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
+            _cardRt = card.GetComponent<RectTransform>();
             UIFactory.SetRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340, -160), new Vector2(340, 160));
             _animator = _root.AddComponent<PopupAnimator>();
             _animator.Configure(_rootGroup, card.GetComponent<RectTransform>(), 0.18f);
@@ -67,6 +69,8 @@ namespace Game.UI
             _root.SetActive(true);
             RefreshLocalization();
             _animator?.PlayOpen();
+            UIJuice.ShakeHorizontal(_cardRt, 4f, 0.25f);
+            SoundManager.Play(SfxId.Warn, 0.85f);
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(_cancelBtn.gameObject);
         }
 

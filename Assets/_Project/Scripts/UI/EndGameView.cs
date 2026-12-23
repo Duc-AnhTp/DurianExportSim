@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using Game.Core;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static Game.UI.Localization;
 
@@ -33,6 +34,8 @@ namespace Game.UI
 
         // Confirm restart modal
         GameObject _confirmRestartOverlay;
+        Button _confirmNoBtn;
+        GameObject _previousSelected;
         TextMeshProUGUI _confirmTitle, _confirmBody, _confirmYesTxt, _confirmNoTxt;
 
         float _copiedTimer;
@@ -57,11 +60,11 @@ namespace Game.UI
         public void Build(Transform parent)
         {
             if (_root != null) return;
-            _root = UIFactory.Panel(parent, "EndGameView", new Color(0.02f, 0.06f, 0.05f, 0.94f), false);
+            _root = UIFactory.Panel(parent, "EndGameView", UITheme.ScrimEnd, false, raycastTarget: true);
             UIFactory.Stretch(_root);
             _rootGroup = UIFactory.EnsureOverlayGroup(_root);
 
-            var card = UIFactory.Panel(_root.transform, "EndSubmissionCard", UITheme.PanelBg, true);
+            var card = UIFactory.LedgerPanel(_root.transform, "EndSubmissionCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
             _cardRt = card.GetComponent<RectTransform>();
             // Taller card (-450..450) so BtnRestart sits strictly below MonthReportView.BtnContinue (-328..-276)
             UIFactory.SetRect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-540, -450), new Vector2(540, 450));
@@ -169,10 +172,10 @@ namespace Game.UI
 
         void BuildConfirmRestartOverlay(Transform parent)
         {
-            _confirmRestartOverlay = UIFactory.Panel(parent, "ConfirmRestartOverlay", new Color(0.01f, 0.03f, 0.02f, 0.85f), false);
+            _confirmRestartOverlay = UIFactory.Panel(parent, "ConfirmRestartOverlay", UITheme.ScrimSub, false, raycastTarget: true);
             UIFactory.Stretch(_confirmRestartOverlay);
 
-            var box = UIFactory.Panel(_confirmRestartOverlay.transform, "ConfirmCard", UITheme.PanelBg, true);
+            var box = UIFactory.LedgerPanel(_confirmRestartOverlay.transform, "ConfirmCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-310, -120), new Vector2(310, 120));
 
             _confirmTitle = UIFactory.Tmp(box.transform, "", 20, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
@@ -182,9 +185,14 @@ namespace Game.UI
             _confirmBody.lineSpacing = 8f;
             UIFactory.SetRect(_confirmBody.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -138), new Vector2(-24, -60));
 
-            var noBtn = UIFactory.Button(box.transform, "BtnStayCopy", "", UITheme.EmeraldDark, UITheme.TextPrimary, 15, () => _confirmRestartOverlay.SetActive(false));
-            _confirmNoTxt = noBtn.GetComponentInChildren<TextMeshProUGUI>();
-            UIFactory.SetRect(noBtn.gameObject, new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(24, 22), new Vector2(-8, 72));
+            _confirmNoBtn = UIFactory.Button(box.transform, "BtnStayCopy", "", UITheme.EmeraldDark, UITheme.TextPrimary, 15, () =>
+            {
+                _confirmRestartOverlay.SetActive(false);
+                if (EventSystem.current != null && _copyBtn != null)
+                    EventSystem.current.SetSelectedGameObject(_copyBtn.gameObject);
+            });
+            _confirmNoTxt = _confirmNoBtn.GetComponentInChildren<TextMeshProUGUI>();
+            UIFactory.SetRect(_confirmNoBtn.gameObject, new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(24, 22), new Vector2(-8, 72));
 
             var yesBtn = UIFactory.Button(box.transform, "BtnConfirmRestart", "", UITheme.Crimson, UITheme.TextDark, 15, ConfirmRestartNow);
             _confirmYesTxt = yesBtn.GetComponentInChildren<TextMeshProUGUI>();
@@ -196,7 +204,10 @@ namespace Game.UI
         void RequestRestart()
         {
             if (_restartCooldown > 0f) return;
+            SoundManager.Play(SfxId.Click, 0.8f);
             _confirmRestartOverlay.SetActive(true);
+            if (EventSystem.current != null && _confirmNoBtn != null)
+                EventSystem.current.SetSelectedGameObject(_confirmNoBtn.gameObject);
         }
 
         public void ConfirmRestartNow()
@@ -248,15 +259,25 @@ namespace Game.UI
             if (_restartBtn != null) _restartBtn.interactable = false;
             if (_confirmRestartOverlay != null) _confirmRestartOverlay.SetActive(false);
 
+            _previousSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             _root.SetActive(true);
             RefreshLocalization();
             _animator?.PlayOpen();
+            string rank = _session.Rank();
+            bool topRank = rank == "S" || rank == "A";
+            UIJuice.PopScale(_rankCircle.transform, 0.65f, 0.30f);
+            if (topRank) SoundManager.Play(SfxId.Fanfare, 0.9f);
+            if (EventSystem.current != null && _copyBtn != null)
+                EventSystem.current.SetSelectedGameObject(_copyBtn.gameObject);
         }
 
         public void Hide()
         {
             if (_confirmRestartOverlay != null) _confirmRestartOverlay.SetActive(false);
             if (_root != null) _root.SetActive(false);
+            var prev = _previousSelected;
+            _previousSelected = null;
+            UIFactory.RestoreSelection(prev);
         }
 
         public void ClickRestartForTest() => RequestRestart();
@@ -302,6 +323,8 @@ namespace Game.UI
 #endif
             _copiedTimer = 2.5f;
             if (_copyBtnTxt != null) _copyBtnTxt.text = T(_copyStateKey);
+            UIJuice.PunchScale(_copyBtn.transform, 0.05f, 0.14f);
+            SoundManager.Play(SfxId.Click, 0.9f);
         }
 
         void SelectReplayFieldForManualCopy()
@@ -321,7 +344,7 @@ namespace Game.UI
             {
                 int monthIdx = i;
                 var r = reps[i];
-                Color bg = r.Unsettled ? UITheme.Crimson : (r.Profit >= 0 ? UITheme.EmeraldDark : new Color(0.50f, 0.16f, 0.18f));
+                Color bg = r.Unsettled ? UITheme.Crimson : (r.Profit >= 0 ? UITheme.EmeraldDark : UITheme.RowLossBg);
                 string sym = r.Unsettled ? "!" : (r.Profit >= 0 ? "+" : "−");
                 var btn = UIFactory.Button(_monthBarRoot, $"EndRev_M{r.Month}", $"{sym}{F("month_short", r.Month)}", bg, UITheme.TextPrimary, 12,
                     () => _onReviewMonth?.Invoke(monthIdx));
@@ -365,6 +388,7 @@ namespace Game.UI
             _rankLabelTxt.text = T("rank_label");
             _rankBadge.text = rank;
             _rankCircle.color = rank == "S" ? UITheme.Gold : rank == "A" ? UITheme.Emerald : rank == "B" ? UITheme.Cyan : rank == "C" ? UITheme.Amber : UITheme.Crimson;
+            UIJuice.ApplyCtaShiny(_rankCircle.gameObject, rank == "S" || rank == "A", addShadow: true);
             _rankComment.text = T("rank_" + rank);
 
             // Checklist 3 conditions (profit decoupled from won; peak debt & PHC displayed separately)
@@ -433,7 +457,7 @@ namespace Game.UI
                 _submitPrompt.color = UITheme.Amber;
                 _legacyNotice.gameObject.SetActive(false);
                 _replayTitle.text = T("replay_mode_draft") + " — " + T("replay_title");
-                if (_replayFieldBg != null) _replayFieldBg.color = new Color(0.22f, 0.16f, 0.08f, 0.95f);
+                if (_replayFieldBg != null) _replayFieldBg.color = UITheme.PracticeFieldBg;
             }
             _replayField.text = _session.ReplayCode();
             _copyBtnTxt.text = T(_copyStateKey);

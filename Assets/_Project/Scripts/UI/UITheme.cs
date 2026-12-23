@@ -12,21 +12,45 @@ namespace Game.UI
         public static readonly Color PanelBg      = Hex("#10211C");
         public static readonly Color CardBg       = Hex("#162C25");
         public static readonly Color CardElevated = Hex("#1D3830");
-        public static readonly Color BorderSubtle = Hex("#264A3F");
+        public static readonly Color BorderSubtle = Hex("#356657"); // nâng tương phản ranh giới >= 2.2-3:1 trên nền tối
+        public static readonly Color BorderBevel  = Hex("#467F6D");
         public static readonly Color Gold         = Hex("#F2B830");
         public static readonly Color GoldDark     = Hex("#B88414");
         public static readonly Color Emerald      = Hex("#2BD980");
         public static readonly Color EmeraldDark  = Hex("#157A48");
+        public static readonly Color PracticeTeal = Hex("#1B4D4A");
         public static readonly Color Cyan         = Hex("#38BDF8");
         public static readonly Color Amber        = Hex("#F59E0B");
+        public static readonly Color Coral        = Hex("#F2734D");
+        public static readonly Color Mint         = Hex("#33CCA6");
         public static readonly Color Crimson      = Hex("#EF4444");
         public static readonly Color CrimsonText  = Hex("#F87171"); // WCAG AA >= 4.5:1 trên CrimsonBg (#3B161A)
         public static readonly Color CrimsonBg    = Hex("#3B161A");
+        public static readonly Color RowLossBg    = Hex("#80292E");
+        public static readonly Color PracticeFieldBg = Hex("#382914");
+        public static readonly Color ScrimModal   = new Color(0.02f, 0.06f, 0.05f, 0.90f);
+        public static readonly Color ScrimEnd     = new Color(0.02f, 0.06f, 0.05f, 0.94f);
+        public static readonly Color ScrimStart   = new Color(0.03f, 0.08f, 0.06f, 0.94f);
+        public static readonly Color ScrimSub     = new Color(0.01f, 0.03f, 0.02f, 0.85f);
+        public static readonly Color TooltipBg    = new Color(0.04f, 0.10f, 0.08f, 0.96f);
+        public static readonly Color PillDarkBg   = new Color(0.04f, 0.09f, 0.07f, 0.92f);
+        public static readonly Color LaneBg       = new Color(0.05f, 0.10f, 0.09f, 0.90f);
+        public static readonly Color SlotEmpty    = new Color(0.10f, 0.19f, 0.16f, 0.65f);
+        public static readonly Color SlotActive   = new Color(0.14f, 0.28f, 0.23f, 0.92f);
+        public static readonly Color SlotLocked   = new Color(0.06f, 0.10f, 0.09f, 0.45f);
+        public static readonly Color SeaWater     = new Color(0.08f, 0.45f, 0.48f, 1f);
         public static readonly Color TextPrimary  = Hex("#F1F7F4");
-        public static readonly Color TextMuted    = Hex("#8FAEA3");
+        public static readonly Color TextMuted    = Hex("#9AB8AD");
         public static readonly Color TextDark     = Hex("#0A1512");
+        public static readonly Color ToggleWell   = Hex("#1D3830");
 
         static Sprite _rounded;
+        static Sprite _panelFrame;
+        static Sprite _cardRecessed;
+        static Sprite _cardElevated;
+        static Sprite _stampFrame;
+        static Sprite _square;
+        static Sprite _ledgerPattern;
         static Sprite _circle;
         static Font _font;
         static Font _customFont;
@@ -103,6 +127,117 @@ namespace Game.UI
             tex.Apply();
             _rounded = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r, r, r, r));
             return _rounded;
+        }
+
+        // 9-slice Tropical Export Ledger: khung lớn có viền nổi + highlight mép trên 1px + mép dưới tối
+        public static Sprite PanelFrameSprite()
+        {
+            if (_panelFrame != null) return _panelFrame;
+            _panelFrame = CreateBevel9Slice(64, 14, 2f, topHi: 1.24f, botShade: 0.72f, borderBright: 1.38f, innerBase: 1.0f);
+            return _panelFrame;
+        }
+
+        // 9-slice thẻ chìm (recessed well / chart / ledger box)
+        public static Sprite CardRecessedSprite()
+        {
+            if (_cardRecessed != null) return _cardRecessed;
+            _cardRecessed = CreateBevel9Slice(48, 12, 1.5f, topHi: 0.76f, botShade: 1.18f, borderBright: 1.25f, innerBase: 0.96f);
+            return _cardRecessed;
+        }
+
+        // 9-slice thẻ nổi (elevated card / accordion header / interactive chip)
+        public static Sprite CardElevatedSprite()
+        {
+            if (_cardElevated != null) return _cardElevated;
+            _cardElevated = CreateBevel9Slice(48, 12, 1.5f, topHi: 1.20f, botShade: 0.80f, borderBright: 1.30f, innerBase: 1.02f);
+            return _cardElevated;
+        }
+
+        // 9-slice viền kép dấu mộc hải quan (OutcomeStamp)
+        public static Sprite StampFrameSprite()
+        {
+            if (_stampFrame != null) return _stampFrame;
+            const int size = 48, r = 8;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Max(0, Mathf.Max(r - x, x - (size - 1 - r)));
+                float dy = Mathf.Max(0, Mathf.Max(r - y, y - (size - 1 - r)));
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = Mathf.Clamp01(r - dist + 0.5f);
+                float edge = r - dist;
+                float shade = (edge < 3.0f || (edge > 5.0f && edge < 6.8f)) ? 1.0f : 0.08f;
+                tex.SetPixel(x, y, new Color(shade, shade, shade, alpha * (edge < 3.0f || (edge > 5.0f && edge < 6.8f) ? 1f : 0.85f)));
+            }
+            tex.Apply();
+            _stampFrame = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r + 2, r + 2, r + 2, r + 2));
+            return _stampFrame;
+        }
+
+        public static Sprite SquareSprite()
+        {
+            if (_square != null) return _square;
+            var tex = new Texture2D(4, 4, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            var px = new Color[16];
+            for (int i = 0; i < 16; i++) px[i] = Color.white;
+            tex.SetPixels(px);
+            tex.Apply();
+            _square = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
+            return _square;
+        }
+
+        // Họa tiết lưới sổ cái nhiệt đới siêu nhẹ (128x128 tileable, alpha 4–6%) phá nền phẳng
+        public static Sprite LedgerPatternSprite()
+        {
+            if (_ledgerPattern != null) return _ledgerPattern;
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Repeat
+            };
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                bool grid = (x % 32 == 0) || (y % 32 == 0);
+                bool diag = ((x + y) % 64 == 0);
+                float a = grid ? 0.055f : (diag ? 0.03f : 0f);
+                // Soft organic dot at intersections
+                if (x % 32 == 0 && y % 32 == 0) a = 0.085f;
+                tex.SetPixel(x, y, new Color(0.55f, 0.85f, 0.72f, a));
+            }
+            tex.Apply();
+            _ledgerPattern = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            return _ledgerPattern;
+        }
+
+        static Sprite CreateBevel9Slice(int size, int r, float borderW, float topHi, float botShade, float borderBright, float innerBase)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Max(0, Mathf.Max(r - x, x - (size - 1 - r)));
+                float dy = Mathf.Max(0, Mathf.Max(r - y, y - (size - 1 - r)));
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = Mathf.Clamp01(r - dist + 0.5f);
+                float edge = r - dist;
+                float lum = innerBase;
+                if (edge < borderW)
+                {
+                    lum = (y > size * 0.65f) ? borderBright * 1.05f : (y < size * 0.35f ? botShade : borderBright * 0.92f);
+                }
+                else if (y >= size - 4) lum = topHi;
+                else if (y <= 3) lum = botShade;
+                else lum = innerBase + ((y / (float)size) - 0.5f) * 0.06f;
+
+                lum = Mathf.Clamp01(lum);
+                tex.SetPixel(x, y, new Color(lum, lum, lum, alpha));
+            }
+            tex.Apply();
+            int b = r + 1;
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
         }
 
         public static Sprite CircleSprite()

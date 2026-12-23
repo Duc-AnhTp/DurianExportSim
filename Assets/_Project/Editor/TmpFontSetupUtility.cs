@@ -126,6 +126,7 @@ namespace Game.EditorTools
                 EditorUtility.CopySerialized(tmpFont, existing);
                 existing.name = "MuaVang-SDF";
                 AttachSubAssets(existing);
+                existing.ReadFontAssetDefinition();
                 EditorUtility.SetDirty(existing);
                 UnityEngine.Object.DestroyImmediate(tmpFont);
                 savedAsset = existing;
@@ -134,11 +135,13 @@ namespace Game.EditorTools
             {
                 AssetDatabase.CreateAsset(tmpFont, OutputAssetPath);
                 AttachSubAssets(tmpFont);
+                tmpFont.ReadFontAssetDefinition();
                 savedAsset = tmpFont;
             }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            savedAsset.ReadFontAssetDefinition();
 
             GlyphCheck.VerifyOrThrow();
             Debug.Log($"TMP_SDF_PASS: Built static {OutputAssetPath} from {fontPath} ({usedW}x{usedH})");
