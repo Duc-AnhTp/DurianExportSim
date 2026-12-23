@@ -16,9 +16,18 @@
 | Scratch `net10.0` (`dotnet run`) | Biên dịch OK, nhưng Windows Application Control chặn khởi chạy `ScratchTests.exe` (apphost chưa ký). | Ghi nhận blocker |
 | Scratch `net10.0` (`dotnet exec`) | Bản gốc `ScratchTests.dll` (SHA-256 `6BCD08D79BB2570028C7891BD7E64EE27CF4D5376C4C4225EC86B0623369A83E`) chạy 1 lần OK (`ALL 25 TESTS PASSED!`). **Sau khi sửa code Core (`P1A.T1`), WDAC chặn `Runner.dll` (`SHA-256: 84499F0A2264FE130B835CF556966EAE8A7950FBAD0205711E27FB29DD19FA76`) với `FileLoadException 0x800711C7`.** | **BLOCKED — CẦN RUNNER/IT** |
 | Python | `3.12.10` | OK (chỉ đối chiếu phụ, không thay C#) |
-| Unity Hub / Unity Editor | Không tìm thấy ở `C:\Program Files\Unity`, `C:\Program Files\Unity Hub`, `D:\Unity`, `D:\Program Files\Unity`, `D:\Tools\Unity`, `%LOCALAPPDATA%\Programs\Unity Hub`, và quét `C:\` / `D:\` độ sâu 5. | **BLOCKED — CẦN CÀI UNITY** |
+| Unity Hub / Unity Editor | Unity 2022.3.62f2 đã cài tại `C:\Users\ducan\AppData\Local\Unity\Hub\Editor\2022.3.62f2\Editor\Unity.exe`; Unity CLI xác thực Editor và WebGL module, và thư mục `windowsstandalonesupport` chứa support build Windows standalone. Chưa có license/đăng nhập Unity hoạt động. | **EDITOR PRESENT — LICENSE BLOCKER** |
 | MacBook thật / HTTPS host WebGL | Chưa có trên máy thực thi này. | **PENDING HUMAN/INFRA** |
 | Người chơi thật (≥8 người mới) | Chưa tổ chức trong phiên tự động. | **PENDING HUMAN TEST** |
+
+## 1.1 Bootstrap Unity tại phiên 2026-12-23
+
+- Unity CLI `2022.3.62f2` được xác thực trên đĩa: `C:\Users\ducan\AppData\Local\Unity\Hub\Editor\2022.3.62f2\Editor\Unity.exe`.
+- Unity CLI xác nhận Editor tồn tại và module `WebGL Build Support` đã cài.
+- Thư mục `Editor\Data\PlaybackEngines\windowsstandalonesupport` tồn tại, cung cấp support build Windows standalone cho Editor.
+- `unity license status --format json` trả `active=false`, `signedIn=false`, `licenses=[]`; `unity status --format json` không tìm thấy Editor instance.
+- Không chạy Unity batchmode headless: lệnh batchmode cần license hoạt động để khởi tạo/import, nên không tự kích hoạt license hay tạo scene/font/.meta bằng file hand-crafted.
+- Shell đã khóa: `ProjectVersion.txt`, `ProjectSettings.asset` với `activeInputHandler=1` (New Input System only), `EditorBuildSettings.asset` tham chiếu duy nhất `Assets/_Project/Scenes/Gameplay.unity`, và manifest URP 14.0.12 / TextMeshPro 3.0.9 / Input System 1.14.2.
 
 ## 2. Quy tắc giữ nguyên trong phiên thực thi
 
