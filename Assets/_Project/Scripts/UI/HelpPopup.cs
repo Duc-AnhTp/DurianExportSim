@@ -235,6 +235,7 @@ namespace Game.UI
         public void SetCardForTest(int index)
         {
             _index = Mathf.Clamp(index, 0, TitleKeys.Length - 1);
+            _activeGlossaryKey = DefaultGlossaryKeys[_index];
             _sliding = false;
             if (_contentGroup != null) _contentGroup.alpha = 1f;
             if (_contentRt != null)

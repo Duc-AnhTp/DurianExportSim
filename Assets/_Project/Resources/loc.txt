@@ -410,3 +410,4 @@ yard_tag_linked|LK|L|合
 yard_tag_spot|TD|S|散
 yard_tag_road|B|R|陆
 yard_tag_sea|Bi|S|海
+replay_title_practice|Mã tái lập bản nháp (chỉ để tham khảo)|Draft replay code (reference only)|草稿复现校验码（仅供回顾）

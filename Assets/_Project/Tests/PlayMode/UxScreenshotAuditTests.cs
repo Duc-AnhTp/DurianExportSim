@@ -152,10 +152,13 @@ namespace Game.Tests.PlayMode
                     mr.CompleteWaterfallInstant();
                     yield return Capture(Path.Combine(outDir, $"07_report_loss_waterfall_{prefix}.png"), w, h, stats => Record(stats));
 
-                    // 8. MonthReport formulas expanded (open note_bridge index 7)
+                    // 8. MonthReport formulas expanded (open note_bridge index 7 & scroll bottom so NoteBox is fully visible)
                     mr.SetTab(true);
                     typeof(MonthReportView).GetField("_expandedFormulaIdx", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(mr, 7);
                     typeof(MonthReportView).GetMethod("RefreshFormulaExpandStates", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(mr, null);
+                    yield return null;
+                    var fScroll = typeof(MonthReportView).GetField("_formulaScroll", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(mr) as ScrollRect;
+                    if (fScroll != null) fScroll.verticalNormalizedPosition = 0f;
                     yield return Capture(Path.Combine(outDir, $"08_report_formulas_expanded_{prefix}.png"), w, h, stats => Record(stats));
 
                     // 9. EndGame bankrupt T1 (graded mode)

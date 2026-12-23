@@ -279,8 +279,11 @@ namespace Game.UI
             _factoryImg = CreateRawImage(p, "Factory", _sprFactoryBase, true);
             UIFactory.SetRect(_factoryImg.gameObject, new Vector2(0.04f, 0.08f), new Vector2(0.58f, 0.78f), Vector2.zero, Vector2.zero);
 
-            _factoryBadgeTxt = UIFactory.Tmp(p, "", 9.5f, FontStyles.Bold, UITheme.Cyan, TextAlignmentOptions.Center, false);
-            UIFactory.SetRect(_factoryBadgeTxt.gameObject, new Vector2(0.02f, 0f), new Vector2(0.60f, 0.17f), Vector2.zero, Vector2.zero);
+            _factoryBadgeTxt = UIFactory.Tmp(p, "", 10.5f, FontStyles.Bold, UITheme.Cyan, TextAlignmentOptions.Center, false);
+            _factoryBadgeTxt.enableAutoSizing = true;
+            _factoryBadgeTxt.fontSizeMin = 9f;
+            _factoryBadgeTxt.fontSizeMax = 10.5f;
+            UIFactory.SetRect(_factoryBadgeTxt.gameObject, new Vector2(0.02f, 0f), new Vector2(0.60f, 0.19f), Vector2.zero, Vector2.zero);
 
             _overloadLamp = new GameObject("OverloadLamp", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             _overloadLamp.transform.SetParent(p, false);
@@ -341,11 +344,14 @@ namespace Game.UI
 
                 var truckImg = CreateRawImage(slotBg.transform, $"Truck_{i + 1}", _sprTruckRoad, true);
                 UIFactory.SetRect(truckImg.gameObject, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), Vector2.zero, Vector2.zero);
-                var modeTag = UIFactory.Tmp(truckImg.transform, "", 8.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.BottomRight, false);
+                // Mode badge pill centered neatly inside the container cargo body (not floating outside right edge)
+                var tagPill = UIFactory.Panel(truckImg.transform, "ModePill", new Color(0.04f, 0.09f, 0.07f, 0.85f), true);
+                UIFactory.SetRect(tagPill, new Vector2(0.10f, 0.28f), new Vector2(0.46f, 0.68f), Vector2.zero, Vector2.zero);
+                var modeTag = UIFactory.Tmp(tagPill.transform, "", 8.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.Center, false);
                 modeTag.enableAutoSizing = true;
                 modeTag.fontSizeMin = 7f;
                 modeTag.fontSizeMax = 8.5f;
-                UIFactory.SetRect(modeTag.gameObject, new Vector2(0.50f, 0f), new Vector2(0.98f, 0.42f), Vector2.zero, Vector2.zero);
+                UIFactory.Stretch(modeTag.gameObject);
                 _truckModeTags[i] = modeTag;
                 var statusTxt = UIFactory.Tmp(truckImg.transform, "", 8.5f, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.Top, false);
                 statusTxt.enableAutoSizing = true;

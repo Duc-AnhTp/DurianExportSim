@@ -37,6 +37,7 @@ namespace Game.UI
         // Formula tab (click-to-expand nested breakdown)
         TextMeshProUGUI _formulaHintTxt, _kpiDeltaText;
         RectTransform _formulaContentRt;
+        ScrollRect _formulaScroll;
         readonly List<FormulaSection> _formulaSections = new List<FormulaSection>();
         readonly string[] _formulaTitleKeys = new string[8];
         int _expandedFormulaIdx = -1;
@@ -217,6 +218,7 @@ namespace Game.UI
 
             // Formula Breakdown scroll area (click-to-expand equations)
             var fmSr = UIFactory.ScrollArea(card.transform, "FormulaScroll", out var fmContent);
+            _formulaScroll = fmSr;
             _formulaContentRt = fmContent;
             _formulaPanel = fmSr.gameObject;
             UIFactory.SetRect(_formulaPanel, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 86), new Vector2(-26, -186));
@@ -377,7 +379,11 @@ namespace Game.UI
                     _formulaSections[i].Title.text = (open ? "▼ " : "▶ ") + T(_formulaTitleKeys[i]);
             }
             if (_formulaContentRt != null && _formulaPanel != null && _formulaPanel.activeInHierarchy)
+            {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_formulaContentRt);
+                if (_formulaScroll != null && _expandedFormulaIdx >= 5)
+                    _formulaScroll.verticalNormalizedPosition = 0f;
+            }
         }
 
         public void Show(MonthReportSnapshot report, Decision decision, bool isReviewMode, Action onContinue) =>

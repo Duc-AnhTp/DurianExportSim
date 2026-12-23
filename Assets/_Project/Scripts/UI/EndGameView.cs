@@ -456,7 +456,7 @@ namespace Game.UI
                 _submitPrompt.text = T("end_practice_notice");
                 _submitPrompt.color = UITheme.Amber;
                 _legacyNotice.gameObject.SetActive(false);
-                _replayTitle.text = T("replay_mode_draft") + " — " + T("replay_title");
+                _replayTitle.text = T("replay_title_practice");
                 if (_replayFieldBg != null) _replayFieldBg.color = UITheme.PracticeFieldBg;
             }
             _replayField.text = _session.ReplayCode();

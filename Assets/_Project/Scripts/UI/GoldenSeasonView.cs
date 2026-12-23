@@ -482,7 +482,7 @@ namespace Game.UI
             // Meter Bar Row with clickable ? tooltips & SmoothBar
             var barRow = new GameObject("BarRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             barRow.transform.SetParent(top.transform, false);
-            UIFactory.SetRect(barRow, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 8), new Vector2(-18, 42));
+            UIFactory.SetRect(barRow, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 6), new Vector2(-18, 46));
             var brl = barRow.GetComponent<HorizontalLayoutGroup>();
             brl.spacing = 12; brl.childForceExpandWidth = true; brl.childForceExpandHeight = true;
 
@@ -1035,7 +1035,7 @@ namespace Game.UI
             _idLabel = UIFactory.Tmp(card.transform, "", 14, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_idLabel.gameObject, new Vector2(0, 1), new Vector2(0.55f, 1), new Vector2(36, -330), new Vector2(0, -304));
             _idRuleHint = UIFactory.Tmp(card.transform, "", 11, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.MidlineRight, false);
-            UIFactory.SetRect(_idRuleHint.gameObject, new Vector2(0.55f, 1), new Vector2(1, 1), Vector2.zero, new Vector2(-36, -304));
+            UIFactory.SetRect(_idRuleHint.gameObject, new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -330), new Vector2(-36, -304));
             _idInput = UIFactory.Input(card.transform, "IdInput", "SV001");
             _idInput.characterLimit = TokenValidation.MaxStudentIdLength;
             _idInput.onValidateInput += ValidateAsciiAlnum;
@@ -1085,10 +1085,10 @@ namespace Game.UI
         void RefreshModeButtons()
         {
             if (_btnPractice == null || _btnGraded == null) return;
-            _btnPractice.GetComponent<Image>().color = !_isGradedMode ? UITheme.PracticeTeal : UITheme.CardBg;
-            _practiceTxt.color = !_isGradedMode ? UITheme.TextPrimary : UITheme.TextMuted;
+            _btnPractice.GetComponent<Image>().color = !_isGradedMode ? UITheme.Hex("#216B66") : UITheme.CardBg;
+            _practiceTxt.color = !_isGradedMode ? Color.white : UITheme.TextMuted;
             _btnGraded.GetComponent<Image>().color = _isGradedMode ? UITheme.EmeraldDark : UITheme.CardBg;
-            _gradedTxt.color = _isGradedMode ? UITheme.TextPrimary : UITheme.TextMuted;
+            _gradedTxt.color = _isGradedMode ? Color.white : UITheme.TextMuted;
             if (_gradedBorder != null) _gradedBorder.color = _isGradedMode ? UITheme.Gold : UITheme.BorderSubtle;
             if (_modeDescText != null)
                 _modeDescText.text = T(_isGradedMode ? "start_mode_desc_graded" : "start_mode_desc_practice");
@@ -1747,13 +1747,13 @@ namespace Game.UI
         {
             var box = UIFactory.Panel(parent, "Meter", UITheme.CardBg, true);
             lbl = UIFactory.Tmp(box.transform, "", 11.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
-            UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0.42f), new Vector2(0.88f, 1), new Vector2(8, 0), Vector2.zero);
+            UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0.56f), new Vector2(0.88f, 1), new Vector2(8, 0), Vector2.zero);
             var tipBtn = UIFactory.Button(box.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 9.5f, () => { PracticeTelemetry.RecordHelpClick(tipKey); _helpPopup.OpenAtCard(helpCardIdx, glossaryKey); });
             UIFactory.SetRect(tipBtn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -19), new Vector2(-3, -2));
             UIFactory.ExpandHitArea(tipBtn.GetComponent<Image>(), 6f);
 
             var track = UIFactory.Panel(box.transform, "Track", UITheme.BgDeep, true);
-            UIFactory.SetRect(track, new Vector2(0, 0), new Vector2(1, 0), new Vector2(8, 5), new Vector2(-8, 12));
+            UIFactory.SetRect(track, new Vector2(0, 0), new Vector2(1, 0), new Vector2(8, 4), new Vector2(-8, 10));
             var fillGo = UIFactory.Panel(track.transform, "Fill", UITheme.Emerald, true);
             fill = fillGo.GetComponent<Image>();
             smooth = fillGo.AddComponent<SmoothBar>();
@@ -1766,9 +1766,9 @@ namespace Game.UI
                     float nx = Mathf.Clamp01(ticks[i] / maxVal);
                     var tk = UIFactory.Panel(track.transform, $"Tick_{ticks[i]}", new Color(1f, 1f, 1f, 0.72f), false);
                     tk.GetComponent<Image>().sprite = UITheme.SquareSprite();
-                    UIFactory.SetRect(tk, new Vector2(nx, 0f), new Vector2(nx, 1f), new Vector2(-0.75f, -2f), new Vector2(0.75f, 2f));
+                    UIFactory.SetRect(tk, new Vector2(nx, 0f), new Vector2(nx, 1f), new Vector2(-0.75f, -1.5f), new Vector2(0.75f, 1.5f));
                     var tlbl = UIFactory.Tmp(track.transform, ticks[i].ToString(CultureInfo.InvariantCulture), 7.5f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.Bottom, false);
-                    UIFactory.SetRect(tlbl.gameObject, new Vector2(nx, 1f), new Vector2(nx, 1f), new Vector2(-14f, 0f), new Vector2(14f, 10f));
+                    UIFactory.SetRect(tlbl.gameObject, new Vector2(nx, 1f), new Vector2(nx, 1f), new Vector2(-14f, 1f), new Vector2(14f, 11f));
                 }
             }
         }
