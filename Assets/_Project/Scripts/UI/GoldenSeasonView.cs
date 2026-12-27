@@ -303,7 +303,7 @@ namespace Game.UI
         {
             _langBarGlobal = new GameObject("TopLangBar", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             _langBarGlobal.transform.SetParent(root, false);
-            UIFactory.SetRect(_langBarGlobal, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-300, -47), new Vector2(-24, -3));
+            UIFactory.SetRect(_langBarGlobal, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-234, -47), new Vector2(-24, -3));
             var lrl = _langBarGlobal.GetComponent<HorizontalLayoutGroup>();
             lrl.spacing = 6; lrl.childForceExpandWidth = true; lrl.childForceExpandHeight = true;
             _langButtons.Clear();
@@ -430,7 +430,7 @@ namespace Game.UI
             for (int i = 0; i < 12; i++)
                 _monthPills.Add(UIFactory.Panel(pillRow.transform, "P" + i, UITheme.BorderSubtle, true).GetComponent<Image>());
 
-            // Right-anchored badges + Utilities + Help strictly left of TopLangBar (-244 from TopHUD right)
+            // Right-anchored badges + Utilities + Help; leave 20 reference units before TopLangBar.
             _badgeRedLane = CreateBadge(top.transform, UITheme.Crimson, out _badgeRedLaneTxt, () => _helpPopup.OpenAtCard(4, "redlane"));
             UIFactory.SetRect(_badgeRedLane, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-728, -36), new Vector2(-608, -4));
             _badgeOverload = CreateBadge(top.transform, UITheme.Amber, out _badgeOverloadTxt, () => _helpPopup.OpenAtCard(2, "overload"));
@@ -521,14 +521,21 @@ namespace Game.UI
             UIFactory.SetRect(_mktRisk.gameObject, new Vector2(0, 0), new Vector2(1, 0.25f), new Vector2(12, 2), new Vector2(-12, 0));
 
             _eventCard = UIFactory.Panel(p.transform, "EventCard", UITheme.CrimsonBg, true);
-            UIFactory.SetRect(_eventCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -304), new Vector2(-16, -226));
+            UIFactory.SetRect(_eventCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -322), new Vector2(-16, -226));
             _eventTitle = UIFactory.Tmp(_eventCard.transform, "", 16, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.TopLeft, false);
-            UIFactory.SetRect(_eventTitle.gameObject, new Vector2(0, 0.52f), new Vector2(1, 1), new Vector2(12, 0), new Vector2(-12, -6));
+            _eventTitle.enableAutoSizing = true;
+            _eventTitle.fontSizeMin = 13f;
+            _eventTitle.fontSizeMax = 16f;
+            UIFactory.SetRect(_eventTitle.gameObject, new Vector2(0, 0.55f), new Vector2(1, 1), new Vector2(12, 0), new Vector2(-12, -6));
             _eventDesc = UIFactory.Tmp(_eventCard.transform, "", 12f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.TopLeft, false);
-            UIFactory.SetRect(_eventDesc.gameObject, new Vector2(0, 0), new Vector2(1, 0.54f), new Vector2(12, 4), new Vector2(-12, 0));
+            _eventDesc.enableAutoSizing = true;
+            _eventDesc.fontSizeMin = 11f;
+            _eventDesc.fontSizeMax = 12f;
+            _eventDesc.enableWordWrapping = true;
+            UIFactory.SetRect(_eventDesc.gameObject, new Vector2(0, 0), new Vector2(1, 0.50f), new Vector2(12, 4), new Vector2(-12, 0));
 
             var chartBox = UIFactory.Panel(p.transform, "ChartBox", UITheme.CardBg, true);
-            UIFactory.SetRect(chartBox, new Vector2(0, 0), new Vector2(1, 1), new Vector2(16, 12), new Vector2(-16, -312));
+            UIFactory.SetRect(chartBox, new Vector2(0, 0), new Vector2(1, 1), new Vector2(16, 12), new Vector2(-16, -330));
             _chartTitle = UIFactory.Tmp(chartBox.transform, "", 15, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_chartTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -28), new Vector2(-12, -4));
 
@@ -971,6 +978,8 @@ namespace Game.UI
                 UIFactory.SetRect(value.gameObject, new Vector2(.55f, 0), Vector2.one, Vector2.zero, new Vector2(-16, 0));
                 value.enableAutoSizing = label.enableAutoSizing = true;
                 value.fontSizeMin = label.fontSizeMin = 15;
+                value.fontSizeMax = 25;
+                label.fontSizeMax = 19;
             }
         }
 
@@ -1012,16 +1021,31 @@ namespace Game.UI
             _mktRisk.fontSizeMax = enabled ? 21 : 16;
             _mktPrice.fontSize = enabled ? 21 : 17;
             _mktPriceDelta.gameObject.SetActive(!enabled);
-            _eventDesc.gameObject.SetActive(!enabled);
+            _eventDesc.gameObject.SetActive(!enabled || _lastReport == null);
             _eventTitle.fontSize = enabled ? 19 : 15;
-            UIFactory.SetRect(_eventTitle.gameObject, new Vector2(0, enabled ? 0 : .52f), Vector2.one, new Vector2(12, 0), new Vector2(-12, -6));
+            _eventTitle.fontSizeMin = enabled ? 13f : 12f;
+            _eventTitle.fontSizeMax = enabled ? 19f : 15f;
+            _eventDesc.fontSizeMin = enabled ? 12f : 11f;
+            _eventDesc.fontSizeMax = enabled ? 16f : 12f;
+            UIFactory.SetRect(_eventTitle.gameObject, new Vector2(0, 0.55f), Vector2.one, new Vector2(12, 0), new Vector2(-12, -6));
+            UIFactory.SetRect(_eventDesc.gameObject, Vector2.zero, new Vector2(1, 0.50f), new Vector2(12, 4), new Vector2(-12, 0));
             foreach (var group in _accordions)
             {
                 group.SummaryLabel.fontSize = enabled ? 21 : 17;
                 group.SummaryValue.fontSizeMax = enabled ? 22 : 17;
             }
-            foreach (var label in _planKeys) label.fontSizeMax = enabled ? 23 : 19;
-            foreach (var value in _planValues) value.fontSizeMax = enabled ? 32 : 25;
+            float planLabelSplit = enabled ? 0.35f : 0.55f;
+            for (int i = 0; i < _planValues.Length; i++)
+            {
+                var label = _planKeys[i];
+                var value = _planValues[i];
+                UIFactory.SetRect(label.gameObject, Vector2.zero, new Vector2(planLabelSplit, 1), new Vector2(16, 0), Vector2.zero);
+                UIFactory.SetRect(value.gameObject, new Vector2(planLabelSplit, 0), Vector2.one, Vector2.zero, new Vector2(-16, 0));
+                label.fontSizeMin = enabled ? 13 : 15;
+                label.fontSizeMax = enabled ? 18 : 19;
+                value.fontSizeMin = enabled ? 25 : 15;
+                value.fontSizeMax = enabled ? 32 : 25;
+            }
             _closeBtnText.fontSize = enabled ? 24 : 20;
             _estText.fontSizeMax = enabled ? 20 : 15;
             _estWarnText.fontSizeMax = enabled ? 18 : 15;
@@ -1534,9 +1558,10 @@ namespace Game.UI
             {
                 _eventCard.GetComponent<Image>().color = UITheme.CardBg;
                 _eventTitle.color = UITheme.TextMuted;
-                _eventTitle.text = T("goal");
-                _eventDesc.text = "";
+                _eventTitle.text = T("goal_short_title");
+                _eventDesc.text = T("goal_compact");
             }
+            _eventDesc.gameObject.SetActive(!_presenting || _lastReport == null);
 
             string predictKey = s.Month == 1 ? "predict_t1" : s.Month == 5 ? "predict_t5" : s.Month == 12 ? "predict_t12" : null;
             _predictBox.SetActive(!_presenting && predictKey != null);

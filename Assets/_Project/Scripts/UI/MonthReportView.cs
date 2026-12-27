@@ -33,6 +33,7 @@ namespace Game.UI
         // Overview tab
         TextMeshProUGUI _summaryText, _whyText, _estVsActText, _ledgerText, _lessonText;
         readonly List<WaterfallRow> _wfRows = new List<WaterfallRow>();
+        LayoutElement _waterfallCardLayout;
 
         // Formula tab (click-to-expand nested breakdown)
         TextMeshProUGUI _formulaHintTxt, _kpiDeltaText;
@@ -47,6 +48,7 @@ namespace Game.UI
         Decision _decision;
         CostEstimate _preEstimate;
         bool _isReviewMode;
+        bool _presenting;
         Action _onContinue;
         GameObject _previousSelected;
 
@@ -66,6 +68,7 @@ namespace Game.UI
         {
             public GameObject RowGo;
             public TextMeshProUGUI Label;
+            public LayoutElement Layout;
             public Image Fill;
             public RectTransform FillRt;
             public TextMeshProUGUI Value;
@@ -86,7 +89,16 @@ namespace Game.UI
         }
 
         public bool IsOpen => _root != null && _root.activeSelf;
-        public bool Presenting { get; set; }
+        public bool Presenting
+        {
+            get => _presenting;
+            set
+            {
+                if (_presenting == value) return;
+                _presenting = value;
+                ApplyPresentationSizing();
+            }
+        }
         public string TitleText => _title != null ? _title.text : "";
         public string RenderedLedgerText => _ledgerText != null ? _ledgerText.text : "";
         public string DelayDisplayText { get; private set; } = "";
@@ -189,7 +201,8 @@ namespace Game.UI
             wfVlg.childControlHeight = true;
             wfVlg.childForceExpandWidth = true;
             wfVlg.childForceExpandHeight = false;
-            wfCard.AddComponent<LayoutElement>().minHeight = 250f;
+            _waterfallCardLayout = wfCard.AddComponent<LayoutElement>();
+            _waterfallCardLayout.minHeight = 250f;
             for (int i = 0; i < 10; i++)
                 _wfRows.Add(CreateWaterfallRow(wfCard.transform, $"Wf_{i}"));
 
@@ -273,6 +286,7 @@ namespace Game.UI
             _stampGo.SetActive(false);
 
             UIFactory.AttachCancelTarget(_root, CloseAndContinue, () => IsOpen && _isReviewMode);
+            ApplyPresentationSizing();
             _root.SetActive(false);
         }
 
@@ -280,13 +294,14 @@ namespace Game.UI
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
-            go.AddComponent<LayoutElement>().minHeight = 20f;
+            var rowLayout = go.AddComponent<LayoutElement>();
+            rowLayout.minHeight = 20f;
 
             var lbl = UIFactory.Tmp(go.transform, "", 12, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0), new Vector2(0.24f, 1), Vector2.zero, Vector2.zero);
 
             var track = UIFactory.Panel(go.transform, "Track", UITheme.BgDeep, true);
-            UIFactory.SetRect(track, new Vector2(0.25f, 0.15f), new Vector2(0.81f, 0.85f), Vector2.zero, Vector2.zero);
+            UIFactory.SetRect(track, new Vector2(0.25f, 0.15f), new Vector2(0.77f, 0.85f), Vector2.zero, Vector2.zero);
 
             var fillGo = UIFactory.Panel(track.transform, "Fill", UITheme.Emerald, false);
             var fillImg = fillGo.GetComponent<Image>();
@@ -295,12 +310,13 @@ namespace Game.UI
             UIFactory.Stretch(fillGo);
 
             var val = UIFactory.Tmp(go.transform, "", 12, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineRight, false);
-            UIFactory.SetRect(val.gameObject, new Vector2(0.82f, 0), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            UIFactory.SetRect(val.gameObject, new Vector2(0.78f, 0), new Vector2(1, 1), Vector2.zero, Vector2.zero);
 
             return new WaterfallRow
             {
                 RowGo = go,
                 Label = lbl,
+                Layout = rowLayout,
                 Fill = fillImg,
                 FillRt = fillRt,
                 Value = val
@@ -368,6 +384,25 @@ namespace Game.UI
             _tabOverviewTxt.color = !showFormulas ? UITheme.TextDark : UITheme.TextPrimary;
             _tabFormulaBtn.GetComponent<Image>().color = showFormulas ? UITheme.Gold : UITheme.CardElevated;
             _tabFormulaTxt.color = showFormulas ? UITheme.TextDark : UITheme.TextPrimary;
+        }
+
+        void ApplyPresentationSizing()
+        {
+            if (_waterfallCardLayout == null) return;
+
+            foreach (var row in _wfRows)
+            {
+                row.Layout.minHeight = _presenting ? 32f : 20f;
+                row.Value.enableAutoSizing = true;
+                row.Value.fontSizeMin = _presenting ? 18f : 12f;
+                row.Value.fontSizeMax = _presenting ? 20f : 12f;
+                row.Value.fontSize = _presenting ? 20f : 12f;
+            }
+            _waterfallCardLayout.minHeight = _presenting ? 376f : 250f;
+
+            var content = _waterfallCardLayout.transform.parent as RectTransform;
+            if (content != null)
+                LayoutRebuilder.MarkLayoutForRebuild(content);
         }
 
         void RefreshFormulaExpandStates()

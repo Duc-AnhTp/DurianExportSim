@@ -145,6 +145,8 @@ copied|ĐÃ SAO CHÉP!|COPIED!|已复制！
 language|Ngôn ngữ|Language|语言
 selected|Đã chọn|Selected|已选
 goal|Đi hết 12 tháng và lãi từ 4.00 tỷ. Nợ trên 4.00 tỷ hoặc PHC dưới 20 sẽ thua.|Finish 12 months with at least 4.00 B profit. Debt over 4.00 B or PHC below 20 ends the game.|经营满12个月且利润至少 4.00 十亿盾（1 十亿盾 = 10亿越南盾）。欠债超过 4.00 十亿盾或合规低于20即失败。
+goal_short_title|Mục tiêu|Goal|经营规则
+goal_compact|Đạt 12 tháng, lãi ≥4 tỷ. Nợ >4 tỷ hoặc PHC <20 là thua.|12 months, profit ≥4.00 B; debt >4.00 B or PHC <20 ends the run.|经营12个月且利润≥4.00十亿盾。负债>4.00或合规<20即失败。
 id_invalid|MSSV cần 1–20 chữ cái Latin không dấu hoặc chữ số.|Use 1–20 ASCII letters or digits for the ID.|学号须为1至20个英文字母或数字。
 seed_invalid|Seed cần 1–16 chữ cái Latin không dấu hoặc chữ số.|Use 1–16 ASCII letters or digits for the seed.|种子须为1至16个英文字母或数字。
 practice|Chơi thử|Practice|练习
