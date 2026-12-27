@@ -50,7 +50,7 @@ namespace Game.UI
             if (s.Outcome != Outcome.Playing)
             {
                 GUILayout.Label($"{_game.StudentId} | {_game.Seed} | {T(s.Outcome.ToString())} | {_game.Rank()}");
-                if (GUILayout.Button(T("copy_code"))) GUIUtility.systemCopyBuffer = _game.ReplayCode();
+                if (GUILayout.Button(T("copy_code"))) GUIUtility.systemCopyBuffer = ReplayLabel.Encode(_game, false);
                 if (GUILayout.Button(T("restart"))) { _game = null; _report = null; _d = new Decision(); }
                 return;
             }

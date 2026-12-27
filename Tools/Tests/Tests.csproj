@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Include="../../Assets/_Project/Scripts/Core/*.cs" />
     <Compile Include="../Shared/*.cs" />
+    <Compile Include="../../Assets/_Project/Scripts/UI/ReplayLabel.cs" />
   </ItemGroup>
 </Project>

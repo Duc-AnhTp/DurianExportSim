@@ -144,6 +144,45 @@ namespace Game.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator SessionMenu_ConfirmationStartsWithCancelFocused_PreservesRunOnCancel()
+        {
+            _view.StartSession("001", "23", gradedMode: false);
+            yield return null;
+
+            var showMenu = typeof(GoldenSeasonView).GetMethod("ShowMenu", BindingFlags.NonPublic | BindingFlags.Instance);
+            showMenu.Invoke(_view, new object[] { true, false });
+            yield return null;
+
+            var resume = GetField<Button>("_resume");
+            Assert.NotNull(resume);
+            Assert.AreEqual(resume.gameObject, EventSystem.current.currentSelectedGameObject);
+            Assert.AreEqual(Localization.T("cancel"), resume.GetComponentInChildren<TextMeshProUGUI>().text);
+
+            var closeMenu = typeof(GoldenSeasonView).GetMethod("CloseMenu", BindingFlags.NonPublic | BindingFlags.Instance);
+            closeMenu.Invoke(_view, null);
+            yield return null;
+
+            Assert.AreEqual(0, _view.CompletedMonthsCount);
+            Assert.IsNotNull(GetField<GameObject>("_dashboardRoot"));
+        }
+
+        [UnityTest]
+        public IEnumerator ForecastWarning_DistinguishesNearEqualOverAndKeepsStressSeparate()
+        {
+            Assert.IsTrue(GoldenSeasonView.DebtWarning(4.0).Contains("4.00"));
+            Assert.IsTrue(GoldenSeasonView.DebtWarning(4.0001).Contains("vượt"));
+            Assert.IsTrue(GoldenSeasonView.DebtWarning(3.4).Contains("gần"));
+
+            string stressNear = GoldenSeasonView.StressDebtWarning(3.41);
+            string stressEqual = GoldenSeasonView.StressDebtWarning(4.0);
+            string stressOver = GoldenSeasonView.StressDebtWarning(4.70);
+            Assert.IsTrue(stressNear.Contains("4.00"));
+            Assert.IsTrue(stressEqual.Contains("chạm"));
+            Assert.IsTrue(stressOver.Contains("vượt"));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator RiskConfirm_TriggersOnStress_CancelPreservesMonth()
         {
             _view.StartSession("FXB2", "1", gradedMode: false);

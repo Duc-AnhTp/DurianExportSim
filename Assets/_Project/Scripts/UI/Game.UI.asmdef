@@ -3,6 +3,7 @@
     "rootNamespace": "Game.UI",
     "references": [
         "Game.Core",
+        "Unity.InputSystem",
         "UnityEngine.UI",
         "Unity.TextMeshPro",
         "Coffee.UIEffect",

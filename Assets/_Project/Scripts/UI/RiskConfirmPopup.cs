@@ -16,7 +16,7 @@ namespace Game.UI
         PopupAnimator _animator;
         TextMeshProUGUI _title, _detail, _prompt, _cancelTxt, _confirmTxt;
         Button _cancelBtn, _confirmBtn;
-        double _stressPeakDebt;
+        double _baseDebt, _stressPeakDebt;
         Action _onConfirm;
         Action _onCancel;
         GameObject _previousSelected;
@@ -52,7 +52,7 @@ namespace Game.UI
             _cancelTxt = _cancelBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_cancelBtn.gameObject, new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(28, 26), new Vector2(-8, 76));
 
-            _confirmBtn = UIFactory.Button(card.transform, "BtnConfirm", "", UITheme.Crimson, UITheme.TextDark, 16, Confirm);
+            _confirmBtn = UIFactory.Button(card.transform, "BtnConfirm", "", UITheme.Crimson, Color.white, 16, Confirm);
             _confirmTxt = _confirmBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_confirmBtn.gameObject, new Vector2(0.5f, 0), new Vector2(1, 0), new Vector2(8, 26), new Vector2(-28, 76));
 
@@ -60,8 +60,9 @@ namespace Game.UI
             _root.SetActive(false);
         }
 
-        public void Show(double stressPeakDebt, Action onConfirm, Action onCancel)
+        public void Show(double baseDebt, double stressPeakDebt, Action onConfirm, Action onCancel)
         {
+            _baseDebt = baseDebt;
             _stressPeakDebt = stressPeakDebt;
             _onConfirm = onConfirm;
             _onCancel = onCancel;
@@ -103,7 +104,7 @@ namespace Game.UI
         {
             if (_root == null || !_root.activeSelf) return;
             _title.text = "▲ " + T("risk_confirm_title");
-            _detail.text = F("risk_confirm_detail", GoldenSeasonView.FormatThresholdNumber(_stressPeakDebt, Game.Core.Balance.DebtLimit));
+            _detail.text = F("risk_base", GoldenSeasonView.FormatThresholdNumber(_baseDebt, Game.Core.Balance.DebtLimit)) + "\n" + F("stress", GoldenSeasonView.FormatThresholdNumber(_stressPeakDebt, Game.Core.Balance.DebtLimit));
             _prompt.text = T("confirm_risk");
             _cancelTxt.text = T("cancel");
             _confirmTxt.text = T("confirm");

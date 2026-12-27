@@ -239,10 +239,29 @@ public static class CoreContractTests
             check("TeacherCli_BomQuotedBatchValidWithUnsettledAndInvariant",
                 exit == 0 &&
                 cliOut.Contains("BATCH_SUMMARY: valid=1 invalid=0") &&
-                cliOut.Contains("Profit=-12.5650") &&
+                cliOut.Contains("Mode=UNKNOWN") && cliOut.Contains("Profit=-12.5650") &&
                 cliOut.Contains("Unsettled=True"));
 
-            string badCsvPath = System.IO.Path.Combine(tmpDir, "bad_cols.csv");
+            var session = ReplayCodec.Replay(bustCode, ReplayMode.Submission);
+        string graded = Game.UI.ReplayLabel.Encode(session, true);
+        string practice = Game.UI.ReplayLabel.Encode(session, false);
+        check("Label_OriginalPreserved", graded == "GRADED|" + bustCode && practice == "PRACTICE|" + bustCode);
+        check("Label_Identity", !Game.UI.ReplayLabel.Verify(graded, "002", "1", out _).IsValid);
+        check("Label_DoublePrefix", !Game.UI.ReplayLabel.Verify("GRADED|" + practice, "001", "1", out _).IsValid);
+        System.IO.File.WriteAllText(csvPath, $"001,1,{graded}\n001,1,{practice}\n");
+        sw = new System.IO.StringWriter();
+        try
+        {
+            Console.SetOut(sw);
+            check("Label_SingleGraded", TeacherVerifyCli.RunIfRequested(new[] { "--verify-code", graded }) == 0);
+            check("Label_SinglePractice", TeacherVerifyCli.RunIfRequested(new[] { "--verify-code", practice }) == 1);
+            check("Label_MixedBatch", TeacherVerifyCli.RunIfRequested(new[] { "--verify-batch", csvPath }) == 1);
+        }
+        finally { Console.SetOut(origOut); }
+        check("Label_ModeVisible", sw.ToString().Contains("Mode=GRADED") && sw.ToString().Contains("PRACTICE_ONLY") &&
+            sw.ToString().Contains("BATCH_SUMMARY: valid=1 invalid=1"));
+
+        string badCsvPath = System.IO.Path.Combine(tmpDir, "bad_cols.csv");
             System.IO.File.WriteAllText(badCsvPath, $"student_id,seed,replay_code\n001,1,{bustCode},\n001,1,{bustCode},extra\n");
             var badSw = new System.IO.StringWriter();
             int badExit;

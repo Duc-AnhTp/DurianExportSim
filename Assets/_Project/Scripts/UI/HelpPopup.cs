@@ -88,7 +88,7 @@ namespace Game.UI
             _animator = _root.AddComponent<PopupAnimator>();
             _animator.Configure(_rootGroup, _cardRt, 0.22f);
 
-            _title = UIFactory.Tmp(card.transform, "", 22, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _title = UIFactory.Tmp(card.transform, "", 22, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_title.gameObject, new Vector2(0, 1), new Vector2(0.65f, 1), new Vector2(28, -52), new Vector2(0, -14));
 
             _stepText = UIFactory.Tmp(card.transform, "", 14, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineRight, false);
@@ -127,7 +127,7 @@ namespace Game.UI
             // Compact inline Glossary strip (Civ VI style quick reference)
             var glWrap = UIFactory.Panel(card.transform, "GlossaryStrip", UITheme.CardElevated, true);
             UIFactory.SetRect(glWrap, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 114), new Vector2(-28, 192));
-            _glossaryTitleTxt = UIFactory.Tmp(glWrap.transform, "", 11, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _glossaryTitleTxt = UIFactory.Tmp(glWrap.transform, "", 11, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_glossaryTitleTxt.gameObject, new Vector2(0, 1), new Vector2(0.16f, 1), new Vector2(10, -32), new Vector2(0, -4));
             var glRow = new GameObject("GlossaryChips", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             glRow.transform.SetParent(glWrap.transform, false);

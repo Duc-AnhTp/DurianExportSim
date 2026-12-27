@@ -86,6 +86,7 @@ namespace Game.UI
         }
 
         public bool IsOpen => _root != null && _root.activeSelf;
+        public bool Presenting { get; set; }
         public string TitleText => _title != null ? _title.text : "";
         public string RenderedLedgerText => _ledgerText != null ? _ledgerText.text : "";
         public string DelayDisplayText { get; private set; } = "";
@@ -109,7 +110,7 @@ namespace Game.UI
             _animator = _root.AddComponent<PopupAnimator>();
             _animator.Configure(_rootGroup, _cardRt, 0.2f);
 
-            _title = UIFactory.Tmp(card.transform, "", 23, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _title = UIFactory.Tmp(card.transform, "", 23, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_title.gameObject, new Vector2(0, 1), new Vector2(0.55f, 1), new Vector2(26, -52), new Vector2(0, -14));
 
             _reviewBadge = UIFactory.Tmp(card.transform, "", 12, FontStyles.Bold, UITheme.Cyan, TextAlignmentOptions.MidlineRight, false);
@@ -172,7 +173,7 @@ namespace Game.UI
             // Top causes diagnosis card
             var whyCard = UIFactory.Panel(ovContent, "WhyCard", UITheme.CardElevated, true);
             whyCard.AddComponent<LayoutElement>().minHeight = 62f;
-            _whyText = UIFactory.Tmp(whyCard.transform, "", 13, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _whyText = UIFactory.Tmp(whyCard.transform, "", 13, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             _whyText.lineSpacing = 6f;
             UIFactory.SetRect(_whyText.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 6), new Vector2(-14, -6));
 
@@ -212,7 +213,7 @@ namespace Game.UI
             ledCard.AddComponent<LayoutElement>().minHeight = 148f;
 
             var lesCard = UIFactory.Panel(ovContent, "LessonCard", UITheme.CardElevated, true);
-            _lessonText = UIFactory.Tmp(lesCard.transform, "", 13, FontStyles.Italic, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _lessonText = UIFactory.Tmp(lesCard.transform, "", 13, FontStyles.Italic, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_lessonText.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 6), new Vector2(-14, -6));
             lesCard.AddComponent<LayoutElement>().minHeight = 46f;
 
@@ -225,7 +226,7 @@ namespace Game.UI
 
             var hintCard = UIFactory.Panel(fmContent, "FormulaHint", UITheme.CardElevated, true);
             hintCard.AddComponent<LayoutElement>().minHeight = 32f;
-            _formulaHintTxt = UIFactory.Tmp(hintCard.transform, "", 12, FontStyles.Italic, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _formulaHintTxt = UIFactory.Tmp(hintCard.transform, "", 12, FontStyles.Italic, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_formulaHintTxt.gameObject, Vector2.zero, Vector2.one, new Vector2(12, 2), new Vector2(-12, -2));
 
             for (int i = 0; i < 8; i++)
@@ -323,7 +324,7 @@ namespace Game.UI
             btn.colors = UIFactory.DefaultColorBlock();
             btn.onClick.AddListener(() => { SoundManager.Play(SfxId.Click, 0.7f); onToggle?.Invoke(); });
 
-            var title = UIFactory.Tmp(hdrGo.transform, "", 12.5f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            var title = UIFactory.Tmp(hdrGo.transform, "", 12.5f, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(title.gameObject, new Vector2(0, 0), new Vector2(0.36f, 1), new Vector2(10, 0), new Vector2(-4, 0));
 
             var eq = UIFactory.Tmp(hdrGo.transform, "", 12.5f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.MidlineRight, false);
@@ -399,8 +400,8 @@ namespace Game.UI
             _onContinue = onContinue;
             _expandedFormulaIdx = -1;
             _previousSelected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-
             _root.SetActive(true);
+            _root.transform.SetAsLastSibling();
             SetTab(false);
             PracticeTelemetry.EnterScreen("report_overview");
             RefreshLocalization();

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -161,38 +160,6 @@ namespace Game.UI
             return cg;
         }
 
-        static bool s_escChecked;
-        static PropertyInfo s_kbCurrentProp;
-        static PropertyInfo s_escapeKeyProp;
-        static PropertyInfo s_wasPressedThisFrameProp;
-
-        public static bool IsCancelPressed()
-        {
-#if ENABLE_LEGACY_INPUT_MANAGER
-            return UnityEngine.Input.GetKeyDown(KeyCode.Escape);
-#elif ENABLE_INPUT_SYSTEM
-            if (!s_escChecked)
-            {
-                s_escChecked = true;
-                var kbType = Type.GetType("UnityEngine.InputSystem.Keyboard, Unity.InputSystem");
-                if (kbType != null)
-                {
-                    s_kbCurrentProp = kbType.GetProperty("current", BindingFlags.Public | BindingFlags.Static);
-                    s_escapeKeyProp = kbType.GetProperty("escapeKey", BindingFlags.Public | BindingFlags.Instance);
-                }
-            }
-            var kb = s_kbCurrentProp?.GetValue(null);
-            if (kb == null) return false;
-            var key = s_escapeKeyProp?.GetValue(kb);
-            if (key == null) return false;
-            if (s_wasPressedThisFrameProp == null)
-                s_wasPressedThisFrameProp = key.GetType().GetProperty("wasPressedThisFrame", BindingFlags.Public | BindingFlags.Instance);
-            return s_wasPressedThisFrameProp != null && (bool)s_wasPressedThisFrameProp.GetValue(key);
-#else
-            return false;
-#endif
-        }
-
         public static void RestoreSelection(GameObject target)
         {
             if (target == null || !target.activeInHierarchy) return;
@@ -236,6 +203,9 @@ namespace Game.UI
         {
             OpenStack.Remove(this);
             OpenStack.Add(this);
+            transform.SetAsLastSibling();
+            var languages = transform.parent.Find("TopLangBar");
+            if (languages != null) languages.SetAsLastSibling();
         }
 
         void OnDisable()
@@ -243,11 +213,8 @@ namespace Game.UI
             OpenStack.Remove(this);
         }
 
-        void Update()
-        {
-            if (IsTopMost && UIFactory.IsCancelPressed())
-                TryCancel();
-        }
+        public static PopupCancelTarget Top => OpenStack.Count == 0 ? null : OpenStack[OpenStack.Count - 1];
+        public static int CancelFrame { get; private set; } = -1;
 
         public void OnCancel(BaseEventData eventData)
         {
@@ -258,6 +225,7 @@ namespace Game.UI
         public bool TryCancel()
         {
             if (OnCancelRequested == null || (CanCancel != null && !CanCancel())) return false;
+            CancelFrame = Time.frameCount;
             OnCancelRequested.Invoke();
             return true;
         }

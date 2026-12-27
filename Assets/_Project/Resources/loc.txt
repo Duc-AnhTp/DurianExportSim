@@ -55,8 +55,40 @@ status_ready|Đang vận hành|Active|运行中
 status_building|Đang xây (xong T{0})|Building (Ready M{0})|建设中 ({0}月启用)
 status_too_late|Không kịp trước T12|Too late before M12|年底前无法启用
 est_outflow|Dự tính chi đầu tháng: {0:0.00} tỷ · Khả dụng: {1:0.00} tỷ|Est. Outflow: {0:0.00} B · Available: {1:0.00} B|预计月初支出: {0:0.00} 十亿盾 · 可用资金: {1:0.00} 十亿盾
+exit_game|Thoát game|Quit game|关闭窗口
+menu_home|Về màn chính|Main menu|返回首页
+menu_resume|Tiếp tục chơi|Resume|继续经营
+quit_ready|Thoát game ngay?|Quit the game now?|确定关闭窗口？
+discard_run|Bạn sẽ mất ván hiện tại. Vẫn rời đi?|Leave this run? Unsaved progress will be lost.|本局记录将消失，确定吗？
+copy_before_exit|Hãy sao chép mã trước khi rời màn hình này.|Copy your code before leaving this screen.|请先复制校验码。
+projector_on|Trình chiếu · Bật|Projection · On|投影模式 · 开
+projector_off|Trình chiếu · Tắt|Projection · Off|投影模式 · 关
+limit_equal|Dự nợ {0} tỷ chạm trần 4.00 tỷ|Debt {0} B at the 4.00 B limit|预计债务 {0} 已达上限 4.00
+limit_over|Dự nợ {0} tỷ vượt trần 4.00 tỷ|Debt {0} B exceeds the 4.00 B limit|预计债务 {0} 超出上限 4.00
+load_plan|Tải dự kiến|Planned load|预计负荷
+load_prev|kỳ trước|previous|上期
+cash_plan|Dự toán trước khi bán|Before sales|销售前预算
+plan_cost|Tổng chi|Outflow|总支出
+plan_debt|Dự nợ|Projected debt|预计债务
+plan_stress|Nợ nếu biến cố xấu|Stress debt|压力情景债务
+plan_free|Còn có thể vay|Credit left|可用额度
+plan_gap|Vượt trần|Over limit|超出额度
+plan_risk|Rủi ro|Risk|风险
+plan_fresh|Độ tươi|Freshness|新鲜度
+plan_price|Giá mua / bán|Buy / sell|买价 / 售价
+report_summary|Doanh thu, chi phí và kết quả|Revenue, costs and result|收入、成本与盈亏
+brief_rev|Doanh thu|Revenue|收入
+brief_cost|Chi phí|Costs|成本
+brief_pnl|Lãi / Lỗ|Profit / loss|盈亏
+why_fixed|Định phí và lãi vay vẫn phát sinh khi không bán được hàng.|Fixed costs and interest remain even with no sales.|无收入仍有固定成本与利息。
+actual_sale|Đã bán {0}|Sold {0}|已售{0}
+risk_base|Dự nợ cơ sở {0} tỷ / hạn mức 4.00 tỷ|Base debt {0} B / 4.00 B limit|预计债务 {0} / 上限 4.00
+event_lots|Đạt {0} · Loại {1} · Hủy {2}|Pass {0} · Reject {1} · Destroy {2}|合格{0} · 拒收{1} · 销毁{2}
 est_warn_debt|Cảnh báo: Dự nợ {0} tỷ gần ngưỡng phá sản 4.00 tỷ!|Warning: Est. debt {0} B nears 4.00 B limit!|警告：预计债务 {0} 十亿盾 接近 4.00 十亿盾 破产红线！
 est_warn_load|Quá tải giảm 15 điểm tươi, tăng 6 điểm % nguy cơ Vàng O, trừ 3 PHC.|Overload costs 15 freshness and 3 PHC. Auramine O risk rises 6 pp.|超负荷使新鲜度降低15分，合规减3分，碱性嫩黄风险增加6个百分点。
+stress_near|Nợ đỉnh kịch bản xấu gần trần: {0} tỷ / 4.00 tỷ|Worst-case peak debt nears limit: {0} B / 4.00 B|最坏情景最高债务接近上限：{0} / 4.00 十亿盾
+stress_equal|Nợ đỉnh kịch bản xấu chạm trần: {0} tỷ / 4.00 tỷ|Worst-case peak debt reaches limit: {0} B / 4.00 B|最坏情景最高债务达到上限：{0} / 4.00 十亿盾
+stress_over|Nợ đỉnh kịch bản xấu vượt trần: {0} tỷ / 4.00 tỷ|Worst-case peak debt exceeds limit: {0} B / 4.00 B|最坏情景最高债务超过上限：{0} / 4.00 十亿盾
 close_month|CHỐT SỔ THÁNG {0}|CLOSE MONTH {0}|结算第 {0} 月
 no_report|Chưa có báo cáo tháng. Hãy thiết lập chiến thuật và chốt sổ Tháng 1.|No report yet. Configure your strategy and close Month 1.|暂无月报。请制定策略并结算第1个月。
 ledger_rev|Doanh thu|Revenue|营业收入

@@ -525,7 +525,7 @@ namespace Game.UI
             // Compact container counter badge top-right (strictly clear of SkipHintPill)
             var cntPill = UIFactory.Panel(root, "YardCountPill", UITheme.PillDarkBg, true);
             UIFactory.SetRect(cntPill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-84, -30), new Vector2(-10, -8));
-            _yardCountBadge = UIFactory.Tmp(cntPill.transform, "0 / 5", 12, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            _yardCountBadge = UIFactory.Tmp(cntPill.transform, "0 / 5", 12, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(_yardCountBadge.gameObject);
 
             // Rain streaks (hidden unless rain_damage)
@@ -552,7 +552,7 @@ namespace Game.UI
             _skipPillRt = skipPill.GetComponent<RectTransform>();
             // Centered strictly above bottom label strip -> zero chance of overlapping top-right "3 / 5"
             UIFactory.SetRect(skipPill, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-92, 34), new Vector2(92, 62));
-            _skipHintTxt = UIFactory.Tmp(skipPill.transform, "", 12, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            _skipHintTxt = UIFactory.Tmp(skipPill.transform, "", 12, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(_skipHintTxt.gameObject);
             _skipOverlay.SetActive(false);
 
@@ -566,7 +566,7 @@ namespace Game.UI
             // Monthly P&L floating chip
             _pnlChip = UIFactory.Panel(root, "PnlChip", UITheme.CardElevated, true);
             UIFactory.SetRect(_pnlChip, new Vector2(0.46f, 0.79f), new Vector2(0.64f, 0.93f), Vector2.zero, Vector2.zero);
-            _pnlChipTxt = UIFactory.Tmp(_pnlChip.transform, "", 14, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            _pnlChipTxt = UIFactory.Tmp(_pnlChip.transform, "", 14, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(_pnlChipTxt.gameObject);
             _pnlChip.SetActive(false);
 
@@ -579,7 +579,7 @@ namespace Game.UI
                 cg.interactable = false;
                 var img = go.GetComponent<Image>();
                 img.raycastTarget = false;
-                var txt = UIFactory.Tmp(go.transform, "", 11.5f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+                var txt = UIFactory.Tmp(go.transform, "", 11.5f, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
                 UIFactory.Stretch(txt.gameObject);
                 go.SetActive(false);
                 _tagGos[i] = go;

@@ -22,8 +22,8 @@ public static class TeacherVerifyCli
             string code = args[1];
             string expectedId = GetOpt(args, "--id");
             string expectedSeed = GetOpt(args, "--seed");
-            var res = ReplayCodec.VerifySubmission(code, expectedId, expectedSeed);
-            PrintResult("SINGLE", res);
+            var res = Game.UI.ReplayLabel.Verify(code, expectedId, expectedSeed, out var label);
+            PrintResult($"SINGLE | Mode={label}", res);
             return res.IsValid ? 0 : 1;
         }
 
@@ -53,8 +53,8 @@ public static class TeacherVerifyCli
                     headerChecked = true;
                     if (string.Equals(cols[0].Trim(), "student_id", StringComparison.OrdinalIgnoreCase)) continue;
                 }
-                var res = ReplayCodec.VerifySubmission(cols[2].Trim(), cols[0].Trim(), cols[1].Trim());
-                PrintResult($"line={i + 1}", res);
+                var res = Game.UI.ReplayLabel.Verify(cols[2].Trim(), cols[0].Trim(), cols[1].Trim(), out var label);
+                PrintResult($"line={i + 1} | Mode={label}", res);
                 if (res.IsValid) valid++; else invalid++;
             }
             Console.WriteLine($"BATCH_SUMMARY: valid={valid} invalid={invalid}");

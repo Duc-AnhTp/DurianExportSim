@@ -113,7 +113,7 @@ namespace Game.UI
 
         public static void Play(SfxId id, float volumeScale = 1f)
         {
-            if (Muted || _instance == null || _instance._source == null) return;
+            if (UIAssets.ReducedMotion || Muted || _instance == null || _instance._source == null) return;
             if (!_instance._unlocked && Application.platform == RuntimePlatform.WebGLPlayer) return;
             if (FindObjectOfType<AudioListener>() == null) return;
 

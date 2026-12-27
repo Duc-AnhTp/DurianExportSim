@@ -11,8 +11,8 @@ using static Game.UI.Localization;
 namespace Game.UI
 {
     // Giao diện nâng cấp uGUI + TextMeshPro:
-    // TopHUD gọn + Sân bãi 7 chặng nhiều hoạt họa (YardStripView) + 6 nút xổ xuống Accordion (chỉ mở 1 mục) + Tooltip + Tiện ích
-    public sealed class GoldenSeasonView : MonoBehaviour
+    // TopHUD gọn + Sân bãi 6 chặng nhiều hoạt họa (YardStripView) + 6 nút xổ xuống Accordion (chỉ mở 1 mục) + Tooltip + Tiện ích
+    public sealed partial class GoldenSeasonView : MonoBehaviour
     {
         [Tooltip("Khuyến nghị: gán MuaVang-SDF.asset (static SDF từ NotoSansSC + Charset.txt).")]
         [SerializeField] TMP_FontAsset bundledTmpFont;
@@ -132,7 +132,7 @@ namespace Game.UI
         bool _estFormulaOpen;
 
         // Right Panel (Ledger)
-        TextMeshProUGUI _ldgHeader, _ldgEmpty, _ldgSummary, _ldgHistoryTitle;
+        TextMeshProUGUI _ldgHeader, _ldgSummary, _ldgHistoryTitle;
         RectTransform _historyContent;
 
         // Test/inspection read-only properties
@@ -204,29 +204,6 @@ namespace Game.UI
                 }
             }
 
-            // Close open accordion / tooltip / utilities with Esc when no modal popup is open
-            if (!IsAnyModalOpen() && UIFactory.IsCancelPressed())
-            {
-                if (IsTooltipOpen) HideTooltip();
-                else if (IsUtilitiesMenuOpen) _utilitiesPopup.SetActive(false);
-                else if (_estFormulaOpen) SetEstFormulaOpen(false);
-                else if (_openAccordionIdx >= 0) CloseAllAccordions();
-            }
-
-            // Allow Enter key on Start screen to launch the session
-            if (_startOverlay != null && _startOverlay.activeSelf && !IsAnyModalOpen() && IsSubmitPressed())
-            {
-                OnStartGame();
-            }
-        }
-
-        static bool IsSubmitPressed()
-        {
-#if ENABLE_LEGACY_INPUT_MANAGER
-            return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-#else
-            return false;
-#endif
         }
 
         bool IsAnyModalOpen() =>
@@ -306,6 +283,11 @@ namespace Game.UI
 
             _endGame = gameObject.GetComponent<EndGameView>() ?? gameObject.AddComponent<EndGameView>();
             _endGame.Build(bg.transform);
+            #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            _endQuit = QuitButton(_endGame.Card, "BtnEndQuit");
+            if (_endQuit != null)
+                UIFactory.SetRect(_endQuit.gameObject, new Vector2(1, 1), Vector2.one, new Vector2(-201, -61), new Vector2(-24, -13));
+            #endif
 
             _helpPopup = gameObject.GetComponent<HelpPopup>() ?? gameObject.AddComponent<HelpPopup>();
             _helpPopup.Build(bg.transform);
@@ -313,6 +295,7 @@ namespace Game.UI
             _riskConfirm = gameObject.GetComponent<RiskConfirmPopup>() ?? gameObject.AddComponent<RiskConfirmPopup>();
             _riskConfirm.Build(bg.transform);
 
+            BuildMenu(bg.transform);
             BuildTopLanguageBar(bg.transform);
         }
 
@@ -320,7 +303,7 @@ namespace Game.UI
         {
             _langBarGlobal = new GameObject("TopLangBar", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             _langBarGlobal.transform.SetParent(root, false);
-            UIFactory.SetRect(_langBarGlobal, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-264, -60), new Vector2(-24, -16));
+            UIFactory.SetRect(_langBarGlobal, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-300, -47), new Vector2(-24, -3));
             var lrl = _langBarGlobal.GetComponent<HorizontalLayoutGroup>();
             lrl.spacing = 6; lrl.childForceExpandWidth = true; lrl.childForceExpandHeight = true;
             _langButtons.Clear();
@@ -343,7 +326,7 @@ namespace Game.UI
         {
             // Utilities popover anchored top-right below TopHUD utilities button
             _utilitiesPopup = UIFactory.LedgerPanel(root, "UtilitiesPopup", UITheme.PanelBg, recessed: false, raycastTarget: false);
-            UIFactory.SetRect(_utilitiesPopup, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-500, -206), new Vector2(-268, -62));
+            UIFactory.SetRect(_utilitiesPopup, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-615, -338), new Vector2(-270, -64));
             var vlg = _utilitiesPopup.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 6;
             vlg.padding = new RectOffset(10, 10, 10, 10);
@@ -371,7 +354,7 @@ namespace Game.UI
             _muteBtnTxt = muteBtn.GetComponentInChildren<TextMeshProUGUI>();
             muteBtn.GetComponent<LayoutElement>().minHeight = 36f;
 
-            var helpItemBtn = UIFactory.Button(_utilitiesPopup.transform, "BtnUtilHelp", "?", UITheme.CardBg, UITheme.Gold, 13, () =>
+            var helpItemBtn = UIFactory.Button(_utilitiesPopup.transform, "BtnUtilHelp", "?", UITheme.CardBg, UITheme.GoldDark, 13, () =>
             {
                 _utilitiesPopup.SetActive(false);
                 _helpPopup.ShowOnboarding();
@@ -426,17 +409,17 @@ namespace Game.UI
             _dashboardRoot.transform.SetParent(root, false);
             UIFactory.Stretch(_dashboardRoot);
 
-            // Compact TopHUD (124px tall: y = -134..-10) with 9-slice ledger frame
+            // TopHUD (124px tall: y = -134..-10) with 9-slice ledger frame
             var top = UIFactory.LedgerPanel(_dashboardRoot.transform, "TopHUD", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -134), new Vector2(-20, -10));
 
-            _hudTitle = UIFactory.Tmp(top.transform, "", 19, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _hudTitle = UIFactory.Tmp(top.transform, "", 22, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_hudTitle.gameObject, new Vector2(0, 1), new Vector2(0.24f, 1), new Vector2(18, -36), new Vector2(0, -4));
 
             _hudModeBadge = UIFactory.Tmp(top.transform, "", 11.5f, FontStyles.Bold, UITheme.Cyan, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_hudModeBadge.gameObject, new Vector2(0.24f, 1), new Vector2(0.32f, 1), new Vector2(0, -36), new Vector2(0, -4));
 
-            _hudMonth = UIFactory.Tmp(top.transform, "", 12, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.Center, false);
+            _hudMonth = UIFactory.Tmp(top.transform, "", 15, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_hudMonth.gameObject, new Vector2(0.32f, 1), new Vector2(0.51f, 1), new Vector2(0, -21), new Vector2(0, -3));
 
             var pillRow = new GameObject("MonthPills", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -470,7 +453,7 @@ namespace Game.UI
             // KPI Row (44px tall) with clickable ? tooltips & ValuePulse
             var kpiRow = new GameObject("KPIRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             kpiRow.transform.SetParent(top.transform, false);
-            UIFactory.SetRect(kpiRow, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -83), new Vector2(-18, -39));
+            UIFactory.SetRect(kpiRow, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -85), new Vector2(-18, -43));
             var krl = kpiRow.GetComponent<HorizontalLayoutGroup>();
             krl.spacing = 12; krl.childForceExpandWidth = true; krl.childForceExpandHeight = true;
 
@@ -513,40 +496,40 @@ namespace Game.UI
             var p = UIFactory.LedgerPanel(parent, "MarketPanel", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(p, new Vector2(0, 0), new Vector2(0.295f, 1), Vector2.zero, new Vector2(-8, 0));
 
-            _mktHeader = UIFactory.Tmp(p.transform, "", 15, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _mktHeader = UIFactory.Tmp(p.transform, "", 18, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_mktHeader.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -38), new Vector2(-16, -10));
 
             var newsBox = UIFactory.Panel(p.transform, "NewsBox", UITheme.CardBg, true);
             UIFactory.SetRect(newsBox, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -110), new Vector2(-16, -40));
             _mktNews = UIFactory.Tmp(newsBox.transform, "", 13f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.TopLeft, false);
-            _mktNews.enableAutoSizing = true; _mktNews.fontSizeMin = 10f; _mktNews.fontSizeMax = 13f;
+            _mktNews.enableAutoSizing = true; _mktNews.fontSizeMin = 10f; _mktNews.fontSizeMax = 17f;
             UIFactory.SetRect(_mktNews.gameObject, Vector2.zero, Vector2.one, new Vector2(12, 6), new Vector2(-12, -6));
 
             var statBox = UIFactory.Panel(p.transform, "StatBox", UITheme.CardBg, true);
             UIFactory.SetRect(statBox, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -218), new Vector2(-16, -118));
-            _mktPrice = UIFactory.Tmp(statBox.transform, "", 13.5f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _mktPrice = UIFactory.Tmp(statBox.transform, "", 16, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_mktPrice.gameObject, new Vector2(0, 0.72f), new Vector2(0.74f, 1), new Vector2(12, 0), Vector2.zero);
             _mktPriceDelta = UIFactory.Tmp(statBox.transform, "—", 11, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineRight, false);
             UIFactory.SetRect(_mktPriceDelta.gameObject, new Vector2(0.72f, 0.72f), new Vector2(1, 1), Vector2.zero, new Vector2(-12, 0));
             _mktPriceBasis = UIFactory.Tmp(statBox.transform, "", 11, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_mktPriceBasis.gameObject, new Vector2(0, 0.50f), new Vector2(1, 0.74f), new Vector2(12, 0), new Vector2(-12, 0));
             _mktBorder = UIFactory.Tmp(statBox.transform, "", 12.5f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
-            _mktBorder.enableAutoSizing = true; _mktBorder.fontSizeMin = 9.5f; _mktBorder.fontSizeMax = 12.5f;
+            _mktBorder.enableAutoSizing = true; _mktBorder.fontSizeMin = 9.5f; _mktBorder.fontSizeMax = 15f;
             UIFactory.SetRect(_mktBorder.gameObject, new Vector2(0, 0.25f), new Vector2(1, 0.50f), new Vector2(12, 0), new Vector2(-12, 0));
             _mktRisk = UIFactory.Tmp(statBox.transform, "", 12.5f, FontStyles.Normal, UITheme.Amber, TextAlignmentOptions.MidlineLeft, false);
-            _mktRisk.enableAutoSizing = true; _mktRisk.fontSizeMin = 9.5f; _mktRisk.fontSizeMax = 12.5f;
+            _mktRisk.enableAutoSizing = true; _mktRisk.fontSizeMin = 9.5f; _mktRisk.fontSizeMax = 16f;
             UIFactory.SetRect(_mktRisk.gameObject, new Vector2(0, 0), new Vector2(1, 0.25f), new Vector2(12, 2), new Vector2(-12, 0));
 
             _eventCard = UIFactory.Panel(p.transform, "EventCard", UITheme.CrimsonBg, true);
             UIFactory.SetRect(_eventCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -304), new Vector2(-16, -226));
-            _eventTitle = UIFactory.Tmp(_eventCard.transform, "", 13f, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.TopLeft, false);
+            _eventTitle = UIFactory.Tmp(_eventCard.transform, "", 16, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.TopLeft, false);
             UIFactory.SetRect(_eventTitle.gameObject, new Vector2(0, 0.52f), new Vector2(1, 1), new Vector2(12, 0), new Vector2(-12, -6));
             _eventDesc = UIFactory.Tmp(_eventCard.transform, "", 12f, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.TopLeft, false);
             UIFactory.SetRect(_eventDesc.gameObject, new Vector2(0, 0), new Vector2(1, 0.54f), new Vector2(12, 4), new Vector2(-12, 0));
 
             var chartBox = UIFactory.Panel(p.transform, "ChartBox", UITheme.CardBg, true);
             UIFactory.SetRect(chartBox, new Vector2(0, 0), new Vector2(1, 1), new Vector2(16, 12), new Vector2(-16, -312));
-            _chartTitle = UIFactory.Tmp(chartBox.transform, "", 12.5f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
+            _chartTitle = UIFactory.Tmp(chartBox.transform, "", 15, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_chartTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -28), new Vector2(-12, -4));
 
             var chartGo = new GameObject("Sparkline", typeof(RectTransform), typeof(CanvasRenderer), typeof(SparklineChart));
@@ -566,7 +549,7 @@ namespace Game.UI
             };
             _chartCashEndLbl = UIFactory.Tmp(chartBox.transform, "", 9.5f, FontStyles.Bold, UITheme.Emerald, TextAlignmentOptions.MidlineRight, false);
             UIFactory.SetRect(_chartCashEndLbl.gameObject, new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -26), new Vector2(-10, -8));
-            _chartProfitEndLbl = UIFactory.Tmp(chartBox.transform, "", 9.5f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineRight, false);
+            _chartProfitEndLbl = UIFactory.Tmp(chartBox.transform, "", 9.5f, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineRight, false);
             UIFactory.SetRect(_chartProfitEndLbl.gameObject, new Vector2(0.75f, 1), new Vector2(1, 1), new Vector2(0, -44), new Vector2(-10, -26));
             _chart.OnEndPointsUpdated = (cNorm, pNorm, cnt) =>
             {
@@ -598,19 +581,19 @@ namespace Game.UI
             _accordionBackdrop.SetActive(false);
             p.transform.SetAsLastSibling();
 
-            _decHeader = UIFactory.Tmp(p.transform, "", 15, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _decHeader = UIFactory.Tmp(p.transform, "", 18, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_decHeader.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -38), new Vector2(-18, -10));
 
             // Compact non-blocking 3-step T1 checklist bar (Timberborn style)
             _t1ChecklistBar = UIFactory.Panel(p.transform, "T1Checklist", UITheme.CardElevated, true);
             UIFactory.SetRect(_t1ChecklistBar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -76), new Vector2(-18, -42));
-            _t1ChkTitle = UIFactory.Tmp(_t1ChecklistBar.transform, "", 10.5f, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _t1ChkTitle = UIFactory.Tmp(_t1ChecklistBar.transform, "", 13, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_t1ChkTitle.gameObject, new Vector2(0, 0), new Vector2(0.24f, 1), new Vector2(8, 0), Vector2.zero);
-            _t1Chk1 = UIFactory.Tmp(_t1ChecklistBar.transform, "", 10.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
+            _t1Chk1 = UIFactory.Tmp(_t1ChecklistBar.transform, "", 13, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_t1Chk1.gameObject, new Vector2(0.24f, 0), new Vector2(0.50f, 1), Vector2.zero, Vector2.zero);
-            _t1Chk2 = UIFactory.Tmp(_t1ChecklistBar.transform, "", 10.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
+            _t1Chk2 = UIFactory.Tmp(_t1ChecklistBar.transform, "", 13, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_t1Chk2.gameObject, new Vector2(0.50f, 0), new Vector2(0.76f, 1), Vector2.zero, Vector2.zero);
-            _t1Chk3 = UIFactory.Tmp(_t1ChecklistBar.transform, "", 10.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
+            _t1Chk3 = UIFactory.Tmp(_t1ChecklistBar.transform, "", 13, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_t1Chk3.gameObject, new Vector2(0.76f, 0), new Vector2(0.94f, 1), Vector2.zero, Vector2.zero);
             var dismissChk = UIFactory.Button(_t1ChecklistBar.transform, "BtnHideChk", "X", UITheme.CardBg, UITheme.TextMuted, 12, () => { _t1Dismissed = true; RefreshChecklist(); });
             UIFactory.SetRect(dismissChk.gameObject, new Vector2(0.94f, 0.14f), new Vector2(0.99f, 0.86f), Vector2.zero, Vector2.zero);
@@ -619,6 +602,7 @@ namespace Game.UI
             // ScrollRect houses the 6 compact collapsible accordion rows + _predictBox
             var sr = UIFactory.ScrollArea(p.transform, "DecisionScroll", out var content);
             _decisionScrollRt = sr.GetComponent<RectTransform>();
+            sr.gameObject.AddComponent<CanvasGroup>();
             content.GetComponent<VerticalLayoutGroup>().spacing = 4f;
             UIFactory.SetRect(sr.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 162), new Vector2(-18, -78));
 
@@ -644,7 +628,7 @@ namespace Game.UI
                 RefreshForecastOnly();
             });
             UIFactory.SetRect(minus.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-168, -22), new Vector2(-120, 22));
-            _contValText = UIFactory.Tmp(cTop.transform, "3", 24, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            _contValText = UIFactory.Tmp(cTop.transform, "3", 24, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_contValText.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-120, -22), new Vector2(-56, 22));
             var plus = UIFactory.Button(cTop.transform, "BtnPlus", "+", UITheme.CardElevated, UITheme.TextPrimary, 22, () =>
             {
@@ -686,7 +670,7 @@ namespace Game.UI
                     RefreshForecastOnly();
                 });
             }
-            _contLockTxt = UIFactory.Tmp(b0.transform, "", 11, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _contLockTxt = UIFactory.Tmp(b0.transform, "", 11, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_contLockTxt.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 4), new Vector2(-14, 24));
             _contLockTxt.gameObject.SetActive(false);
 
@@ -753,7 +737,7 @@ namespace Game.UI
             _btnTestPack = UIFactory.Button(tRow.transform, "BtnTestPack", "", UITheme.CardBg, UITheme.TextPrimary, 13, () =>
             {
                 _d.Testing = TestTiming.AfterPacking;
-                _yardStrip?.SpawnFloatingTag(3, T("tag_test_pack"), UITheme.Amber, UITheme.TextDark);
+                _yardStrip?.SpawnFloatingTag(3, T("tag_test_pack"), UITheme.Amber, Color.white);
                 RefreshForecastOnly();
             });
             _txtTestPack = _btnTestPack.GetComponentInChildren<TextMeshProUGUI>();
@@ -781,7 +765,7 @@ namespace Game.UI
             _btnPayConsign = UIFactory.Button(pRow.transform, "BtnPayConsign", "", UITheme.CardBg, UITheme.TextPrimary, 12, () =>
             {
                 _d.Payment = Payment.Consignment;
-                _yardStrip?.SpawnFloatingTag(6, T("tag_pay_consign"), UITheme.Amber, UITheme.TextDark);
+                _yardStrip?.SpawnFloatingTag(6, T("tag_pay_consign"), UITheme.Amber, Color.white);
                 RefreshForecastOnly();
             });
             _txtPayConsign = _btnPayConsign.GetComponentInChildren<TextMeshProUGUI>();
@@ -810,14 +794,14 @@ namespace Game.UI
                 _yardStrip?.SpawnFloatingTag(2, T(_d.ExpandPlant ? "tag_exp_on" : "tag_exp_off"), UITheme.Gold, UITheme.TextDark);
                 RefreshForecastOnly();
             });
-            _capexLockTxt = UIFactory.Tmp(b5.transform, "", 11, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _capexLockTxt = UIFactory.Tmp(b5.transform, "", 11, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_capexLockTxt.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 4), new Vector2(-14, 22));
             _capexLockTxt.gameObject.SetActive(false);
 
             // Predict hint neatly placed inside DecisionScroll with ample height (never clipped!)
             _predictBox = UIFactory.Panel(content, "PredictHint", UITheme.CardElevated, true);
             _predictBox.AddComponent<LayoutElement>().minHeight = 52f;
-            _predictText = UIFactory.Tmp(_predictBox.transform, "", 12.5f, FontStyles.Italic, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _predictText = UIFactory.Tmp(_predictBox.transform, "", 15, FontStyles.Italic, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_predictText.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 6), new Vector2(-14, -6));
             _predictBox.SetActive(false);
 
@@ -826,7 +810,7 @@ namespace Game.UI
             estBox.AddComponent<RectMask2D>();
             UIFactory.SetRect(estBox, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 68), new Vector2(-18, 154));
             _estText = UIFactory.Tmp(estBox.transform, "", 12, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
-            _estText.enableAutoSizing = true; _estText.fontSizeMin = 9f; _estText.fontSizeMax = 12f;
+            _estText.enableAutoSizing = true; _estText.fontSizeMin = 9f; _estText.fontSizeMax = 15f;
             _estText.overflowMode = TextOverflowModes.Ellipsis;
             UIFactory.SetRect(_estText.gameObject, new Vector2(0, 0.56f), new Vector2(0.76f, 1), new Vector2(12, 2), new Vector2(-4, -4));
 
@@ -835,7 +819,7 @@ namespace Game.UI
             UIFactory.SetRect(_btnEstFormula.gameObject, new Vector2(0.76f, 0.56f), new Vector2(1, 1), new Vector2(2, 4), new Vector2(-8, -4));
 
             _estWarnText = UIFactory.Tmp(estBox.transform, "", 11.5f, FontStyles.Bold, UITheme.Amber, TextAlignmentOptions.MidlineLeft, false);
-            _estWarnText.enableAutoSizing = true; _estWarnText.fontSizeMin = 9f; _estWarnText.fontSizeMax = 11.5f;
+            _estWarnText.enableAutoSizing = true; _estWarnText.fontSizeMin = 9f; _estWarnText.fontSizeMax = 15f;
             _estWarnText.overflowMode = TextOverflowModes.Ellipsis;
             UIFactory.SetRect(_estWarnText.gameObject, new Vector2(0, 0), new Vector2(1, 0.54f), new Vector2(12, 4), new Vector2(-12, -2));
 
@@ -875,18 +859,18 @@ namespace Game.UI
             var icon = UIAssets.CreateArtImage(hdr.transform, "Icon", iconArt, true);
             UIFactory.SetRect(icon.gameObject, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, -15), new Vector2(40, 15));
 
-            var lbl = UIFactory.Tmp(hdr.transform, "", 13.5f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
+            var lbl = UIFactory.Tmp(hdr.transform, "", 17f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0), new Vector2(0.36f, 1), new Vector2(48, 0), Vector2.zero);
 
             var val = UIFactory.Tmp(hdr.transform, "", 13.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineRight, false);
-            val.enableAutoSizing = true; val.fontSizeMin = 10f; val.fontSizeMax = 13.5f;
+            val.enableAutoSizing = true; val.fontSizeMin = 10f; val.fontSizeMax = 17f;
             UIFactory.SetRect(val.gameObject, new Vector2(0.36f, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-60, 0));
 
             var helpMini = UIFactory.Button(hdr.transform, "BtnAccHelp", "?", UITheme.CardBg, UITheme.Cyan, 11, () => { PracticeTelemetry.RecordHelpClick($"acc_{idx}"); _helpPopup.OpenAtCard(helpCardIdx, glossaryKey); });
             UIFactory.SetRect(helpMini.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-56, -12), new Vector2(-34, 12));
             UIFactory.ExpandHitArea(helpMini.GetComponent<Image>(), 5f);
 
-            var chev = UIFactory.Tmp(hdr.transform, "▼", 13, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            var chev = UIFactory.Tmp(hdr.transform, "▼", 13, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(chev.gameObject, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-32, 0), new Vector2(-6, 0));
 
             bodyGo = UIFactory.Panel(border.transform, "Body", UITheme.CardBg, true);
@@ -955,22 +939,114 @@ namespace Game.UI
             if (_estFormulaBtnTxt != null) _estFormulaBtnTxt.text = T(open ? "acc_formula_est_hide" : "acc_formula_est");
         }
 
+        GameObject _plan;
+        readonly TextMeshProUGUI[] _planKeys = new TextMeshProUGUI[7];
+        readonly TextMeshProUGUI[] _planValues = new TextMeshProUGUI[7];
+
+        public static string DebtWarning(double debt)
+        {
+            string key = debt > Balance.DebtLimit ? "limit_over" : debt == Balance.DebtLimit ? "limit_equal" : "est_warn_debt";
+            return F(key, FormatThresholdNumber(debt, Balance.DebtLimit));
+        }
+
+        public static string StressDebtWarning(double debt)
+        {
+            string key = debt > Balance.DebtLimit ? "stress_over"
+                : Math.Abs(debt - Balance.DebtLimit) < 0.0001 ? "stress_equal"
+                : "stress_near";
+            return F(key, FormatThresholdNumber(debt, Balance.DebtLimit));
+        }
+
+        void BuildPlan(Transform parent)
+        {
+            _plan = UIFactory.Panel(parent, "CashPlan", UITheme.PanelBg, false);
+            UIFactory.SetRect(_plan, Vector2.zero, Vector2.one, new Vector2(16, 14), new Vector2(-16, -48));
+            for (int i = 0; i < _planValues.Length; i++)
+            {
+                var row = UIFactory.Panel(_plan.transform, "PlanRow", i == 4 ? UITheme.CardElevated : UITheme.CardBg, true);
+                UIFactory.SetRect(row, new Vector2(0, 1 - (i + 1) / 7f), new Vector2(1, 1 - i / 7f), Vector2.zero, new Vector2(0, -7));
+                var label = _planKeys[i] = UIFactory.Tmp(row.transform, "", 18, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
+                var value = _planValues[i] = UIFactory.Tmp(row.transform, "", 24, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineRight, false);
+                UIFactory.SetRect(label.gameObject, Vector2.zero, new Vector2(.55f, 1), new Vector2(16, 0), Vector2.zero);
+                UIFactory.SetRect(value.gameObject, new Vector2(.55f, 0), Vector2.one, Vector2.zero, new Vector2(-16, 0));
+                value.enableAutoSizing = label.enableAutoSizing = true;
+                value.fontSizeMin = label.fontSizeMin = 15;
+            }
+        }
+
+        void UpdatePlan(CostEstimate est, string debt, string stress)
+        {
+            bool show = _presenting || _lastReport == null;
+            _plan.SetActive(show);
+            _ldgHeader.text = show ? T("cash_plan") + " · " + T("unit_bil") : T("panel_ledger");
+            _ldgSummary.transform.parent.gameObject.SetActive(!show);
+            _ldgHistoryTitle.gameObject.SetActive(!show);
+            _historyContent.parent.parent.gameObject.SetActive(!show);
+            if (!show) return;
+            void Row(int i, string key, string number, bool alert = false)
+            {
+                _planKeys[i].text = T(key);
+                _planValues[i].text = number;
+                _planValues[i].color = alert ? UITheme.CrimsonText : UITheme.TextPrimary;
+                _planValues[i].transform.parent.GetComponent<Image>().color = alert ? UITheme.CrimsonBg :
+                    i == 4 ? UITheme.EmeraldDark : UITheme.CardBg;
+            }
+            bool over = est.ProjectedDebt > Balance.DebtLimit;
+            Row(0, "plan_cost", est.EstimatedOutflow.ToString("0.00", CultureInfo.InvariantCulture));
+            Row(1, "cash", est.AvailableCash.ToString("0.00", CultureInfo.InvariantCulture));
+            Row(2, "plan_debt", debt + " / 4.00", over);
+            Row(3, "plan_stress", stress, est.StressLiquidityWarning);
+            Row(4, over ? "plan_gap" : "plan_free", FormatThresholdNumber(Math.Abs(est.ProjectedDebt - Balance.DebtLimit), 0), over);
+            Row(5, "plan_fresh", est.ProjectedQuality + "%");
+            Row(6, "plan_risk", (est.EstimatedRisk * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%");
+        }
+
+        public void SetPresentation(bool enabled)
+        {
+            _presenting = enabled;
+            _monthReport.Presenting = enabled;
+            _mktPriceBasis.gameObject.SetActive(!enabled);
+            _mktBorder.gameObject.SetActive(!enabled);
+            _chartTitle.fontSize = enabled ? 19 : 15;
+            _mktNews.fontSizeMax = enabled ? 22 : 17;
+            _mktRisk.fontSizeMax = enabled ? 21 : 16;
+            _mktPrice.fontSize = enabled ? 21 : 17;
+            _mktPriceDelta.gameObject.SetActive(!enabled);
+            _eventDesc.gameObject.SetActive(!enabled);
+            _eventTitle.fontSize = enabled ? 19 : 15;
+            UIFactory.SetRect(_eventTitle.gameObject, new Vector2(0, enabled ? 0 : .52f), Vector2.one, new Vector2(12, 0), new Vector2(-12, -6));
+            foreach (var group in _accordions)
+            {
+                group.SummaryLabel.fontSize = enabled ? 21 : 17;
+                group.SummaryValue.fontSizeMax = enabled ? 22 : 17;
+            }
+            foreach (var label in _planKeys) label.fontSizeMax = enabled ? 23 : 19;
+            foreach (var value in _planValues) value.fontSizeMax = enabled ? 32 : 25;
+            _closeBtnText.fontSize = enabled ? 24 : 20;
+            _estText.fontSizeMax = enabled ? 20 : 15;
+            _estWarnText.fontSizeMax = enabled ? 18 : 15;
+            _btnEstFormula.gameObject.SetActive(!enabled);
+            UIFactory.SetRect(_estText.gameObject, new Vector2(0, .56f), new Vector2(enabled ? 1 : .76f, 1), new Vector2(12, 2), new Vector2(-4, -4));
+            UIFactory.SetRect(_decisionScrollRt.gameObject, Vector2.zero, Vector2.one, new Vector2(18, 162), new Vector2(-18, enabled ? -42 : -78));
+            SetEstFormulaOpen(false);
+            RefreshLocalization();
+        }
+
         void BuildLedgerPanel(Transform parent)
         {
             var p = UIFactory.LedgerPanel(parent, "LedgerPanel", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(p, new Vector2(0.715f, 0), new Vector2(1, 1), new Vector2(8, 0), Vector2.zero);
 
-            _ldgHeader = UIFactory.Tmp(p.transform, "", 15, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.MidlineLeft, false);
+            _ldgHeader = UIFactory.Tmp(p.transform, "", 18, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_ldgHeader.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -38), new Vector2(-16, -10));
 
+            BuildPlan(p.transform);
             var repBox = UIFactory.Panel(p.transform, "ReportBox", UITheme.CardBg, true);
             UIFactory.SetRect(repBox, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -246), new Vector2(-16, -40));
 
-            _ldgEmpty = UIFactory.Tmp(repBox.transform, "", 14, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.Center, false);
-            UIFactory.SetRect(_ldgEmpty.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 14), new Vector2(-14, -14));
-
             _ldgSummary = UIFactory.Tmp(repBox.transform, "", 13, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.TopLeft, false);
-            _ldgSummary.lineSpacing = 8f;
+            _ldgSummary.lineSpacing = 3f;
+            _ldgSummary.enableAutoSizing = true; _ldgSummary.fontSizeMin = 12; _ldgSummary.fontSizeMax = 17;
             UIFactory.SetRect(_ldgSummary.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 10), new Vector2(-14, -10));
 
             _ldgHistoryTitle = UIFactory.Tmp(p.transform, "", 13.5f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
@@ -1001,12 +1077,12 @@ namespace Game.UI
             var cardFrame = UIFactory.Panel(_startOverlay.transform, "StartCardRim", new Color(UITheme.BorderWarm.r, UITheme.BorderWarm.g, UITheme.BorderWarm.b, 0.85f), true, raycastTarget: false);
             UIFactory.SetRect(cardFrame, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-423, -373), new Vector2(423, 373));
 
-            var card = UIFactory.LedgerPanel(cardFrame.transform, "StartCard", new Color(UITheme.PanelBg.r, UITheme.PanelBg.g, UITheme.PanelBg.b, 0.94f), recessed: false, raycastTarget: false);
+            var card = UIFactory.LedgerPanel(cardFrame.transform, "StartCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(card, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));
 
-            _startTitle = UIFactory.Tmp(card.transform, "", 28, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            _startTitle = UIFactory.Tmp(card.transform, "", 31, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_startTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -64), new Vector2(-24, -18));
-            _startSub = UIFactory.Tmp(card.transform, "", 14, FontStyles.Normal, UITheme.StartGoalText, TextAlignmentOptions.Center, false);
+            _startSub = UIFactory.Tmp(card.transform, "", 17, FontStyles.Normal, UITheme.StartGoalText, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_startSub.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -92), new Vector2(-24, -66));
 
             // Illustrated strip of 6 stage thumbnails on Start Screen
@@ -1025,7 +1101,7 @@ namespace Game.UI
 
             var goalBox = UIFactory.Panel(card.transform, "GoalBox", UITheme.CardElevated, true);
             UIFactory.SetRect(goalBox, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -220), new Vector2(-36, -174));
-            _startGoal = UIFactory.Tmp(goalBox.transform, "", 13, FontStyles.Normal, UITheme.StartGoalText, TextAlignmentOptions.MidlineLeft, false);
+            _startGoal = UIFactory.Tmp(goalBox.transform, "", 16, FontStyles.Normal, UITheme.StartGoalText, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_startGoal.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 4), new Vector2(-14, -4));
 
             var modeRow = new GameObject("ModeRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -1042,32 +1118,32 @@ namespace Game.UI
             UIFactory.SetRect(_btnGraded.gameObject, Vector2.zero, Vector2.one, new Vector2(2, 2), new Vector2(-2, -2));
             _gradedTxt = _btnGraded.GetComponentInChildren<TextMeshProUGUI>();
 
-            _modeDescText = UIFactory.Tmp(card.transform, "", 12, FontStyles.Italic, UITheme.Cyan, TextAlignmentOptions.Center, false);
+            _modeDescText = UIFactory.Tmp(card.transform, "", 15, FontStyles.Italic, UITheme.Cyan, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_modeDescText.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -298), new Vector2(-36, -276));
 
-            _idLabel = UIFactory.Tmp(card.transform, "", 14, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
+            _idLabel = UIFactory.Tmp(card.transform, "", 17, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_idLabel.gameObject, new Vector2(0, 1), new Vector2(0.55f, 1), new Vector2(36, -330), new Vector2(0, -304));
-            _idRuleHint = UIFactory.Tmp(card.transform, "", 11, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.MidlineRight, false);
+            _idRuleHint = UIFactory.Tmp(card.transform, "", 14, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.MidlineRight, false);
             UIFactory.SetRect(_idRuleHint.gameObject, new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -330), new Vector2(-36, -304));
             _idInput = UIFactory.Input(card.transform, "IdInput", "SV001");
             _idInput.characterLimit = TokenValidation.MaxStudentIdLength;
             _idInput.onValidateInput += ValidateAsciiAlnum;
             UIFactory.SetRect(_idInput.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -378), new Vector2(-36, -332));
 
-            _seedLabel = UIFactory.Tmp(card.transform, "", 14, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
+            _seedLabel = UIFactory.Tmp(card.transform, "", 17, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_seedLabel.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -412), new Vector2(-36, -386));
             _seedInput = UIFactory.Input(card.transform, "SeedInput", "2026");
             _seedInput.characterLimit = TokenValidation.MaxSeedLength;
             _seedInput.onValidateInput += ValidateAsciiAlnum;
             UIFactory.SetRect(_seedInput.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -460), new Vector2(-170, -414));
-            var randBtn = UIFactory.Button(card.transform, "BtnRandomSeed", "", UITheme.CardElevated, UITheme.Gold, 14, () =>
+            var randBtn = UIFactory.Button(card.transform, "BtnRandomSeed", "", UITheme.CardElevated, UITheme.GoldDark, 14, () =>
             {
                 _seedInput.text = UnityEngine.Random.Range(1000, 99999).ToString(CultureInfo.InvariantCulture);
             });
             _randBtnText = randBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(randBtn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-160, -460), new Vector2(-36, -414));
 
-            _seedHint = UIFactory.Tmp(card.transform, "", 12, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
+            _seedHint = UIFactory.Tmp(card.transform, "", 15, FontStyles.Italic, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_seedHint.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -498), new Vector2(-36, -466));
             _startErrorText = UIFactory.Tmp(card.transform, "", 13, FontStyles.Bold, UITheme.CrimsonText, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(_startErrorText.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(36, -534), new Vector2(-36, -500));
@@ -1076,6 +1152,11 @@ namespace Game.UI
             _startHelpTxt = helpBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(helpBtn.gameObject, new Vector2(0, 0), new Vector2(0.30f, 0), new Vector2(36, 26), new Vector2(-6, 80));
 
+            #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            _startQuit = QuitButton(card.transform, "BtnStartQuit");
+            if (_startQuit != null)
+                UIFactory.SetRect(_startQuit.gameObject, Vector2.zero, new Vector2(1, 0), new Vector2(36, 96), new Vector2(-36, 146));
+            #endif
             _btnStart = UIFactory.Button(card.transform, "BtnStart", "", UITheme.Gold, UITheme.TextDark, 20, OnStartGame);
             _startBtnText = _btnStart.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_btnStart.gameObject, new Vector2(0.30f, 0), new Vector2(1, 0), new Vector2(6, 26), new Vector2(-36, 80));
@@ -1098,10 +1179,10 @@ namespace Game.UI
         void RefreshModeButtons()
         {
             if (_btnPractice == null || _btnGraded == null) return;
-            _btnPractice.GetComponent<Image>().color = !_isGradedMode ? UITheme.Hex("#216B66") : UITheme.CardBg;
+            _btnPractice.GetComponent<Image>().color = !_isGradedMode ? UITheme.PracticeTeal : UITheme.CardBg;
             _practiceTxt.color = !_isGradedMode ? Color.white : UITheme.TextMuted;
             _btnGraded.GetComponent<Image>().color = _isGradedMode ? UITheme.EmeraldDark : UITheme.CardBg;
-            _gradedTxt.color = _isGradedMode ? Color.white : UITheme.TextMuted;
+            _gradedTxt.color = _isGradedMode ? UITheme.TextPrimary : UITheme.TextMuted;
             if (_gradedBorder != null) _gradedBorder.color = _isGradedMode ? UITheme.Gold : UITheme.BorderSubtle;
             if (_modeDescText != null)
                 _modeDescText.text = T(_isGradedMode ? "start_mode_desc_graded" : "start_mode_desc_practice");
@@ -1127,6 +1208,7 @@ namespace Game.UI
             _endGame?.Hide();
             _riskConfirm?.Cancel();
             _startOverlay.SetActive(true);
+            Focus(_btnStart);
             _dashboardRoot.SetActive(false);
             RefreshLocalization();
         }
@@ -1185,6 +1267,7 @@ namespace Game.UI
 
             _startOverlay.SetActive(false);
             _dashboardRoot.SetActive(true);
+            Focus(_accordions[0].HeaderBtn);
             _monthReport.Hide();
             _endGame.Hide();
             RefreshLocalization();
@@ -1212,13 +1295,16 @@ namespace Game.UI
             if (est.StressLiquidityWarning)
             {
                 _riskConfirm.Show(
-                    est.StressPeakDebt,
+                    est.ProjectedDebt, est.StressPeakDebt,
                     onConfirm: ExecuteCloseMonth,
                     onCancel: () =>
                     {
                         _isSubmitting = false;
                         if (_game != null && _game.State.Outcome == Outcome.Playing)
-                            _btnCloseMonth.interactable = true;
+                        {
+                        _btnCloseMonth.interactable = true;
+                        Focus(_btnCloseMonth);
+                    }
                     });
                 return;
             }
@@ -1245,8 +1331,10 @@ namespace Game.UI
             if (_yardStrip != null && !UIAssets.ReducedMotion)
             {
                 // Hoãn RefreshHistoryAndChart sang sau dispatch để không lộ HUD Tháng 2 giữa hoạt cảnh xuất bãi Tháng 1
+                _decisionScrollRt.GetComponent<CanvasGroup>().interactable = false;
                 _yardStrip.PlayDispatchAnimation(_lastReport, closedDecision, () =>
                 {
+                    _decisionScrollRt.GetComponent<CanvasGroup>().interactable = true;
                     RefreshHistoryAndChart();
                     _monthReport.Show(_lastReport, closedDecision, _lastPreEstimate, isReviewMode: false, onContinue: OnAfterMonthReport);
                 });
@@ -1290,6 +1378,7 @@ namespace Game.UI
 
         void RefreshLocalization()
         {
+            RefreshMenu();
             _startTitle.text = T("game_title");
             _startSub.text = T("game_subtitle");
             _startGoal.text = T("goal");
@@ -1344,13 +1433,12 @@ namespace Game.UI
             _estFormulaBtnTxt.text = T(_estFormulaOpen ? "acc_formula_est_hide" : "acc_formula_est");
 
             _ldgHeader.text = T("panel_ledger");
-            _ldgEmpty.text = T("no_report");
             _ldgHistoryTitle.text = T("history_title");
 
             for (int i = 0; i < _langButtons.Count; i++)
             {
                 bool active = (int)Current == i;
-                _langButtons[i].GetComponent<Image>().color = active ? UITheme.Gold : UITheme.CardBg;
+                _langButtons[i].GetComponent<Image>().color = active ? UITheme.EmeraldDark : UITheme.CardBg;
                 _langButtons[i].GetComponentInChildren<TextMeshProUGUI>().color = active ? UITheme.TextDark : UITheme.TextPrimary;
             }
 
@@ -1392,7 +1480,7 @@ namespace Game.UI
                 : Balance.WinProfitThreshold;
             string profitRaw = FormatThresholdNumber(s.Profit, profitThreshold);
             _kpiProfitVal.text = $"{(s.Profit > 0 ? "+" : "")}{profitRaw} {T("unit_bil")}";
-            _kpiProfitVal.color = s.Profit >= Balance.WinProfitThreshold ? UITheme.Emerald : s.Profit >= 0 ? UITheme.Gold : UITheme.CrimsonText;
+            _kpiProfitVal.color = s.Profit >= Balance.WinProfitThreshold ? UITheme.Emerald : s.Profit >= 0 ? UITheme.GoldDark : UITheme.CrimsonText;
 
             if (!double.IsNaN(_prevCash) && Math.Abs(s.Cash - _prevCash) > 0.001) _pulseCash?.Pulse();
             if (!double.IsNaN(_prevDebt) && Math.Abs(s.Debt - _prevDebt) > 0.001) _pulseDebt?.Pulse();
@@ -1404,7 +1492,6 @@ namespace Game.UI
             SetMeter(_lblQuality, _barQuality, _smoothQuality, T("quality"), s.Quality, s.Quality < Balance.FreshnessTrustThreshold ? UITheme.Crimson : s.Quality < Balance.ReferenceFreshness ? UITheme.Amber : UITheme.Cyan, suffix: "%");
             SetMeter(_lblFarmer, _barFarmer, _smoothFarmer, T("farmer_trust"), s.FarmerTrust, s.FarmerTrust < Balance.FarmerTrustLowThreshold ? UITheme.Amber : UITheme.Emerald);
             SetMeter(_lblBuyer, _barBuyer, _smoothBuyer, T("buyer_trust"), s.BuyerTrust, s.BuyerTrust < Balance.BuyerTrustForcedConsign ? UITheme.Crimson : s.BuyerTrust < Balance.BuyerTrustConsignPenalty ? UITheme.Amber : UITheme.Emerald);
-            SetMeter(_lblLoad, _barLoad, _smoothLoad, T("load"), Mathf.Min(130, s.Load), s.Load > 100 ? UITheme.Amber : UITheme.Cyan, 130f, suffix: "%");
 
             _badgeRedLane.SetActive(s.Compliance < Balance.RedLaneCompliance);
 
@@ -1447,12 +1534,12 @@ namespace Game.UI
             {
                 _eventCard.GetComponent<Image>().color = UITheme.CardBg;
                 _eventTitle.color = UITheme.TextMuted;
-                _eventTitle.text = "● " + T("no_report");
+                _eventTitle.text = T("goal");
                 _eventDesc.text = "";
             }
 
             string predictKey = s.Month == 1 ? "predict_t1" : s.Month == 5 ? "predict_t5" : s.Month == 12 ? "predict_t12" : null;
-            _predictBox.SetActive(predictKey != null);
+            _predictBox.SetActive(!_presenting && predictKey != null);
             if (predictKey != null) _predictText.text = T(predictKey);
 
             RefreshForecastOnly();
@@ -1467,8 +1554,6 @@ namespace Game.UI
             _chart.SetData(_cashHistory, _profitHistory);
 
             var ic = CultureInfo.InvariantCulture;
-            _ldgEmpty.gameObject.SetActive(_lastReport == null);
-            _ldgSummary.gameObject.SetActive(_lastReport != null);
             if (_lastReport != null)
             {
                 var b = _lastReport.Breakdown ?? new MonthBreakdownSnapshot(new MonthBreakdown());
@@ -1505,7 +1590,7 @@ namespace Game.UI
                 lbl.enableAutoSizing = true; lbl.fontSizeMin = 9f; lbl.fontSizeMax = 11.5f;
                 UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0), new Vector2(0.71f, 1), new Vector2(10, 4), new Vector2(-4, -4));
 
-                var reviewBtn = UIFactory.Button(row.transform, "BtnReview_M" + rep.Month, F("report_history", rep.Month), UITheme.CardBg, UITheme.Gold, 10.5f,
+                var reviewBtn = UIFactory.Button(row.transform, "BtnReview_M" + rep.Month, F("report_history", rep.Month), UITheme.CardBg, UITheme.GoldDark, 10.5f,
                     () => _monthReport.Show(rep, dec, null, isReviewMode: true, onContinue: null));
                 UIFactory.SetRect(reviewBtn.gameObject, new Vector2(0.71f, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -20), new Vector2(-6, 20));
                 _historyRows.Add(row);
@@ -1531,6 +1616,10 @@ namespace Game.UI
             var s = _game.State;
             var est = _game.EstimateCosts(_d);
 
+            SetMeter(_lblLoad, _barLoad, _smoothLoad, T("load_plan"), est.PlannedLoadPercent,
+                est.OverloadWarning ? UITheme.CrimsonText : UITheme.Cyan, 130f, "%");
+            int previousLoad = _lastReport != null ? _lastReport.Breakdown.LoadAfter : 0;
+            _lblLoad.text += $" · {T("load_prev")} " + (_lastReport != null ? previousLoad.ToString(CultureInfo.InvariantCulture) + "%" : "—");
             _badgeOverload.SetActive(est.OverloadWarning);
             _contValText.text = _d.Containers.ToString(CultureInfo.InvariantCulture);
             _contCapText.text = F("containers_cap", s.Capacity, s.MaxContainers) + " · " + F("planned_load", est.PlannedLoadPercent);
@@ -1540,7 +1629,7 @@ namespace Game.UI
                 bool allowed = q <= s.MaxContainers;
                 _quickContBtns[q].interactable = allowed;
                 bool active = q == _d.Containers;
-                _quickContBtns[q].GetComponent<Image>().color = !allowed ? UITheme.BgDeep : (active ? UITheme.Gold : UITheme.CardElevated);
+                _quickContBtns[q].GetComponent<Image>().color = !allowed ? UITheme.BgDeep : (active ? UITheme.EmeraldDark : UITheme.CardElevated);
                 _quickContBtns[q].GetComponentInChildren<TextMeshProUGUI>().color = !allowed ? UITheme.TextMuted : (active ? UITheme.TextDark : UITheme.TextPrimary);
             }
 
@@ -1630,13 +1719,19 @@ namespace Game.UI
 
             var warns = new List<string>();
             if (est.LiquidityWarning)
-                warns.Add(F("est_warn_debt", projDebtFmt));
-            if (est.StressLiquidityWarning || est.LiquidityWarning)
-                warns.Add(F("stress", stressDebtFmt));
+                warns.Add(DebtWarning(est.ProjectedDebt));
+            if (est.StressLiquidityWarning)
+                warns.Add(StressDebtWarning(est.StressPeakDebt));
             if (est.OverloadWarning)
                 warns.Add(T("est_warn_load"));
+            if (_presenting)
+            {
+                _estText.text = $"{T("plan_cost")} {est.EstimatedOutflow.ToString("0.00", CultureInfo.InvariantCulture)} · {T("plan_debt")} {projDebtFmt} / 4.00 {T("unit_bil")}";
+                if (est.OverloadWarning) warns[warns.Count - 1] = T("overload_badge");
+            }
             _estWarnText.color = (est.StressLiquidityWarning || est.LiquidityWarning) ? UITheme.CrimsonText : UITheme.Amber;
             _estWarnText.text = string.Join(" | ", warns);
+            UpdatePlan(est, projDebtFmt, stressDebtFmt);
 
             bool canClose = !_isSubmitting && s.Outcome == Outcome.Playing;
             _closeBtnText.text = F("close_month", s.Month);
@@ -1696,7 +1791,7 @@ namespace Game.UI
         static void StyleToggle(Button btn, bool active)
         {
             btn.GetComponent<Image>().color = active ? UITheme.EmeraldDark : UITheme.CardBg;
-            btn.GetComponentInChildren<TextMeshProUGUI>().color = active ? Color.white : UITheme.TextMuted;
+            btn.GetComponentInChildren<TextMeshProUGUI>().color = active ? UITheme.TextPrimary : UITheme.TextMuted;
         }
 
         static void SetMeter(TextMeshProUGUI lbl, Image fill, SmoothBar smooth, string title, int val, Color col, float maxVal = 100f, string suffix = "")
@@ -1722,7 +1817,7 @@ namespace Game.UI
         void RefreshChecklist()
         {
             if (_t1ChecklistBar == null) return;
-            bool show = _game != null && _game.State.Month == 1 && !_t1Dismissed;
+            bool show = !_presenting && _game != null && _game.State.Month == 1 && !_t1Dismissed;
             _t1ChecklistBar.SetActive(show);
             if (_decisionScrollRt != null)
                 _decisionScrollRt.offsetMax = new Vector2(-18, show ? -78 : -40);
@@ -1734,7 +1829,7 @@ namespace Game.UI
             _t1Chk2.color = _t1DidSourceRoute ? UITheme.Emerald : UITheme.TextPrimary;
             bool readyToClose = _t1DidCont && _t1DidSourceRoute;
             _t1Chk3.text = (readyToClose ? "→ " : "· ") + T("t1_chk_3");
-            _t1Chk3.color = readyToClose ? UITheme.Gold : UITheme.TextMuted;
+            _t1Chk3.color = readyToClose ? UITheme.GoldDark : UITheme.TextMuted;
         }
 
         void CreateKpiCard(Transform parent, Color accent, string tipKey, int helpCardIdx, string glossaryKey, out TextMeshProUGUI lbl, out TextMeshProUGUI val, out ValuePulse pulse)
@@ -1742,12 +1837,12 @@ namespace Game.UI
             var card = UIFactory.Panel(parent, "KPI", UITheme.CardBg, true);
             var strip = UIFactory.Panel(card.transform, "Accent", accent, false);
             UIFactory.SetRect(strip, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 4), new Vector2(5, -4));
-            lbl = UIFactory.Tmp(card.transform, "", 11f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
+            lbl = UIFactory.Tmp(card.transform, "", 13f, FontStyles.Bold, UITheme.TextMuted, TextAlignmentOptions.MidlineLeft, false);
             UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0.56f), new Vector2(0.86f, 1), new Vector2(12, 0), Vector2.zero);
             val = UIFactory.Tmp(card.transform, "0.00", 17.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
             val.enableAutoSizing = true;
             val.fontSizeMin = 11f;
-            val.fontSizeMax = 17.5f;
+            val.fontSizeMax = 20f;
             UIFactory.SetRect(val.gameObject, new Vector2(0, 0), new Vector2(1, 0.58f), new Vector2(12, 1), new Vector2(-10, 0));
             pulse = val.gameObject.AddComponent<ValuePulse>();
 
@@ -1760,7 +1855,7 @@ namespace Game.UI
         {
             var box = UIFactory.Panel(parent, "Meter", UITheme.CardBg, true);
             lbl = UIFactory.Tmp(box.transform, "", 10.5f, FontStyles.Bold, UITheme.TextPrimary, TextAlignmentOptions.MidlineLeft, false);
-            lbl.enableAutoSizing = true; lbl.fontSizeMin = 8.5f; lbl.fontSizeMax = 10.5f;
+            lbl.enableAutoSizing = true; lbl.fontSizeMin = 11f; lbl.fontSizeMax = 13.5f;
             UIFactory.SetRect(lbl.gameObject, new Vector2(0, 0.54f), new Vector2(0.88f, 1), new Vector2(8, 0), Vector2.zero);
             var tipBtn = UIFactory.Button(box.transform, "BtnTip", "?", UITheme.CardElevated, UITheme.Cyan, 9f, () => { PracticeTelemetry.RecordHelpClick(tipKey); _helpPopup.OpenAtCard(helpCardIdx, glossaryKey); });
             UIFactory.SetRect(tipBtn.gameObject, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-20, -17), new Vector2(-3, -2));
@@ -1793,7 +1888,7 @@ namespace Game.UI
             var btn = b.AddComponent<Button>();
             btn.colors = UIFactory.DefaultColorBlock();
             btn.onClick.AddListener(() => onClick?.Invoke());
-            txt = UIFactory.Tmp(b.transform, "", 11.5f, FontStyles.Bold, UITheme.TextDark, TextAlignmentOptions.Center, false);
+            txt = UIFactory.Tmp(b.transform, "", 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, false);
             UIFactory.Stretch(txt.gameObject);
             b.SetActive(false);
             return b;

@@ -57,6 +57,9 @@ namespace Game.UI
         public int ReviewMonthButtonCount => _monthButtons.Count;
         public RectTransform RestartButtonRect => _restartBtn != null ? _restartBtn.GetComponent<RectTransform>() : null;
 
+        public Transform Card => _cardRt;
+        public Transform Confirmation => IsConfirmRestartOpen ? _confirmRestartOverlay.transform : null;
+
         public void Build(Transform parent)
         {
             if (_root != null) return;
@@ -72,7 +75,7 @@ namespace Game.UI
             _animator = _root.AddComponent<PopupAnimator>();
             _animator.Configure(_rootGroup, _cardRt, 0.22f);
 
-            _title = UIFactory.Tmp(card.transform, "", 23, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            _title = UIFactory.Tmp(card.transform, "", 23, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_title.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -48), new Vector2(-28, -12));
 
             _modeBadge = UIFactory.Tmp(card.transform, "", 12, FontStyles.Bold, UITheme.Cyan, TextAlignmentOptions.MidlineLeft, false);
@@ -117,7 +120,7 @@ namespace Game.UI
 
             var lesBox = UIFactory.Panel(card.transform, "EndLessons", UITheme.CardElevated, true);
             UIFactory.SetRect(lesBox, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -460), new Vector2(-32, -390));
-            _lessons = UIFactory.Tmp(lesBox.transform, "", 12.5f, FontStyles.Italic, UITheme.Gold, TextAlignmentOptions.MidlineLeft, richText: false);
+            _lessons = UIFactory.Tmp(lesBox.transform, "", 12.5f, FontStyles.Italic, UITheme.GoldDark, TextAlignmentOptions.MidlineLeft, richText: false);
             _lessons.lineSpacing = 7f;
             UIFactory.SetRect(_lessons.gameObject, Vector2.zero, Vector2.one, new Vector2(14, 5), new Vector2(-14, -5));
 
@@ -155,11 +158,11 @@ namespace Game.UI
             UIFactory.SetRect(_replayField.gameObject, Vector2.zero, Vector2.one, new Vector2(2, 2), new Vector2(-2, -2));
 
             // Bottom buttons strictly below y=-350 (EndSubmissionCard center=0, bottom=-450 -> button at y=[-426,-372], completely clear of MonthReportView.BtnContinue [-328,-276])
-            _copyBtn = UIFactory.Button(card.transform, "BtnCopy", "", UITheme.Emerald, UITheme.TextDark, 16, CopyReplayCode);
+            _copyBtn = UIFactory.Button(card.transform, "BtnCopy", "", UITheme.Gold, UITheme.TextDark, 18, CopyReplayCode);
             _copyBtnTxt = _copyBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_copyBtn.gameObject, new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(32, 24), new Vector2(-10, 78));
 
-            _restartBtn = UIFactory.Button(card.transform, "BtnRestart", "", UITheme.Gold, UITheme.TextDark, 16, RequestRestart);
+            _restartBtn = UIFactory.Button(card.transform, "BtnRestart", "", UITheme.CardElevated, UITheme.TextDark, 16, RequestRestart);
             _restartBtnTxt = _restartBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_restartBtn.gameObject, new Vector2(0.5f, 0), new Vector2(1, 0), new Vector2(10, 24), new Vector2(-32, 78));
 
@@ -168,7 +171,7 @@ namespace Game.UI
             // Esc closes the confirm dialog if open; otherwise stays safely on EndGameView so run is never lost abruptly
             UIFactory.AttachCancelTarget(_root, () =>
             {
-                if (IsConfirmRestartOpen) _confirmRestartOverlay.SetActive(false);
+                if (IsConfirmRestartOpen) _confirmNoBtn.onClick.Invoke();
             }, () => IsOpen && IsConfirmRestartOpen);
 
             _root.SetActive(false);
@@ -182,7 +185,7 @@ namespace Game.UI
             var box = UIFactory.LedgerPanel(_confirmRestartOverlay.transform, "ConfirmCard", UITheme.PanelBg, recessed: false, raycastTarget: false);
             UIFactory.SetRect(box, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-310, -120), new Vector2(310, 120));
 
-            _confirmTitle = UIFactory.Tmp(box.transform, "", 20, FontStyles.Bold, UITheme.Gold, TextAlignmentOptions.Center, false);
+            _confirmTitle = UIFactory.Tmp(box.transform, "", 20, FontStyles.Bold, UITheme.GoldDark, TextAlignmentOptions.Center, false);
             UIFactory.SetRect(_confirmTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -52), new Vector2(-24, -18));
 
             _confirmBody = UIFactory.Tmp(box.transform, "", 14, FontStyles.Normal, UITheme.TextPrimary, TextAlignmentOptions.Center, false);
@@ -198,7 +201,7 @@ namespace Game.UI
             _confirmNoTxt = _confirmNoBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(_confirmNoBtn.gameObject, new Vector2(0, 0), new Vector2(0.5f, 0), new Vector2(24, 22), new Vector2(-8, 72));
 
-            var yesBtn = UIFactory.Button(box.transform, "BtnConfirmRestart", "", UITheme.Crimson, UITheme.TextDark, 15, ConfirmRestartNow);
+            var yesBtn = UIFactory.Button(box.transform, "BtnConfirmRestart", "", UITheme.Crimson, Color.white, 15, ConfirmRestartNow);
             _confirmYesTxt = yesBtn.GetComponentInChildren<TextMeshProUGUI>();
             UIFactory.SetRect(yesBtn.gameObject, new Vector2(0.5f, 0), new Vector2(1, 0), new Vector2(8, 22), new Vector2(-24, 72));
 
@@ -294,7 +297,7 @@ namespace Game.UI
         public void CopyReplayCode()
         {
             if (_session == null) return;
-            string code = _session.ReplayCode();
+            string code = ReplayLabel.Encode(_session, _isGraded);
 #if UNITY_WEBGL && !UNITY_EDITOR
             try
             {
@@ -350,7 +353,7 @@ namespace Game.UI
                 var r = reps[i];
                 Color bg = r.Unsettled ? UITheme.Crimson : (r.Profit >= 0 ? UITheme.EmeraldDark : UITheme.RowLossBg);
                 string sym = r.Unsettled ? "!" : (r.Profit >= 0 ? "+" : "−");
-                var btn = UIFactory.Button(_monthBarRoot, $"EndRev_M{r.Month}", $"{sym}{F("month_short", r.Month)}", bg, UITheme.TextPrimary, 12,
+                var btn = UIFactory.Button(_monthBarRoot, $"EndRev_M{r.Month}", $"{sym}{F("month_short", r.Month)}", bg, r.Unsettled ? Color.white : UITheme.TextPrimary, 14,
                     () => _onReviewMonth?.Invoke(monthIdx));
                 btn.GetComponent<RectTransform>().sizeDelta = new Vector2(78f, 44f);
                 _monthButtons.Add(btn.gameObject);
@@ -392,7 +395,7 @@ namespace Game.UI
             _rankLabelTxt.text = T("rank_label");
             _rankBadge.text = rank;
             _rankCircle.color = rank == "S" ? UITheme.Gold : rank == "A" ? UITheme.Emerald : rank == "B" ? UITheme.Cyan : rank == "C" ? UITheme.Amber : UITheme.Crimson;
-            UIJuice.ApplyCtaShiny(_rankCircle.gameObject, rank == "S" || rank == "A", addShadow: true);
+            _rankBadge.color = rank == "S" ? UITheme.TextDark : Color.white;
             _rankComment.text = T("rank_" + rank);
 
             // Checklist 3 conditions (profit decoupled from won; peak debt & PHC displayed separately)
@@ -402,7 +405,9 @@ namespace Game.UI
             _chkProfit.color = profitMet ? UITheme.Emerald : UITheme.CrimsonText;
             _chkLimits.text = (peakOk ? "✓ " : "X ") + F("end_chk_peak_fmt", GoldenSeasonView.FormatThresholdNumber(peakDebt, Balance.DebtLimit))
                 + "   |   " + (phcOk ? "✓ " : "X ") + F("end_chk_phc_fmt", s.Compliance);
-            _chkLimits.color = (peakOk && phcOk) ? UITheme.Emerald : UITheme.CrimsonText;
+            if (!peakOk) _chkLimits.text = _chkLimits.text.Replace("≤", ">");
+            if (!phcOk) _chkLimits.text = _chkLimits.text.Replace("≥", "<");
+            _chkLimits.color = peakOk && phcOk ? UITheme.Emerald : UITheme.TextPrimary;
 
             var u = T("unit_bil");
             double pThreshold = Math.Abs(s.Profit - Balance.RankSProfit) < 0.01 ? Balance.RankSProfit
@@ -463,7 +468,7 @@ namespace Game.UI
                 _legacyNotice.gameObject.SetActive(false);
                 _replayTitle.text = T("replay_title_practice");
             }
-            _replayField.text = _session.ReplayCode();
+            _replayField.text = ReplayLabel.Encode(_session, _isGraded);
             _copyBtnTxt.text = T(_copyStateKey);
             _restartBtnTxt.text = _restartCooldown > 0f
                 ? $"{T("restart")} ({_restartCooldown.ToString("0.0", ic)}s)"
