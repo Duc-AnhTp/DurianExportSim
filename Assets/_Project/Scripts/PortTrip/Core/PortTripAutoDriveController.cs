@@ -228,6 +228,13 @@ namespace Game.PortTrip.Core
                     }
                 }
             }
+            else if (_waypoints.Count > 0)
+            {
+                // On-road terminal destinations (SeaportA, LandPortB): mark final node as bayCenter
+                // so AutoDrive decelerates smoothly into the gate arch instead of overshooting at 90 km/h!
+                var last = _waypoints[_waypoints.Count - 1];
+                _waypoints[_waypoints.Count - 1] = (last.x, last.z, false, false, true);
+            }
 
             Status = Enabled ? AutoDriveStatus.Driving : AutoDriveStatus.Off;
             return true;
@@ -448,11 +455,12 @@ namespace Game.PortTrip.Core
                 }
             }
 
-            // Slow smoothly for final bay entry so trailer doesn't overshoot!
+            // Slow smoothly for final bay entry (both off-road bays & on-road port arches) so trailer stops inside with zero overshoot!
             if (target.isBayCenter)
             {
                 Status = AutoDriveStatus.ApproachBay;
-                float approachCap = distToAim < 8f ? 4.5f : (distToAim < 18f ? 7.5f : 11.0f);
+                float decelCap = (float)Math.Sqrt(Math.Max(0f, distToAim - 2.0f) * Math.Max(6.0f, p.BrakeDecel * 0.72f));
+                float approachCap = distToAim < 8f ? 4.2f : Math.Min(p.MaxForwardSpeed, Math.Max(4.2f, decelCap));
                 desiredSpeed = Math.Min(desiredSpeed, approachCap);
             }
             else if (target.isBayEntry)

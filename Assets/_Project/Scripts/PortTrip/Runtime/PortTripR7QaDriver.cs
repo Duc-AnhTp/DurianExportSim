@@ -55,6 +55,11 @@ namespace Game.PortTrip.Runtime
                 if (args[i] == "-qa-out") _outDir = args[i + 1];
             Directory.CreateDirectory(_outDir);
 
+            PortTripR7CloudService.OfflineOnlyOverride = true;
+            PortTripR7CloudService.CustomQueuePathOverride = Path.Combine(_outDir, "r7_qa_cloud_queue.json");
+            if (File.Exists(PortTripR7CloudService.CustomQueuePathOverride))
+                File.Delete(PortTripR7CloudService.CustomQueuePathOverride);
+
             PortTripR7HistoryService.CustomPathOverride = Path.Combine(_outDir, "r7_qa_history.json");
             if (File.Exists(PortTripR7HistoryService.CustomPathOverride))
                 File.Delete(PortTripR7HistoryService.CustomPathOverride);
@@ -63,6 +68,7 @@ namespace Game.PortTrip.Runtime
             var app = FindObjectOfType<PortTripR7App>();
             Assert(app != null, "AppFound");
             if (app == null) { Finish(); yield break; }
+            Assert(app.Cloud == null || app.Cloud.IsOfflineOnly, "Cloud.QaIsolatedOffline");
 
             RunEconomyAndErpTests();
             RunHarborTownPhysicsAndSignalTests(app);
@@ -230,12 +236,23 @@ namespace Game.PortTrip.Runtime
             yield return WaitFrames(4);
 
             // Real continuous AutoDrive #1 at ×1 — HQ -> Bank -> AgroA -> Pack -> Customs -> Seaport A (ZERO TELEPORT!)
+            // Re-start clean contract timer so SLA measures EXACTLY from contract sign -> ERP (zero setup leakage!)
+            app.SetLanguage(LangCode.EN);
+            app.SelectPreset(R7DemoPreset.FtaZeroTariff);
+            app.OpenNegotiationAtHQ();
+            app.SwitchNegBuyer(ContractId.A);
+            app.DraftOffer.Grade = R7Grade.Standard;
+            app.DraftOffer.Incoterm = R7Incoterm.DDP;
+            app.DraftOffer.PayTerm = R7PayTerm.LC30;
+            app.DraftOffer.PriceUsd = 425000;
+            app.SubmitNegotiationOffer();
+            yield return WaitFrames(3);
             app.World.Town.Signals.Reset();
             app.Truck.ResetTruck();
             app.Truck.Teleport(WorldSpawnPosSafe(app), app.World.TruckSpawnRot);
             app.CamCtrl.SnapToTarget();
-            yield return WaitFrames(3);
-            float d1Start = (float)app.SlaElapsedSeconds;
+            yield return WaitFrames(2);
+            double d1SlaAtSign = app.SlaElapsedSeconds;
             yield return DriveWithRealAutoDrive(app, () => app.IsBankOpen, 1, "AD_D1_ToBank_x1");
             Assert(app.IsBankOpen, "Drive1.BankAutoOpenedOnStop");
             yield return CaptureIf(app.IsBankOpen, "10_r7_bank_en_1280x720.png");
@@ -297,8 +314,8 @@ namespace Game.PortTrip.Runtime
             }
 
             yield return DriveWithRealAutoDrive(app, () => app.IsDeliverBannerOpen || app.IsSummaryOpen, 1, "AD_D1_ToPortA_x1");
-            double d1Sla = app.SlaElapsedSeconds - d1Start;
-            _logs.Add($"METRIC: Drive1_SeaportA_x1 totalSimSLA={d1Sla:F1}s limit={app.SlaDeadlineSeconds:F0}s onTime={d1Sla <= app.SlaDeadlineSeconds}");
+            double d1Sla = app.SlaElapsedSeconds;
+            _logs.Add($"METRIC: Drive1_SeaportA_x1 signToErpSLA={d1Sla:F1}s setupLeak={d1SlaAtSign:F2}s limit95=95s onTime95={d1Sla <= 95.0} limit76=76s onTime76={d1Sla <= 76.0}");
             if (app.IsDeliverBannerOpen)
             {
                 yield return WaitFrames(8);
@@ -327,7 +344,7 @@ namespace Game.PortTrip.Runtime
             app.SubmitNegotiationOffer();
             yield return WaitFrames(3);
             app.World.Town.Signals.Reset();
-            float d2Start = (float)app.SlaElapsedSeconds;
+            double d2SlaAtSign = app.SlaElapsedSeconds;
             yield return DriveWithRealAutoDrive(app, () => app.IsBankOpen, 2, "AD_D2_ToBank_x2");
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(3);
@@ -355,8 +372,8 @@ namespace Game.PortTrip.Runtime
 
             StartCoroutine(AutoAnswerReeferSpike());
             yield return DriveWithRealAutoDrive(app, () => app.IsDeliverBannerOpen || app.IsSummaryOpen, 2, "AD_D2_ToBorderB_x2");
-            double d2Sla = app.SlaElapsedSeconds - d2Start;
-            _logs.Add($"METRIC: Drive2_LandPortB_x2 totalSimSLA={d2Sla:F1}s limit={app.SlaDeadlineSeconds:F0}s onTime={d2Sla <= app.SlaDeadlineSeconds}");
+            double d2Sla = app.SlaElapsedSeconds;
+            _logs.Add($"METRIC: Drive2_LandPortB_x2 signToErpSLA={d2Sla:F1}s setupLeak={d2SlaAtSign:F2}s limit95=95s onTime95={d2Sla <= 95.0} limit76=76s onTime76={d2Sla <= 76.0}");
             if (app.IsDeliverBannerOpen)
             {
                 yield return WaitFrames(8);
@@ -573,8 +590,10 @@ namespace Game.PortTrip.Runtime
             bool opened = false;
             float redWait = app.AutoDrive.SignalWaitAccumSeconds;
             float nextTrace = 0f;
+            int legHits = 0;
             Action<string> hitHandler = name =>
             {
+                legHits++;
                 string hm = $"AD_HIT: {legName} hit={name} t={(float)app.SlaElapsedSeconds - simStart:F1}s pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}";
                 _logs.Add(hm);
                 Debug.Log(hm);
@@ -600,11 +619,12 @@ namespace Game.PortTrip.Runtime
             app.Truck.OnPhysicalCollision -= hitHandler;
             float legSim = (float)app.SlaElapsedSeconds - simStart;
             float legRed = app.AutoDrive.SignalWaitAccumSeconds - redWait;
-            string mLine = $"METRIC: {legName} arrived={opened} sim={legSim:F1}s wall={wall:F1}s redWait={legRed:F1}s scale=x{timeScale} pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}";
+            string mLine = $"METRIC: {legName} arrived={opened} hits={legHits} sim={legSim:F1}s wall={wall:F1}s redWait={legRed:F1}s scale=x{timeScale} pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}";
             _logs.Add(mLine);
             Debug.Log(mLine);
             File.WriteAllLines(Path.Combine(_outDir, "r7qa_report.txt"), _logs, Encoding.UTF8);
             Assert(opened, legName + ".ArrivedContinuous");
+            Assert(legHits == 0, legName + ".ZeroCollisions");
         }
 
         IEnumerator DriveRoadPath(PortTripR7App app, Vector2[] waypoints, string legName)

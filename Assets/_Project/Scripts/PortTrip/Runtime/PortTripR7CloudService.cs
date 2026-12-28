@@ -26,6 +26,13 @@ namespace Game.PortTrip.Runtime
         public const string ConfigFileName = "PortTripCloudConfig.json";
         public const int MaxQueueItems = 50;
 
+        /// <summary>
+        /// QA/offline safety switch: when true, ZERO HTTP requests are sent (never writes to production D1!).
+        /// </summary>
+        public static bool OfflineOnlyOverride;
+        public static string CustomQueuePathOverride;
+
+        public bool IsOfflineOnly { get; private set; }
         public string ApiBaseUrl { get; private set; } = "";
         public string Nickname { get; private set; } = "PortTrader";
         public R7CloudSyncState State { get; private set; } = R7CloudSyncState.Idle;
@@ -47,7 +54,9 @@ namespace Game.PortTrip.Runtime
         [DllImport("__Internal")] static extern void PortTripCloud_NotifySynced(string sessionCode, int netProfit);
 #endif
 
-        string QueueFilePath => Path.Combine(Application.persistentDataPath, "PortTripR7CloudQueue.json");
+        string QueueFilePath => !string.IsNullOrEmpty(CustomQueuePathOverride)
+            ? CustomQueuePathOverride
+            : Path.Combine(Application.persistentDataPath, "PortTripR7CloudQueue.json");
 
         public string ClientPlatformTag
         {
@@ -70,6 +79,11 @@ namespace Game.PortTrip.Runtime
 
         void Start()
         {
+            if (IsOfflineOnly)
+            {
+                SetState(R7CloudSyncState.OfflineQueued, "Offline/QA mode (no network)");
+                return;
+            }
             StartCoroutine(ProbeHealthCoroutine());
             if (_queue.Count > 0)
             {
@@ -79,6 +93,7 @@ namespace Game.PortTrip.Runtime
 
         void Update()
         {
+            if (IsOfflineOnly) return;
             if (!_isFlushing && _queue.Count > 0 && !string.IsNullOrEmpty(ApiBaseUrl) && Time.realtimeSinceStartup >= _nextRetryTime)
             {
                 StartCoroutine(FlushQueueCoroutine());
@@ -87,20 +102,47 @@ namespace Game.PortTrip.Runtime
 
         void LoadApiBaseUrl()
         {
-            // 1. CLI override (-cloud-api https://...)
+            IsOfflineOnly = OfflineOnlyOverride;
+#if PORT_TRIP_R7_QA
+            IsOfflineOnly = true;
+#endif
+            // 1. CLI override (-cloud-offline or -cloud-api https://...)
             try
             {
                 var args = Environment.GetCommandLineArgs();
-                for (int i = 0; i < args.Length - 1; i++)
+                for (int i = 0; i < args.Length; i++)
                 {
-                    if (args[i] == "-cloud-api" && IsSafeHttpUrl(args[i + 1]))
+                    if (args[i] == "-cloud-offline")
                     {
-                        ApiBaseUrl = args[i + 1].TrimEnd('/');
+                        IsOfflineOnly = true;
+                        ApiBaseUrl = "";
+                        return;
+                    }
+                    if (args[i] == "-cloud-api" && i + 1 < args.Length && IsSafeHttpUrl(args[i + 1]))
+                    {
+                        string u = args[i + 1].TrimEnd('/');
+#if PORT_TRIP_R7_QA
+                        if (!u.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase)
+                            && !u.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase))
+                        {
+                            IsOfflineOnly = true;
+                            ApiBaseUrl = "";
+                            return;
+                        }
+#endif
+                        IsOfflineOnly = false;
+                        ApiBaseUrl = u;
                         return;
                     }
                 }
             }
             catch { }
+
+            if (IsOfflineOnly)
+            {
+                ApiBaseUrl = "";
+                return;
+            }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             // 2. WebGL: query param ?api=... or same-origin hosting URL
@@ -192,6 +234,7 @@ namespace Game.PortTrip.Runtime
 
         public void TriggerManualSync()
         {
+            if (IsOfflineOnly) { SetState(R7CloudSyncState.OfflineQueued, "Offline/QA mode"); return; }
             if (_isFlushing) return;
             if (_queue.Count > 0) StartCoroutine(FlushQueueCoroutine());
             else StartCoroutine(ProbeHealthCoroutine());
@@ -213,9 +256,9 @@ namespace Game.PortTrip.Runtime
                 SaveQueue();
             }
 
-            if (string.IsNullOrEmpty(ApiBaseUrl))
+            if (IsOfflineOnly || string.IsNullOrEmpty(ApiBaseUrl))
             {
-                SetState(R7CloudSyncState.OfflineQueued, "No API URL configured");
+                SetState(R7CloudSyncState.OfflineQueued, IsOfflineOnly ? "Offline/QA mode" : "No API URL configured");
                 return;
             }
 
@@ -225,9 +268,9 @@ namespace Game.PortTrip.Runtime
 
         public IEnumerator ProbeHealthCoroutine()
         {
-            if (string.IsNullOrEmpty(ApiBaseUrl))
+            if (IsOfflineOnly || string.IsNullOrEmpty(ApiBaseUrl))
             {
-                SetState(_queue.Count > 0 ? R7CloudSyncState.OfflineQueued : R7CloudSyncState.Error, "API URL empty");
+                SetState(R7CloudSyncState.OfflineQueued, IsOfflineOnly ? "Offline/QA mode" : "API URL empty");
                 yield break;
             }
             SetState(R7CloudSyncState.Checking, "");
