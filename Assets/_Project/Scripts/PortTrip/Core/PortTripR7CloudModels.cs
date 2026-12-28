@@ -15,7 +15,8 @@ namespace Game.PortTrip.Core
         Synced = 4,
         OfflineQueued = 5,
         Rejected = 6,
-        Error = 7
+        Error = 7,
+        LocalOnly = 8
     }
 
     public static class R7NicknameValidator

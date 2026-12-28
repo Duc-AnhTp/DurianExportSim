@@ -32,6 +32,7 @@ namespace Game.PortTrip.Runtime
         public static bool OfflineOnlyOverride;
         public static string CustomQueuePathOverride;
 
+        public bool LocalOnly { get; private set; }
         public bool IsOfflineOnly { get; private set; }
         public string ApiBaseUrl { get; private set; } = "";
         public string Nickname { get; private set; } = "PortTrader";
@@ -44,7 +45,7 @@ namespace Game.PortTrip.Runtime
         public event Action OnStatusChanged;
 
         readonly List<R7DecisionTrace> _queue = new List<R7DecisionTrace>();
-        bool _isFlushing;
+        bool _isFlushing, _compatibleServer;
         float _nextRetryTime;
         float _retryDelaySec = 6f;
 
@@ -74,11 +75,12 @@ namespace Game.PortTrip.Runtime
         {
             LoadApiBaseUrl();
             LoadNickname();
-            LoadQueue();
+            if (!LocalOnly) LoadQueue();
         }
 
         void Start()
         {
+            if (LocalOnly) { SetState(R7CloudSyncState.LocalOnly, ""); return; }
             if (IsOfflineOnly)
             {
                 SetState(R7CloudSyncState.OfflineQueued, "Offline/QA mode (no network)");
@@ -148,13 +150,19 @@ namespace Game.PortTrip.Runtime
             // 2. WebGL: query param ?api=... or same-origin hosting URL
             try
             {
+                string origin = PortTripCloud_GetOrigin();
+                // The isolated preview stores history locally. Never let a query override send it to production.
+                if (string.Equals(origin?.TrimEnd('/'), "https://porttrip-autodrive-preview.porttrip-cloud-erp-worker.workers.dev", StringComparison.OrdinalIgnoreCase))
+                {
+                    LocalOnly = IsOfflineOnly = true;
+                    return;
+                }
                 string qApi = PortTripCloud_GetQueryParam("api");
                 if (IsSafeHttpUrl(qApi))
                 {
                     ApiBaseUrl = qApi.TrimEnd('/');
                     return;
                 }
-                string origin = PortTripCloud_GetOrigin();
                 if (IsSafeHttpUrl(origin))
                 {
                     ApiBaseUrl = origin.TrimEnd('/');
@@ -234,6 +242,7 @@ namespace Game.PortTrip.Runtime
 
         public void TriggerManualSync()
         {
+            if (LocalOnly) return;
             if (IsOfflineOnly) { SetState(R7CloudSyncState.OfflineQueued, "Offline/QA mode"); return; }
             if (_isFlushing) return;
             if (_queue.Count > 0) StartCoroutine(FlushQueueCoroutine());
@@ -242,7 +251,7 @@ namespace Game.PortTrip.Runtime
 
         public void EnqueueAndSubmit(R7DecisionTrace trace)
         {
-            if (trace == null || string.IsNullOrEmpty(trace.IdempotencyKey)) return;
+            if (LocalOnly || trace == null || string.IsNullOrEmpty(trace.IdempotencyKey)) return;
             trace.Nickname = R7NicknameValidator.SanitizeOrDefault(Nickname, "PortTrader");
             trace.ClientPlatform = ClientPlatformTag;
             trace.CreatedAtIso = DateTime.UtcNow.ToString("o");
@@ -273,6 +282,8 @@ namespace Game.PortTrip.Runtime
                 SetState(R7CloudSyncState.OfflineQueued, IsOfflineOnly ? "Offline/QA mode" : "API URL empty");
                 yield break;
             }
+            if (State == R7CloudSyncState.Checking) yield break;
+            _compatibleServer = false;
             SetState(R7CloudSyncState.Checking, "");
             using (var req = UnityWebRequest.Get(ApiBaseUrl + "/api/health"))
             {
@@ -281,6 +292,17 @@ namespace Game.PortTrip.Runtime
                 if (req.result == UnityWebRequest.Result.Success && req.responseCode == 200)
                 {
                     string body = req.downloadHandler != null ? req.downloadHandler.text : "";
+                    if (ExtractJsonString(body, "db") != "connected")
+                    {
+                        SetState(R7CloudSyncState.Error, "No SQL connection");
+                        yield break;
+                    }
+                    if (ExtractJsonInt(body, "baseSlaSeconds") != R7Constants.BaseSlaSeconds)
+                    {
+                        SetState(R7CloudSyncState.Error, "Server deadline differs");
+                        yield break;
+                    }
+                    _compatibleServer = true;
                     int total = ExtractJsonInt(body, "totalSessions");
                     if (total >= 0) TotalCloudSessions = total;
                     if (_queue.Count > 0)
@@ -298,6 +320,14 @@ namespace Game.PortTrip.Runtime
         IEnumerator FlushQueueCoroutine()
         {
             if (_isFlushing || _queue.Count == 0 || string.IsNullOrEmpty(ApiBaseUrl)) yield break;
+            // Retain local results while the server still grades against the older deadline.
+            if (!_compatibleServer)
+            {
+                _nextRetryTime = Time.realtimeSinceStartup + 60f;
+                if (State == R7CloudSyncState.Checking) yield break;
+                yield return ProbeHealthCoroutine();
+                if (!_compatibleServer || _isFlushing || _queue.Count == 0) yield break;
+            }
             _isFlushing = true;
             SetState(R7CloudSyncState.Syncing, "");
 
@@ -323,12 +353,19 @@ namespace Game.PortTrip.Runtime
 
                     if (req.result == UnityWebRequest.Result.Success && (code == 200 || code == 201))
                     {
+                        // Both insertion and idempotent retry return the persisted session.
+                        if (ExtractJsonString(resp, "session_code") != item.SessionCode)
+                        {
+                            _nextRetryTime = Time.realtimeSinceStartup + 60f;
+                            SetState(R7CloudSyncState.OfflineQueued, "No matching session receipt");
+                            break;
+                        }
                         int rank = ExtractJsonInt(resp, "leaderboardRank");
                         if (rank > 0) LastLeaderboardRank = rank;
                         _queue.RemoveAt(0);
                         SaveQueue();
                         _retryDelaySec = 6f;
-                        TotalCloudSessions++;
+                        if (code == 201) TotalCloudSessions++;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
                         try { PortTripCloud_NotifySynced(item.SessionCode, item.ClientReportedNetProfit); } catch { }

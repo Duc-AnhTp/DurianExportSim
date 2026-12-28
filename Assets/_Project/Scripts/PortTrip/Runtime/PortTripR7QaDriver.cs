@@ -464,7 +464,8 @@ namespace Game.PortTrip.Runtime
 
             yield return DriveWithRealAutoDrive(app, () => app.IsDeliverBannerOpen || app.IsSummaryOpen, 1, "AD_D1_ToPortA_x1");
             double d1Sla = app.SlaElapsedSeconds;
-            _logs.Add($"METRIC: Drive1_SeaportA_x1 signToErpSLA={d1Sla:F1}s setupLeak={d1SlaAtSign:F2}s limit95=95s onTime95={d1Sla <= 95.0} limit76=76s onTime76={d1Sla <= 76.0}");
+            _logs.Add($"METRIC: Drive1_SeaportA_x1 signToErpSLA={d1Sla:F1}s setupLeak={d1SlaAtSign:F2}s limit={app.SlaDeadlineSeconds:F0}s rushLimit={R7Constants.BaseSlaSeconds * R7Constants.HolidayRushSlaMultiplier:F0}s");
+            Assert(app.SlaDeadlineSeconds == 150 && app.LastErp != null && !app.LastErp.DrivingLate && app.LastErp.SlaPenalty == 0, "Drive1.StandardOnTime");
             if (app.IsDeliverBannerOpen)
             {
                 yield return WaitFrames(8);
@@ -529,7 +530,8 @@ namespace Game.PortTrip.Runtime
             StartCoroutine(AutoAnswerReeferSpike());
             yield return DriveWithRealAutoDrive(app, () => app.IsDeliverBannerOpen || app.IsSummaryOpen, 2, "AD_D2_ToBorderB_x2");
             double d2Sla = app.SlaElapsedSeconds;
-            _logs.Add($"METRIC: Drive2_LandPortB_x2 signToErpSLA={d2Sla:F1}s setupLeak={d2SlaAtSign:F2}s limit95=95s onTime95={d2Sla <= 95.0} limit76=76s onTime76={d2Sla <= 76.0}");
+            _logs.Add($"METRIC: Drive2_LandPortB_x2 signToErpSLA={d2Sla:F1}s setupLeak={d2SlaAtSign:F2}s limit={app.SlaDeadlineSeconds:F0}s rushLimit={R7Constants.BaseSlaSeconds * R7Constants.HolidayRushSlaMultiplier:F0}s");
+            Assert(app.SlaDeadlineSeconds == 150 && app.LastErp != null && !app.LastErp.DrivingLate && app.LastErp.SlaPenalty == 0, "Drive2.StandardOnTime");
             if (app.IsDeliverBannerOpen)
             {
                 yield return WaitFrames(8);
@@ -677,11 +679,18 @@ namespace Game.PortTrip.Runtime
         {
             var m = PortTripR7Economy.CreateMarket(R7DemoPreset.FtaZeroTariff, 42);
             var c = new R7ContractTerms { Grade = R7Grade.Standard, PriceUsd = 420000, Incoterm = R7Incoterm.DDP, PayTerm = R7PayTerm.LC30 };
-            var erpCo = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 40, 95);
-            var erpMfn = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, false, false, false, false, 100000, 20000, 1, 5500, 80, true, 105, 95);
+            var erpCo = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 40, R7Constants.BaseSlaSeconds);
+            var erpMfn = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, false, false, false, false, 100000, 20000, 1, 5500, 80, true, 151, R7Constants.BaseSlaSeconds);
             AssertEq(0, erpCo.MfnTariffCost, "Econ.CoGrantsZeroTariff");
             AssertEq(50400, erpMfn.MfnTariffCost, "Econ.Mfn12PctExact");
             AssertEq(9000, erpMfn.SlaPenalty, "Econ.SlaPenaltyOnce");
+            double rush = PortTripR7Economy.GetSlaDeadlineSeconds(new R7MarketSnapshot { MacroEvent = R7MacroEvent.HolidayRush });
+            Assert(rush == 120.0, "Econ.RushDeadline");
+            foreach (double limit in new[] { R7Constants.BaseSlaSeconds, rush })
+            {
+                Assert(!PortTripR7Economy.IsDeliveryLate(limit, limit), $"Econ.ExactlyOnTime{limit}");
+                Assert(PortTripR7Economy.IsDeliveryLate(limit + 0.001, limit), $"Econ.Late{limit}");
+            }
             AssertErpExactSum(erpCo, "Econ.CoExactSum");
             AssertErpExactSum(erpMfn, "Econ.MfnExactSum");
 

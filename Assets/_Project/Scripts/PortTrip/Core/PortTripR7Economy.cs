@@ -70,6 +70,9 @@ namespace Game.PortTrip.Core
             }
         }
 
+        // Compare at the same precision serialized in R7DecisionTrace.
+        public static bool IsDeliveryLate(double seconds, double deadline) => Math.Round(seconds, 3) > deadline;
+
         public static double GetSlaDeadlineSeconds(R7MarketSnapshot market)
         {
             double mult = market != null && market.MacroEvent == R7MacroEvent.HolidayRush

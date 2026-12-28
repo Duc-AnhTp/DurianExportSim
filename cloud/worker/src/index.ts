@@ -1,4 +1,5 @@
 import {
+  R7_CONST,
   calculateAuthoritativeErp,
   createMarket,
   validateContractLegality,
@@ -130,6 +131,7 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
       service: "porttrip-cloud-erp",
       version: env.APP_VERSION || "r7-cloud-1.0",
       db: "connected",
+      baseSlaSeconds: R7_CONST.BASE_SLA_SECONDS,
       totalSessions: row?.cnt ?? 0,
       serverTimeIso: new Date().toISOString(),
     });

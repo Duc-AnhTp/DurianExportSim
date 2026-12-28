@@ -271,7 +271,8 @@ namespace Game.PortTrip.Core
         public const int OverdraftArrangementFee = 2000;
         public const int SlaLatePenaltyUsd = 9000;
 
-        public const double BaseSlaSeconds = 95.0;
+        // 108-113s measured with the articulated rig, plus room for manual parking. Rush keeps 80%.
+        public const double BaseSlaSeconds = 150.0;
         public const double HolidayRushSlaMultiplier = 0.80;
 
         public const int MinOfferUsd = 380000;

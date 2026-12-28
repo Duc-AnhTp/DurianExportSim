@@ -1793,7 +1793,7 @@ namespace Game.PortTrip.Runtime
             World.SetActiveTarget(R7HubId.None);
             if (dest == R7HubId.LandPortB) World.SetBorderOpen(true);
 
-            bool late = SlaElapsedSeconds > SlaDeadlineSeconds;
+            bool late = PortTripR7Economy.IsDeliveryLate(SlaElapsedSeconds, SlaDeadlineSeconds);
             LastErp = PortTripR7Economy.BuildErpBreakdown(
                 CurrentMarket, SignedBuyerCode, UsedBroker, SignedContract,
                 CoFtaBought, MrlLabBought, DeepFreezeBought, FxHedgeBought,
@@ -2088,8 +2088,11 @@ namespace Game.PortTrip.Runtime
         void RefreshCloudStatusLabels()
         {
             if (Cloud == null) return;
+            if (_btnStartSync != null) _btnStartSync.interactable = !Cloud.LocalOnly;
+            if (_btnSumSync != null) _btnSumSync.interactable = !Cloud.LocalOnly;
             string txt = Cloud.State switch
             {
+                R7CloudSyncState.LocalOnly => PortTripR7Loc.T("cloud_local"),
                 R7CloudSyncState.Checking => PortTripR7Loc.T("cloud_checking"),
                 R7CloudSyncState.Online => PortTripR7Loc.F("cloud_online", Cloud.TotalCloudSessions),
                 R7CloudSyncState.Syncing => PortTripR7Loc.T("cloud_syncing"),
