@@ -232,7 +232,7 @@ namespace Game.PortTrip.Core
             ["cloud_sync_btn"] = ("立即重发", "Sync Now"),
             ["cloud_idle"] = ("线上待接", "Cloud Ready"),
             ["cloud_checking"] = ("正在检查线上…", "Checking Cloud…"),
-            ["cloud_local"] = ("???? ? ???", "Local only ? No SQL"),
+            ["cloud_local"] = ("仅本地 · 无 SQL", "Local only · No SQL"),
             ["cloud_online"] = ("线上已通 ({0})", "Cloud SQL Online ({0})"),
             ["cloud_syncing"] = ("正在上传记录…", "Syncing to Cloud…"),
             ["cloud_synced"] = ("已上传线上 {0}", "Synced to Cloud {0}"),
