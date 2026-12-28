@@ -200,7 +200,8 @@ namespace Game.PortTrip.Runtime
 
             var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
             shadowGo.name = "TruckContactShadow";
-            Destroy(shadowGo.GetComponent<Collider>());
+            var shCol = shadowGo.GetComponent<Collider>();
+            if (shCol != null) { shCol.enabled = false; DestroyImmediate(shCol); }
             shadowGo.transform.SetParent(body.transform, false);
             shadowGo.transform.localPosition = new Vector3(0f, 0.08f, 0.15f);
             shadowGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
@@ -293,7 +294,8 @@ namespace Game.PortTrip.Runtime
             // Ground shadow under 20ft trailer
             var trShadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
             trShadow.name = "TrailerContactShadow";
-            Destroy(trShadow.GetComponent<Collider>());
+            var trShCol = trShadow.GetComponent<Collider>();
+            if (trShCol != null) { trShCol.enabled = false; DestroyImmediate(trShCol); }
             trShadow.transform.SetParent(_trailerRoot, false);
             trShadow.transform.localPosition = new Vector3(0f, 0.075f, 0f);
             trShadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);

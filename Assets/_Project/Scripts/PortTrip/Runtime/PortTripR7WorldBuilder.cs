@@ -298,9 +298,9 @@ namespace Game.PortTrip.Runtime
             var peakMesh = CreatePeakMesh(7);
             var peaks = new[]
             {
-                (new Vector3(222f, 0f, 150f), 34f, 48f),
-                (new Vector3(182f, 0f, 158f), 38f, 58f),
-                (new Vector3(142f, 0f, 152f), 30f, 42f),
+                (new Vector3(222f, 0f, 166f), 34f, 48f),
+                (new Vector3(182f, 0f, 172f), 38f, 58f),
+                (new Vector3(142f, 0f, 168f), 30f, 42f),
                 (new Vector3(256f, 0f, 108f), 34f, 44f),
                 (new Vector3(258f, 0f, 38f), 30f, 36f),
                 (new Vector3(256f, 0f, -45f), 34f, 34f),

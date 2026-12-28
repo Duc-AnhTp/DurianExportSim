@@ -449,20 +449,34 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.Rect(_hudQual.gameObject, new Vector2(0.30f, 0), new Vector2(0.45f, 0.48f), new Vector2(4, 2), new Vector2(-2, 0));
 
             _hudTimer = PortTripUiTheme.Label(top.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Hex("#C2410C"), TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudTimer.gameObject, new Vector2(0.45f, 0.48f), new Vector2(0.58f, 1), new Vector2(2, 0), new Vector2(-2, -2));
+            PortTripUiTheme.Rect(_hudTimer.gameObject, new Vector2(0.44f, 0.48f), new Vector2(0.55f, 1), new Vector2(2, 0), new Vector2(-2, -2));
             _hudSpeed = PortTripUiTheme.Label(top.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudSpeed.gameObject, new Vector2(0.45f, 0), new Vector2(0.58f, 0.48f), new Vector2(2, 2), new Vector2(-2, 0));
+            PortTripUiTheme.Rect(_hudSpeed.gameObject, new Vector2(0.44f, 0), new Vector2(0.55f, 0.48f), new Vector2(2, 2), new Vector2(-2, 0));
 
             var acts = new GameObject("HudActs", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             acts.transform.SetParent(top.transform, false);
-            PortTripUiTheme.Rect(acts, new Vector2(0.58f, 0.14f), new Vector2(1, 0.86f), new Vector2(0, 0), new Vector2(-8, 0));
-            var hl = acts.GetComponent<HorizontalLayoutGroup>(); hl.spacing = 4; hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = true;
+            PortTripUiTheme.Rect(acts, new Vector2(0.55f, 0.14f), new Vector2(1, 0.86f), new Vector2(0, 0), new Vector2(-8, 0));
+            var hl = acts.GetComponent<HorizontalLayoutGroup>(); hl.spacing = 4; hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
             _btnHudAuto = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnAutoDrive", "", PortTripUiTheme.Hex("#0E7490"), Color.white, 11.5f, ToggleAutoDrive);
             _btnHudSpeed = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnTimeScale", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 12f, CycleTimeScale);
             _btnHudMap = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnMap", "", PortTripUiTheme.Hex("#2563EB"), Color.white, 11.5f, ToggleMap);
             _btnHudUnstuck = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnUnstuck", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Ink, 11.5f, () => Truck.UnstuckToNearestRoad());
             _btnHudTouch = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnTouch", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 11.5f, () => { _touchVisible = !_touchVisible; _touchGroup.SetActive(_touchVisible); });
             _btnHudPause = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnPause", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 11.5f, () => SetPaused(true));
+            void SizeHudBtn(Button b, float flexW)
+            {
+                var le = b.gameObject.AddComponent<LayoutElement>();
+                le.flexibleWidth = flexW;
+                le.minWidth = 36f;
+                var txt = b.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (txt != null) { txt.enableAutoSizing = true; txt.fontSizeMin = 8.5f; txt.fontSizeMax = 12.5f; txt.enableWordWrapping = false; }
+            }
+            SizeHudBtn(_btnHudAuto, 1.85f);
+            SizeHudBtn(_btnHudSpeed, 0.72f);
+            SizeHudBtn(_btnHudMap, 1.15f);
+            SizeHudBtn(_btnHudUnstuck, 1.10f);
+            SizeHudBtn(_btnHudTouch, 0.95f);
+            SizeHudBtn(_btnHudPause, 0.95f);
 
             // Dynamic AutoDrive / Jackknife Warning Status Pill
             _hudStatusObj = PortTripUiTheme.Card(_hudOverlay.transform, "HudStatusPill", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#0284C7"), 1.8f);

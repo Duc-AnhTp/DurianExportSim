@@ -231,7 +231,7 @@ namespace Game.PortTrip.Runtime
 
             // Real continuous drive #1: HQ -> Bank -> AgroA -> Pack -> Customs -> Seaport A
             float d1Start = (float)app.SlaElapsedSeconds;
-            yield return DriveRoadPath(app, new[] { new Vector2(-95, -96.8f), new Vector2(-95, -111.2f) }, "Drive1_ToBank");
+            yield return DriveRoadPath(app, new[] { new Vector2(-84, -100), new Vector2(-86, -111.2f), new Vector2(-99, -111.2f) }, "Drive1_ToBank");
             yield return WaitForModal(() => app.IsBankOpen, 5f);
             Assert(app.IsBankOpen, "Drive1.BankAutoOpenedOnStop");
             yield return Capture("10_r7_bank_en_1280x720.png");
@@ -248,7 +248,7 @@ namespace Game.PortTrip.Runtime
             }
             Assert(app.Stage == R7Stage.DriveToAgro && app.DeepFreezeBought, "Drive1.BankConfigured");
 
-            yield return DriveRoadPath(app, new[] { new Vector2(-95, -100), new Vector2(-180, -100), new Vector2(-180, -35), new Vector2(-190.5f, -35) }, "Drive1_ToAgroA");
+            yield return DriveRoadPath(app, new[] { new Vector2(-95, -100), new Vector2(-180, -100), new Vector2(-180, -24), new Vector2(-190.5f, -27), new Vector2(-190.5f, -39) }, "Drive1_ToAgroA");
             yield return WaitForModal(() => app.IsAgroOpen, 5f);
             Assert(app.IsAgroOpen, "Drive1.AgroAAutoOpened");
             yield return Capture("11_r7_agro_ready_en_1280x720.png");
@@ -265,7 +265,7 @@ namespace Game.PortTrip.Runtime
             Assert(app.CashUsd == cashBeforeSkip && app.Truck.CurrentCargoStage == CargoStage.LoadedDurian, "Cargo.SkipPreservesStateAndCost");
             Assert(app.AgroLotBought && app.Stage == R7Stage.DriveToPacking, "Drive1.AgroABought");
 
-            yield return DriveRoadPath(app, new[] { new Vector2(-180, -35), new Vector2(-180, -10), new Vector2(-95, -10), new Vector2(-24.5f, -10), new Vector2(-24.5f, -20.5f) }, "Drive1_ToPack");
+            yield return DriveRoadPath(app, new[] { new Vector2(-180, -35), new Vector2(-180, -10), new Vector2(-95, -10), new Vector2(-34, -10), new Vector2(-33, -20.5f), new Vector2(-21, -20.5f) }, "Drive1_ToPack");
             yield return WaitForModal(() => app.IsPackOpen, 5f);
             Assert(app.IsPackOpen, "Drive1.PackAutoOpened");
             yield return Capture("12_r7_pack_en_1280x720.png");
@@ -281,7 +281,7 @@ namespace Game.PortTrip.Runtime
             yield return Capture("after-autodrive-sealed-driving.png");
             Assert(app.PackingDone && app.Stage == R7Stage.DriveToCustoms, "Drive1.PackDone");
 
-            yield return DriveRoadPath(app, new[] { new Vector2(-24.5f, -10), new Vector2(0, -10), new Vector2(0, 55), new Vector2(23.0f, 55), new Vector2(23.0f, 65.5f) }, "Drive1_ToCustoms");
+            yield return DriveRoadPath(app, new[] { new Vector2(-15, -10), new Vector2(0, -10), new Vector2(0, 55), new Vector2(14, 55), new Vector2(14, 65.5f), new Vector2(27, 65.5f) }, "Drive1_ToCustoms");
             yield return WaitForModal(() => app.IsCustomsOpen, 5f);
             Assert(app.IsCustomsOpen, "Drive1.CustomsAutoOpened");
             yield return Capture("13_r7_customs_co_en_1280x720.png");
@@ -329,12 +329,12 @@ namespace Game.PortTrip.Runtime
             app.SubmitNegotiationOffer();
             yield return WaitFrames(3);
             float d2Start = (float)app.SlaElapsedSeconds;
-            yield return DriveRoadPath(app, new[] { new Vector2(-95, -96.8f), new Vector2(-95, -111.2f) }, "Drive2_ToBank");
+            yield return DriveRoadPath(app, new[] { new Vector2(-84, -100), new Vector2(-86, -111.2f), new Vector2(-99, -111.2f) }, "Drive2_ToBank");
             yield return WaitForModal(() => app.IsBankOpen, 5f);
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke(); // Intentionally skip loan & deep-freeze!
             yield return WaitFrames(3);
             if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
-            yield return DriveRoadPath(app, new[] { new Vector2(-95, -100), new Vector2(-180, -100), new Vector2(-180, -35), new Vector2(-190.5f, -35) }, "Drive2_ToAgroA");
+            yield return DriveRoadPath(app, new[] { new Vector2(-95, -100), new Vector2(-180, -100), new Vector2(-180, -24), new Vector2(-190.5f, -27), new Vector2(-190.5f, -39) }, "Drive2_ToAgroA");
             yield return WaitForModal(() => app.IsAgroOpen, 5f);
             yield return Capture("18_r7_agro_shortfall_zh_1280x720.png");
             GameObject.Find("BtnAgroBuy")?.GetComponent<Button>()?.onClick.Invoke(); // Forces Emergency Overdraft!
@@ -343,14 +343,14 @@ namespace Game.PortTrip.Runtime
             app.Truck.SkipCargoAnimation();
             Assert(app.OverdraftPrincipalUsd > 0, "Drive2.EmergencyOverdraftTriggered");
 
-            yield return DriveRoadPath(app, new[] { new Vector2(-180, -35), new Vector2(-180, -10), new Vector2(-95, -10), new Vector2(-24.5f, -10), new Vector2(-24.5f, -20.5f) }, "Drive2_ToPack");
+            yield return DriveRoadPath(app, new[] { new Vector2(-180, -35), new Vector2(-180, -10), new Vector2(-95, -10), new Vector2(-34, -10), new Vector2(-33, -20.5f), new Vector2(-21, -20.5f) }, "Drive2_ToPack");
             yield return WaitForModal(() => app.IsPackOpen, 5f);
             GameObject.Find("BtnPackDone")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(3);
             if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
             app.Truck.SkipCargoAnimation();
 
-            yield return DriveRoadPath(app, new[] { new Vector2(-24.5f, -10), new Vector2(0, -10), new Vector2(0, 55), new Vector2(23.0f, 55), new Vector2(23.0f, 65.5f) }, "Drive2_ToCustoms");
+            yield return DriveRoadPath(app, new[] { new Vector2(-15, -10), new Vector2(0, -10), new Vector2(0, 55), new Vector2(14, 55), new Vector2(14, 65.5f), new Vector2(27, 65.5f) }, "Drive2_ToCustoms");
             yield return WaitForModal(() => app.IsCustomsOpen, 5f);
             GameObject.Find("BtnSkipCO")?.GetComponent<Button>()?.onClick.Invoke(); // Skip C/O -> MFN 12%!
             yield return WaitFrames(4);
@@ -568,10 +568,21 @@ namespace Game.PortTrip.Runtime
         IEnumerator DriveRoadPath(PortTripR7App app, Vector2[] waypoints, string legName)
         {
             float elapsed = 0f;
+            float wallElapsed = 0f;
             int wi = 0;
+            bool openedTargetModal = false;
             app.Truck.UseExternalOverride = true;
-            while (wi < waypoints.Length && elapsed < 45f)
+            app.Truck.ExternalOverrideIsAutoDrive = false;
+            while (wi < waypoints.Length && elapsed < 45f && wallElapsed < 55f)
             {
+                wallElapsed += Time.unscaledDeltaTime;
+                // Stop immediately if destination station modal/delivery already triggered!
+                if (app.IsBankOpen || app.IsAgroOpen || app.IsPackOpen || app.IsCustomsOpen || app.IsDeliverBannerOpen || app.IsSummaryOpen)
+                {
+                    openedTargetModal = true;
+                    break;
+                }
+                if (app.IsBlockedOpen) break;
                 if (Time.timeScale == 0f || app.IsEventOpen) { app.Truck.OverrideThrottle = 0f; app.Truck.OverrideSteer = 0f; yield return null; continue; }
                 Vector3 pos = app.Truck.transform.position;
                 Vector2 wp = waypoints[wi];
@@ -594,17 +605,20 @@ namespace Game.PortTrip.Runtime
             app.Truck.OverrideThrottle = 0f;
             app.Truck.OverrideSteer = 0f;
             app.Truck.OverrideBrake = true;
-            // Hold brake briefly inside loading bay so truck settles below stop-only speed threshold!
+            // Hold brake briefly inside loading bay so truck + 20ft trailer settle below stop-only threshold!
             float settle = 0f;
-            while (app.Truck.CurrentSpeed > 0.4f && settle < 2.2f)
+            float settleWall = 0f;
+            while (!openedTargetModal && app.Truck.CurrentSpeed > 0.4f && settle < 2.2f && settleWall < 3.0f)
             {
                 settle += Time.deltaTime;
+                settleWall += Time.unscaledDeltaTime;
                 yield return null;
             }
             app.Truck.OverrideBrake = false;
             app.Truck.UseExternalOverride = false;
-            _logs.Add($"METRIC: {legName} arrived_all={wi == waypoints.Length} time={elapsed:0.0}s");
-            Assert(wi == waypoints.Length, legName + ".ArrivedContinuous");
+            bool arrived = openedTargetModal || wi == waypoints.Length;
+            _logs.Add($"METRIC: {legName} arrived_all={arrived} modal_opened={openedTargetModal} time={elapsed:0.0}s wall={wallElapsed:0.0}s");
+            Assert(arrived, legName + ".ArrivedContinuous");
         }
 
         IEnumerator WaitForModal(Func<bool> cond, float timeout)
