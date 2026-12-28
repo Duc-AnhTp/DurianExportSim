@@ -44,12 +44,14 @@ namespace Game.PortTrip.Runtime
         GameObject _toastObj;
         TextMeshProUGUI _toastText;
         float _toastTimer;
+        string _toastKey;
+        object[] _toastArgs;
 
         // Start screen refs
         TextMeshProUGUI _startTitle, _startSub, _startUnit, _startRoute, _startCtrlHint, _scenarioLabel;
         TextMeshProUGUI _cardATitle, _cardABadge, _cardAMetrics, _cardAHistNote;
         TextMeshProUGUI _cardBTitle, _cardBBadge, _cardBMetrics, _cardBHistNote;
-        Button _btnD30, _btnD60, _btnSignA, _btnSignB, _btnStartHist, _btnStartExit, _btnZhGlobal, _btnViGlobal;
+        Button _btnModeAuto, _btnD30, _btnD60, _btnSignA, _btnSignB, _btnStartHist, _btnStartExit, _btnZhGlobal, _btnViGlobal;
 
         // HUD refs
         TextMeshProUGUI _hudContract, _hudTimer, _hudNext, _hudStats, _hudSpeed;
@@ -78,9 +80,15 @@ namespace Game.PortTrip.Runtime
         RectTransform _histContent;
         Button _btnHistBack, _btnHistClear;
 
+        PaymentMode _selectedMode = PaymentMode.UncertainPlay; // Mặc định: tự chơi chưa rõ ngày thu!
         PaymentScenario _selectedScenario = PaymentScenario.OnTimeDay30;
+        readonly System.Random _paymentRng = new System.Random();
         bool _fromHistoryPreview;
         bool _truckPausedFlag;
+        int _lastSignFrame = -10;
+        public PaymentMode SelectedMode => _selectedMode;
+        public string ActiveToastText => (_toastObj != null && _toastObj.activeSelf && _toastText != null) ? _toastText.text : "";
+        public int SignClickCount { get; private set; }
 
         void Awake()
         {
@@ -108,7 +116,7 @@ namespace Game.PortTrip.Runtime
             Truck.OnUnstuckUsed += () =>
             {
                 Audio.Play(PortSfx.Unstuck, 0.7f);
-                ShowToast(PortTripLoc.T("toast_unstuck"), PortTripUiTheme.Teal, 2.2f);
+                ShowToastKey("toast_unstuck", PortTripUiTheme.Teal, 2.2f);
             };
 
             // Setup Camera
@@ -186,17 +194,20 @@ namespace Game.PortTrip.Runtime
             _startUnit = PortTripUiTheme.Label(card.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.GoldDark, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Rect(_startUnit.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -114), new Vector2(-24, -88));
 
-            // Payment Scenario Bar (deterministic demo toggle for Day 30 vs Day 60!)
+            // Payment Mode Bar: Default Uncertain (70/30 roll at signing), Demo 30 days, Demo 60 days!
             var scenBar = PortTripUiTheme.Card(card.transform, "ScenarioBar", PortTripUiTheme.CreamCard, PortTripUiTheme.BorderSoft, 1.5f);
             PortTripUiTheme.Rect(scenBar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -162), new Vector2(-28, -118));
-            _scenarioLabel = PortTripUiTheme.Label(scenBar.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_scenarioLabel.gameObject, new Vector2(0, 0), new Vector2(0.46f, 1), new Vector2(16, 0), new Vector2(-6, 0));
+            _scenarioLabel = PortTripUiTheme.Label(scenBar.transform, _font, "", 14.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_scenarioLabel.gameObject, new Vector2(0, 0), new Vector2(0.19f, 1), new Vector2(14, 0), new Vector2(-4, 0));
 
-            _btnD30 = PortTripUiTheme.MakeButton(scenBar.transform, _font, "BtnScenarioD30", "", PortTripUiTheme.Emerald, Color.white, 15f, () => SelectScenario(PaymentScenario.OnTimeDay30));
-            PortTripUiTheme.Rect(_btnD30.gameObject, new Vector2(0.47f, 0.14f), new Vector2(0.73f, 0.86f), Vector2.zero, Vector2.zero);
+            _btnModeAuto = PortTripUiTheme.MakeButton(scenBar.transform, _font, "BtnModeAuto", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 14f, () => SelectPaymentMode(PaymentMode.UncertainPlay));
+            PortTripUiTheme.Rect(_btnModeAuto.gameObject, new Vector2(0.19f, 0.14f), new Vector2(0.51f, 0.86f), new Vector2(2, 0), new Vector2(-4, 0));
 
-            _btnD60 = PortTripUiTheme.MakeButton(scenBar.transform, _font, "BtnScenarioD60", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 15f, () => SelectScenario(PaymentScenario.LateDay60));
-            PortTripUiTheme.Rect(_btnD60.gameObject, new Vector2(0.74f, 0.14f), new Vector2(0.99f, 0.86f), Vector2.zero, Vector2.zero);
+            _btnD30 = PortTripUiTheme.MakeButton(scenBar.transform, _font, "BtnScenarioD30", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => SelectPaymentMode(PaymentMode.DemoDay30));
+            PortTripUiTheme.Rect(_btnD30.gameObject, new Vector2(0.51f, 0.14f), new Vector2(0.75f, 0.86f), new Vector2(2, 0), new Vector2(-4, 0));
+
+            _btnD60 = PortTripUiTheme.MakeButton(scenBar.transform, _font, "BtnScenarioD60", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => SelectPaymentMode(PaymentMode.DemoDay60));
+            PortTripUiTheme.Rect(_btnD60.gameObject, new Vector2(0.75f, 0.14f), new Vector2(0.99f, 0.86f), new Vector2(2, 0), new Vector2(-2, 0));
 
             // Side-by-side Contract Cards A & B
             var cardA = PortTripUiTheme.Card(card.transform, "ContractCardA", PortTripUiTheme.CreamCard, PortTripUiTheme.HighlightA, 2.5f);
@@ -209,7 +220,7 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.Rect(_cardAMetrics.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 92), new Vector2(-18, -48));
             _cardAHistNote = PortTripUiTheme.Label(cardA.transform, _font, "", 12.5f, FontStyles.Italic, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
             PortTripUiTheme.Rect(_cardAHistNote.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 66), new Vector2(-18, 90));
-            _btnSignA = PortTripUiTheme.MakeButton(cardA.transform, _font, "BtnSignA", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 19f, () => StartTrip(ContractId.A));
+            _btnSignA = PortTripUiTheme.MakeButton(cardA.transform, _font, "BtnSignA", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 19f, () => OnSignButtonClicked(ContractId.A));
             PortTripUiTheme.Rect(_btnSignA.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 14), new Vector2(-18, 62));
 
             var cardB = PortTripUiTheme.Card(card.transform, "ContractCardB", PortTripUiTheme.EmeraldTint, PortTripUiTheme.HighlightB, 2.5f);
@@ -222,7 +233,7 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.Rect(_cardBMetrics.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 92), new Vector2(-18, -48));
             _cardBHistNote = PortTripUiTheme.Label(cardB.transform, _font, "", 12.5f, FontStyles.Italic, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
             PortTripUiTheme.Rect(_cardBHistNote.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 66), new Vector2(-18, 90));
-            _btnSignB = PortTripUiTheme.MakeButton(cardB.transform, _font, "BtnSignB", "", PortTripUiTheme.Emerald, Color.white, 19f, () => StartTrip(ContractId.B));
+            _btnSignB = PortTripUiTheme.MakeButton(cardB.transform, _font, "BtnSignB", "", PortTripUiTheme.Emerald, Color.white, 19f, () => OnSignButtonClicked(ContractId.B));
             PortTripUiTheme.Rect(_btnSignB.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(18, 14), new Vector2(-18, 62));
 
             // Footer: route preview, controls hint, History + Exit buttons
@@ -531,16 +542,30 @@ namespace Game.PortTrip.Runtime
             Audio?.Play(PortSfx.Switch, 0.7f);
             RefreshAllStrings();
             World?.RefreshSignLabels();
+            // Re-translate any active toast banner immediately (fixes ZH->VI and VI->ZH stale toast bug!)
+            if (_toastObj != null && _toastObj.activeSelf && !string.IsNullOrEmpty(_toastKey))
+            {
+                string refreshed = _toastArgs != null ? PortTripLoc.F(_toastKey, _toastArgs) : PortTripLoc.T(_toastKey);
+                _toastText.text = refreshed;
+                LastToastText = refreshed;
+            }
             if (IsSummaryOpen) RenderSummary(LastComparison, LastSessionCode, _fromHistoryPreview);
             if (IsHistoryOpen) PopulateHistory();
         }
 
-        public void SelectScenario(PaymentScenario scen)
+        public void SelectPaymentMode(PaymentMode mode)
         {
-            _selectedScenario = scen;
-            TripState.SetScenario(scen);
+            _selectedMode = mode;
+            if (mode == PaymentMode.DemoDay30) _selectedScenario = PaymentScenario.OnTimeDay30;
+            else if (mode == PaymentMode.DemoDay60) _selectedScenario = PaymentScenario.LateDay60;
+            TripState.SetMode(mode);
             Audio?.Play(PortSfx.Switch, 0.7f);
             RefreshStartCards();
+        }
+
+        public void SelectScenario(PaymentScenario scen)
+        {
+            SelectPaymentMode(scen == PaymentScenario.LateDay60 ? PaymentMode.DemoDay60 : PaymentMode.DemoDay30);
         }
 
         public void ShowStartScreen()
@@ -566,12 +591,38 @@ namespace Game.PortTrip.Runtime
             SelectControl(_btnSignA);
         }
 
+        void OnSignButtonClicked(ContractId contract)
+        {
+            // Debounce double-click / double-Enter so signing never fires twice or re-rolls!
+            if (!IsStartOpen || IsConfirmOpen || IsHistoryOpen || Time.frameCount == _lastSignFrame) return;
+            _lastSignFrame = Time.frameCount;
+            SignClickCount++;
+            StartTrip(contract);
+        }
+
         public void StartTrip(ContractId contract)
+        {
+            // Resolve payment scenario ONCE at signing for Contract A (B always settles Day 0, no roll).
+            PaymentScenario resolved = contract == ContractId.B
+                ? PaymentScenario.OnTimeDay30
+                : PortTripCalculator.ResolveScenarioForMode(_selectedMode, _paymentRng.Next(0, 100));
+            _selectedScenario = resolved;
+            BeginTripWithScenario(contract, _selectedMode, resolved);
+        }
+
+        public void StartTripWithScenario(ContractId contract, PaymentMode mode, PaymentScenario resolvedScenario)
+        {
+            _selectedMode = mode;
+            _selectedScenario = resolvedScenario;
+            BeginTripWithScenario(contract, mode, resolvedScenario);
+        }
+
+        void BeginTripWithScenario(ContractId contract, PaymentMode mode, PaymentScenario resolvedScenario)
         {
             Audio?.Play(PortSfx.Click, 0.9f);
             Time.timeScale = 1f;
             _truckPausedFlag = false;
-            TripState.StartTrip(contract, _selectedScenario, PortTripConstants.DeadlineSeconds);
+            TripState.StartTrip(contract, mode, resolvedScenario, PortTripConstants.DeadlineSeconds);
 
             Truck.ResetTruck();
             Truck.IsPaused = false;
@@ -589,12 +640,15 @@ namespace Game.PortTrip.Runtime
             _historyOverlay.SetActive(false);
             _touchGroup.SetActive(IsTouchControlsVisible);
             RefreshHud();
-            ShowToast(PortTripLoc.T("step_warehouse"), PortTripUiTheme.Emerald, 2.8f);
+            ShowToastKey("step_warehouse", PortTripUiTheme.Emerald, 2.8f);
         }
 
+        /// <summary>
+        /// Chạy lại cùng chuyến: GIỮ NGUYÊN ngày thanh toán đã ấn định lúc ký (không rút lại RNG)!
+        /// </summary>
         public void RestartTrip()
         {
-            StartTrip(TripState.ChosenContract);
+            BeginTripWithScenario(TripState.ChosenContract, TripState.Mode, TripState.Scenario);
         }
 
         public void ReturnToSelect()
@@ -693,7 +747,7 @@ namespace Game.PortTrip.Runtime
                     Truck.SetCargoStage(CargoStage.LoadedDurian);
                     World.SetActiveDestination(CheckpointId.Quarantine);
                     Audio?.Play(PortSfx.Checkpoint, 0.9f);
-                    ShowToast(PortTripLoc.T("toast_loaded"), PortTripUiTheme.Gold, 3.2f);
+                    ShowToastKey("toast_loaded", PortTripUiTheme.Gold, 3.2f);
                     RefreshHud();
                     break;
 
@@ -702,7 +756,7 @@ namespace Game.PortTrip.Runtime
                     World.SetQuarantineOpen(true);
                     World.SetActiveDestination(CheckpointId.Port);
                     Audio?.Play(PortSfx.Checkpoint, 0.95f);
-                    ShowToast(PortTripLoc.T("toast_sealed"), PortTripUiTheme.Teal, 3.2f);
+                    ShowToastKey("toast_sealed", PortTripUiTheme.Teal, 3.2f);
                     RefreshHud();
                     break;
 
@@ -713,7 +767,7 @@ namespace Game.PortTrip.Runtime
                 case CheckpointResult.WrongOrder:
                     Audio?.Play(PortSfx.Warn, 0.85f);
                     string msgKey = !TripState.WarehouseDone ? "toast_need_warehouse" : "toast_need_quarantine";
-                    ShowToast(PortTripLoc.T(msgKey), PortTripUiTheme.Crimson, 3.0f);
+                    ShowToastKey(msgKey, PortTripUiTheme.Crimson, 3.0f);
                     RefreshHud();
                     break;
             }
@@ -726,7 +780,7 @@ namespace Game.PortTrip.Runtime
                 Truck.FlashCollision();
                 CamCtrl.TriggerShake(0.45f, 0.24f);
                 Audio?.Play(PortSfx.Collision, 0.75f);
-                ShowToast(PortTripLoc.F("toast_collision", PortTripConstants.CollisionTimePenaltySeconds), PortTripUiTheme.Crimson, 2.0f);
+                ShowToastKey("toast_collision", PortTripUiTheme.Crimson, 2.0f, PortTripConstants.CollisionTimePenaltySeconds);
                 RefreshHud();
             }
         }
@@ -760,11 +814,16 @@ namespace Game.PortTrip.Runtime
         void HideToast()
         {
             _toastTimer = 0f;
+            _toastKey = null;
+            _toastArgs = null;
             if (_toastObj != null) _toastObj.SetActive(false);
         }
 
-        void ShowToast(string msg, Color borderCol, float duration)
+        void ShowToastKey(string key, Color borderCol, float duration, params object[] args)
         {
+            _toastKey = key;
+            _toastArgs = (args != null && args.Length > 0) ? args : null;
+            string msg = _toastArgs != null ? PortTripLoc.F(key, _toastArgs) : PortTripLoc.T(key);
             LastToastText = msg;
             _toastText.text = msg;
             var img = _toastObj.GetComponent<Image>();
@@ -821,6 +880,7 @@ namespace Game.PortTrip.Runtime
             _startRoute.text = PortTripLoc.T("route_preview");
             _startCtrlHint.text = PortTripLoc.T("controls_hint");
             _scenarioLabel.text = PortTripLoc.T("scenario_label");
+            PortTripUiTheme.SetBtnText(_btnModeAuto, PortTripLoc.T("mode_auto"));
             PortTripUiTheme.SetBtnText(_btnD30, PortTripLoc.T("scenario_d30"));
             PortTripUiTheme.SetBtnText(_btnD60, PortTripLoc.T("scenario_d60"));
             PortTripUiTheme.SetBtnText(_btnSignA, PortTripLoc.T("btn_sign_a"));
@@ -865,24 +925,32 @@ namespace Game.PortTrip.Runtime
 
         void RefreshStartCards()
         {
-            bool d30 = _selectedScenario == PaymentScenario.OnTimeDay30;
-            _btnD30.GetComponent<Image>().color = d30 ? PortTripUiTheme.Emerald : PortTripUiTheme.CreamDeep;
-            _btnD30.GetComponentInChildren<TextMeshProUGUI>().color = d30 ? Color.white : PortTripUiTheme.Ink;
-            _btnD60.GetComponent<Image>().color = !d30 ? PortTripUiTheme.Crimson : PortTripUiTheme.CreamDeep;
-            _btnD60.GetComponentInChildren<TextMeshProUGUI>().color = !d30 ? Color.white : PortTripUiTheme.Ink;
+            bool isAuto = _selectedMode == PaymentMode.UncertainPlay;
+            bool isD30 = _selectedMode == PaymentMode.DemoDay30;
+            bool isD60 = _selectedMode == PaymentMode.DemoDay60;
 
-            int profitA = d30 ? 105 : 95;
+            _btnModeAuto.GetComponent<Image>().color = isAuto ? PortTripUiTheme.Gold : PortTripUiTheme.CreamDeep;
+            _btnModeAuto.GetComponentInChildren<TextMeshProUGUI>().color = PortTripUiTheme.Ink;
+            _btnD30.GetComponent<Image>().color = isD30 ? PortTripUiTheme.Emerald : PortTripUiTheme.CreamDeep;
+            _btnD30.GetComponentInChildren<TextMeshProUGUI>().color = isD30 ? Color.white : PortTripUiTheme.Ink;
+            _btnD60.GetComponent<Image>().color = isD60 ? PortTripUiTheme.Crimson : PortTripUiTheme.CreamDeep;
+            _btnD60.GetComponentInChildren<TextMeshProUGUI>().color = isD60 ? Color.white : PortTripUiTheme.Ink;
+
+            string termA = isAuto ? PortTripLoc.T("term_a_auto") : PortTripLoc.T(isD30 ? "term_a_d30" : "term_a_d60");
+            string profitA = isAuto ? PortTripLoc.T("profit_a_auto") : (isD30 ? "105" : "95");
+            string discA = isAuto ? PortTripLoc.T("hist_auto_disclaimer") : PortTripLoc.T("history_disclaimer");
+
             _cardATitle.text = PortTripLoc.T("contract_a_title");
             _cardABadge.text = PortTripLoc.T("contract_a_badge");
             _cardAMetrics.text =
                 $"{PortTripLoc.T("row_price")}: <b>1015</b>\n" +
-                $"{PortTripLoc.T("row_term")}: <b>{PortTripLoc.T(d30 ? "term_a_d30" : "term_a_d60")}</b>\n" +
+                $"{PortTripLoc.T("row_term")}: <b>{termA}</b>\n" +
                 $"{PortTripLoc.T("row_cost")}: <b>900</b>\n" +
                 $"{PortTripLoc.T("row_cash_day0")}: <b>−900</b>\n" +
                 $"{PortTripLoc.T("row_cap_fee")}: <b>{PortTripLoc.T("cap_a_rule")}</b>\n" +
                 $"{PortTripLoc.T("row_est_profit")}: <b>{profitA}</b>\n" +
                 $"{PortTripLoc.T("row_history")}: {PortTripLoc.T("hist_a_val")}";
-            _cardAHistNote.text = $"※ {PortTripLoc.T("history_disclaimer")}";
+            _cardAHistNote.text = $"※ {discA}";
 
             _cardBTitle.text = PortTripLoc.T("contract_b_title");
             _cardBBadge.text = PortTripLoc.T("contract_b_badge");
@@ -928,9 +996,21 @@ namespace Game.PortTrip.Runtime
 
         public void RenderSummary(TripComparison comp, string sessionCode, bool fromHistory)
         {
+            _sumTitle.fontSize = 21f;
             _sumTitle.text = PortTripLoc.T("sum_title");
+            string modeTag = "";
+            if (!fromHistory && comp.ChosenContract == ContractId.A)
+            {
+                string shortD = comp.ActiveScenario == PaymentScenario.LateDay60
+                    ? (PortTripLoc.Current == LangCode.VI ? "Ngày 60" : "第60天")
+                    : (PortTripLoc.Current == LangCode.VI ? "Ngày 30" : "第30天");
+                modeTag = TripState.Mode == PaymentMode.UncertainPlay
+                    ? (PortTripLoc.Current == LangCode.VI ? $" [Tự chơi · {shortD}]" : $" [自玩·{shortD}]")
+                    : (PortTripLoc.Current == LangCode.VI ? $" [Demo · {shortD}]" : $" [演示·{shortD}]");
+            }
             _sumSession.text = PortTripLoc.F("sum_session", string.IsNullOrEmpty(sessionCode) ? "-" : sessionCode);
-            _sumScore.text = $"{PortTripLoc.T("sum_score_label")}:  <b>{comp.Score}</b>";
+            _sumScore.fontSize = 18.5f;
+            _sumScore.text = $"{PortTripLoc.T("sum_score_label")}{modeTag}:  <b>{comp.Score}</b>";
 
             if (comp.DrivingLate)
             {

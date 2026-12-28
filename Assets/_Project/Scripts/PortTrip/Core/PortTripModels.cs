@@ -14,6 +14,13 @@ namespace Game.PortTrip.Core
         LateDay60 = 1    // Hợp đồng A thanh toán trễ hạn ngày 60
     }
 
+    public enum PaymentMode
+    {
+        UncertainPlay = 0, // Mặc định: tự chơi, chưa biết trước ngày khách A trả (70% N30 / 30% N60 khi ký)
+        DemoDay30 = 1,     // Demo cố định: A trả đúng hạn ngày 30
+        DemoDay60 = 2      // Demo cố định: A trả trễ hạn ngày 60
+    }
+
     public enum CheckpointId
     {
         None = 0,

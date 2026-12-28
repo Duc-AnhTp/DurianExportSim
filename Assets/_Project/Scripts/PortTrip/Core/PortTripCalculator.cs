@@ -3,6 +3,27 @@ namespace Game.PortTrip.Core
     public static class PortTripCalculator
     {
         /// <summary>
+        /// Mô hình học tập tách biệt cho chế độ Tự chơi (chỉ rút khi ký Hợp đồng A):
+        /// roll 0..69 (70%) -> Đúng hạn Ngày 30; roll 70..99 (30%) -> Trễ hạn Ngày 60.
+        /// Không dùng RNG của bản 12 tháng.
+        /// </summary>
+        public static PaymentScenario ResolvePaymentRoll(int roll0To99)
+        {
+            int r = ((roll0To99 % 100) + 100) % 100;
+            return r < 70 ? PaymentScenario.OnTimeDay30 : PaymentScenario.LateDay60;
+        }
+
+        public static PaymentScenario ResolveScenarioForMode(PaymentMode mode, int roll0To99)
+        {
+            switch (mode)
+            {
+                case PaymentMode.DemoDay30: return PaymentScenario.OnTimeDay30;
+                case PaymentMode.DemoDay60: return PaymentScenario.LateDay60;
+                default: return ResolvePaymentRoll(roll0To99);
+            }
+        }
+
+        /// <summary>
         /// Đúng sát hạn (elapsed == deadline) KHÔNG bị phạt. Chỉ phạt đúng 1 lần khi elapsed > deadline.
         /// </summary>
         public static bool IsDrivingLate(double elapsedSeconds, double deadlineSeconds = PortTripConstants.DeadlineSeconds)

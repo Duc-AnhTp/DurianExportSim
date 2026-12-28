@@ -1,43 +1,42 @@
 ================================================================
-MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe)
-黄金季跨境 · 港口货运（离线 Windows x64 版）
+MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe - r3)
+黄金季跨境 · 港口货运（离线 Windows x64 版 - r3）
 ================================================================
 
-1. KHỞI CHẠY / 启动方式
+1. KHỞI CHẠY & THOÁT AN TOÀN / 启动与安全退出
 - Giải nén toàn bộ thư mục ZIP ra ổ đĩa (không chạy trực tiếp trong file nén).
-- Nhấp đúp `MuaVang.exe` (hoàn toàn ngoại tuyến, không cần mạng, không cần cài thêm phần mềm).
-- Mặc định ngôn ngữ: Tiếng Trung giản thể (中文). Bấm nút `VI` ở góc trên bên phải để chuyển sang Tiếng Việt bất kỳ lúc nào.
-- 将整个压缩包解压到文件夹后，双击运行 `MuaVang.exe`（完全离线，无需联网或安装其他软件）。
-- 默认界面为简体中文，点击右上角 `VI` 可随时切换为越南语。
+- Nhấp đúp `MuaVang.exe` (ngoại tuyến 100%, không cần mạng, không cài thêm phần mềm).
+- Ngôn ngữ mặc định: Tiếng Trung giản thể (`中文`). Bấm `VI` góc trên phải để đổi sang Tiếng Việt (mọi thông báo đang hiện cũng tự đổi ngôn ngữ ngay lập tức).
+- Cách thoát game:
+  · Trên màn Chọn hợp đồng hoặc màn Tổng kết: bấm nút `Thoát game` / `退出游戏` → hộp thoại xác nhận hiện lên (mặc định chọn `Hủy` / `取消`) → bấm `Xác nhận` / `确认` để thoát hẳn `MuaVang.exe`.
+  · Khi đang lái xe: nhấn `Esc` (hoặc nút `Tạm dừng` / `暂停`) để đóng băng đồng hồ → bấm `Thoát game` / `退出游戏` → `Xác nhận` / `确认`.
+- 将整个压缩包解压后双击 `MuaVang.exe`（完全离线，无需联网或安装其他软件）。
+- 默认简体中文，点击右上角 `VI` 可随时切换为越南语（当前提示也会立即切换语言）。
+- 退出方法：点击 `退出游戏`（游戏中先按 `Esc` 或 `暂停`）→ 弹窗默认选中 `取消` → 点击 `确认` 即可安全退出 `MuaVang.exe`。
 
-2. LUẬT CHƠI & SỐ LIỆU KINH TẾ / 规则与数据（单位：百万越南盾 / triệu VND）
-- Vốn lô hàng (货批成本): 900
-- Hợp đồng A (合同 A · 赊销账期): Giá bán 1015, thu tiền ở Ngày 30 hoặc trễ Ngày 60; phí vốn 10 cho mỗi 30 ngày chờ (Ngày 30 = 10, Ngày 60 = 20).
-  · Lái xe đúng hạn (准时送达): tiền mặt Ngày 0 = −900 (khoản phải thu 1015), lãi cuối = 105 (thu Ngày 30) hoặc 95 (thu Ngày 60).
-- Hợp đồng B (合同 B · 现金即付): Giá bán 1000, nhận tiền ngay Ngày 0; phí vốn = 0.
-  · Lái xe đúng hạn (准时送达): tiền mặt Ngày 0 = +100, lãi cuối = 100.
-- Hạn lái xe (限时): 90 giây. Quá hạn phạt 5 đúng MỘT lần (đúng sát 90.0s không phạt):
-  · Lãi cuối khi trễ xe → A(30)=100, A(60)=90, B=95.
-- Va chạm vật lý 3D (碰撞): có nảy/mất tốc độ và mất thời gian (chống tính lặp khi tì tường); KHÔNG phạt tiền thêm do va chạm.
-- Lộ trình (路线): ① Kho nhận hàng (仓库装货) → ② Kiểm dịch (检疫盖章) → ③ Cảng giao (港口交付). Không được bỏ qua trạm.
+2. BA CHẾ ĐỘ THU TIỀN CỦA HỢP ĐỒNG A / 三种回款模式
+- **Tự chơi · chưa rõ ngày thu (`自玩 · 回款未知`) — MẶC ĐỊNH**:
+  · Trước khi ký, khách A cam kết trả sau 30 ngày nhưng có rủi ro trễ thêm 30 ngày (tới ngày 60). Màn hình chỉ hiển thị cả hai mức lãi giả định `105` (ngày 30) / `95` (ngày 60) và lịch sử tham khảo `7/10` — **không hé lộ trước kết quả**.
+  · Khi bấm ký Hợp đồng A, hệ thống rút một lần duy nhất theo mô hình học tập (khoảng 70% đúng Ngày 30, 30% trễ Ngày 60; lịch sử không bảo đảm kết quả).
+  · Kết quả ngày trả thật chỉ hiện khi giao hàng tại Cảng (màn Tổng kết). Bấm `Chơi lại ngay` trên cùng chuyến sẽ **giữ nguyên ngày thanh toán đã rút** để so tác động lái đúng giờ vs trễ giờ; quay về Chọn hợp đồng và ký mới sẽ rút lượt mới.
+- **Demo 30 ngày (`演示 · 30天`)**: cố định khách A trả đúng hạn Ngày 30 (giảng viên thuyết trình).
+- **Demo 60 ngày (`演示 · 60天`)**: cố định khách A trả trễ hạn Ngày 60 (minh họa đảo thứ tự A và B).
+- **Hợp đồng B** luôn trả ngay Ngày 0 (`+100` nếu lái đúng giờ), không quay số.
 
-3. ĐIỀU KHIỂN / 操作说明
-- Bàn phím (键盘):
-  · W / ↑ : Tiến / 加油
-  · S / ↓ : Lùi / 倒车
-  · A / D hoặc ← / → : Rẽ trái / phải / 转向
-  · Space : Phanh / 刹车
-  · R : Thoát kẹt về giữa làn gần nhất / 脱困回车道
-  · Esc : Tạm dừng (đồng hồ đóng băng, không cộng trễ) / 暂停（计时冻结）
-  · Enter / Tab : Điều hướng nút / 确认与切换
-- Cảm ứng đa điểm Windows (多点触控):
-  · Bấm nút lớn ở hai góc dưới màn hình (`◀`/`▶`, `LÙI`/`GA`).
-  · Có thể ẩn/hiện qua nút `Cảm ứng` / `触控` trên thanh trên cùng.
+3. VÍ DỤ CÁCH CHƠI & SỐ LIỆU (đơn vị: triệu VND / 百万越南盾)
+- Vốn lô hàng: `900`. Hạn giao xe: `90 giây` (quá hạn phạt `5` đúng 1 lần; đúng sát `90.0s` không phạt).
+- Lộ trình: ① Kho nhận hàng (chất sầu riêng) → ② Kiểm dịch (niêm phong) → ③ Cảng giao (chốt kết quả & mở bảng so sánh).
+- Ví dụ 1 (lái đúng giờ 60s, chọn A ở chế độ Tự chơi):
+  · Ngày 0: tiền ròng `−900`, treo khoản phải thu `1015`.
+  · Nếu khách trả Ngày 30: trừ phí vốn `10` → lãi cuối **`105`** (> B `100`).
+  · Nếu khách trễ Ngày 60: trừ phí vốn `20` → lãi cuối **`95`** (< B `100`, đảo thứ tự!).
+- Ví dụ 2 (lái quá hạn 92s): mỗi phương án bị trừ phạt trễ xe `5` đúng một lần ở Ngày 0 → `A(30)=100`, `A(60)=90`, `B=95` (tiền mặt giao N0 sau phạt: `A −905 / B +95`).
+- Va chạm vật lý 3D: nảy nhẹ và mất `+2 giây` (chống tính lặp khi giữ ga tì vào cùng 1 rào cho tới khi xe tách rào thật); **KHÔNG phạt tiền thêm do va chạm**.
 
-4. LƯU KẾT QUẢ ẨN DANH / 匿名历史记录
-- Kết quả chỉ lưu cục bộ trên máy tại `%USERPROFILE%\AppData\LocalLow\DefaultCompany\MuaVang\PortTripHistory.json` (không chứa tên thật, email hay địa chỉ IP).
-- Mở lại game và bấm `Lịch sử` / `历史回放` để xem lại bảng so sánh các chuyến trước.
+4. ĐIỀU KHIỂN / 操作说明
+- Bàn phím: `W/S` hoặc `↑/↓` tiến/lùi · `A/D` hoặc `←/→` rẽ · `Space` phanh · `R` thoát kẹt · `Esc` tạm dừng (đóng băng đồng hồ) · `Enter`/`Tab` điều hướng nút.
+- Cảm ứng đa điểm Windows: nút lớn `◀/TRÁI`, `▶/PHẢI`, `LÙI`, `GA` ở hai góc dưới; bật/tắt qua nút `Cảm ứng` / `触控`.
 
-5. GIẤY PHÉP / 开源许可
-- Xem `OFL.txt`, `NOTO-CJK-LICENSE.txt` (font Noto Sans SC), `KENNEY-CC0-LICENSE.txt` (âm thanh Kenney CC0).
-- Không đóng gói font hệ thống Microsoft Windows vào gói phát hành; trò chơi sử dụng font sẵn có trên Windows của người dùng làm font bổ sung cho ký tự CJK/Tiếng Việt.
+5. LỊCH SỬ ẨN DANH & GIẤY PHÉP / 匿名记录与许可
+- Chỉ lưu cục bộ tại `%USERPROFILE%\AppData\LocalLow\DefaultCompany\MuaVang\PortTripHistory.json` (mã phiên ẩn danh, không tên/email/IP).
+- Giấy phép kèm theo: `OFL.txt`, `NOTO-CJK-LICENSE.txt`, `KENNEY-CC0-LICENSE.txt`. Không đóng gói font bản quyền Microsoft Windows.

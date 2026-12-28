@@ -20,7 +20,9 @@ namespace Game.PortTrip.Core
     {
         public TripPhase Phase { get; private set; } = TripPhase.ContractSelect;
         public ContractId ChosenContract { get; private set; } = ContractId.A;
+        public PaymentMode Mode { get; private set; } = PaymentMode.UncertainPlay;
         public PaymentScenario Scenario { get; private set; } = PaymentScenario.OnTimeDay30;
+        public bool ScenarioLocked { get; private set; }
         public CargoStage Cargo { get; private set; } = CargoStage.Empty;
         public CheckpointId NextCheckpoint { get; private set; } = CheckpointId.Warehouse;
 
@@ -46,18 +48,29 @@ namespace Game.PortTrip.Core
 
         public void StartTrip(ContractId contract, PaymentScenario scenario, double deadlineSeconds = PortTripConstants.DeadlineSeconds)
         {
+            StartTrip(contract, PaymentMode.DemoDay30, scenario, deadlineSeconds);
+            Mode = scenario == PaymentScenario.LateDay60 ? PaymentMode.DemoDay60 : PaymentMode.DemoDay30;
+        }
+
+        public void StartTrip(ContractId contract, PaymentMode mode, PaymentScenario resolvedScenario, double deadlineSeconds = PortTripConstants.DeadlineSeconds)
+        {
             ResetToSelect();
             ChosenContract = contract;
-            Scenario = scenario;
+            Mode = mode;
+            Scenario = resolvedScenario;
+            ScenarioLocked = true;
             DeadlineSeconds = deadlineSeconds > 0 ? deadlineSeconds : PortTripConstants.DeadlineSeconds;
             Phase = TripPhase.Driving;
             Cargo = CargoStage.Empty;
             NextCheckpoint = CheckpointId.Warehouse;
         }
 
+        /// <summary>
+        /// Chạy lại cùng chuyến: GIỮ NGUYÊN hợp đồng, chế độ và ngày thanh toán đã ấn định lúc ký!
+        /// </summary>
         public void RestartCurrentTrip()
         {
-            StartTrip(ChosenContract, Scenario, DeadlineSeconds);
+            StartTrip(ChosenContract, Mode, Scenario, DeadlineSeconds);
         }
 
         public void ResetToSelect()
@@ -77,6 +90,12 @@ namespace Game.PortTrip.Core
             _completed = false;
             _inWallContact = false;
             _activeWallName = "";
+            ScenarioLocked = false;
+        }
+
+        public void SetMode(PaymentMode mode)
+        {
+            Mode = mode;
         }
 
         public void SetScenario(PaymentScenario scenario)

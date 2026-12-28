@@ -85,27 +85,58 @@ namespace Game.PortTrip.Runtime
             // 1) Chạy toàn bộ pure C# unit tests bên trong signed Unity Mono runtime (an toàn WDAC!)
             RunCoreUnitTests();
 
-            // 2) Screenshot Start Screen (ZH default, 1280x720)
+            // 2) Screenshot Start Screen (ZH default — UncertainPlay mode!, 1280x720)
             Screen.SetResolution(1280, 720, false);
             yield return WaitFrames(8);
             AssertEq(LangCode.ZH, PortTripLoc.Current, "Start.DefaultLangZH");
+            AssertEq(PaymentMode.UncertainPlay, app.SelectedMode, "Start.DefaultModeIsUncertain");
             Assert(app.IsStartOpen, "Start.OverlayVisible");
-            yield return Capture("01_start_zh_1280x720.png");
+            yield return Capture("01_start_auto_zh_1280x720.png");
 
-            // Switch to VI & capture
+            // Switch to VI in default UncertainPlay mode & verify NO single revealed day/result!
             app.SetLanguage(LangCode.VI);
             yield return WaitFrames(5);
             AssertEq(LangCode.VI, PortTripLoc.Current, "Start.SwitchedVI");
-            yield return Capture("02_start_vi_1280x720.png");
+            yield return Capture("02_start_auto_vi_1280x720.png");
 
-            // Test Day 60 scenario toggle on Start screen
-            app.SelectScenario(PaymentScenario.LateDay60);
+            // Verify Demo 60 mode toggle on Start screen
+            app.SelectPaymentMode(PaymentMode.DemoDay60);
             app.SetLanguage(LangCode.ZH);
             yield return WaitFrames(4);
-            yield return Capture("03_start_zh_d60_1280x720.png");
+            yield return Capture("03_start_demo60_zh_1280x720.png");
 
-            // 3) Start Contract A (D30) & verify real 3D driving via InputSystem.QueueStateEvent!
-            app.SelectScenario(PaymentScenario.OnTimeDay30);
+            // Verify UncertainPlay: signing A locks scenario, Restart preserves it, Pause/Lang/History never alter or leak it!
+            app.SelectPaymentMode(PaymentMode.UncertainPlay);
+            app.StartTripWithScenario(ContractId.A, PaymentMode.UncertainPlay, PaymentScenario.LateDay60);
+            PaymentScenario lockedInitial = app.TripState.Scenario;
+            app.SetLanguage(LangCode.VI);
+            app.SetPaused(true);
+            app.OpenHistory();
+            app.CloseHistory();
+            app.SetPaused(false);
+            AssertEq(lockedInitial, app.TripState.Scenario, "Uncertain.PauseLangHistoryDoNotAlterScenario");
+            app.RestartTrip();
+            AssertEq(lockedInitial, app.TripState.Scenario, "Uncertain.RestartKeepsLockedScenario");
+            AssertEq(PaymentMode.UncertainPlay, app.TripState.Mode, "Uncertain.RestartKeepsMode");
+            app.SetLanguage(LangCode.ZH);
+            // Check HUD does NOT leak resolved day before delivery!
+            var hudTexts = string.Join(" ", System.Array.ConvertAll(FindObjectsOfType<TMPro.TextMeshProUGUI>(), t => t.gameObject.activeInHierarchy ? t.text : ""));
+            Assert(!hudTexts.Contains("60天") && !hudTexts.Contains("Ngày 60") && !hudTexts.Contains("D60"), "Uncertain.HudDoesNotLeakResolvedDay");
+
+            // 3) Double-click / double-Enter sign guard test on Start screen
+            app.ShowStartScreen();
+            yield return WaitFrames(4);
+            int signBefore = app.SignClickCount;
+            var btnSignA = GameObject.Find("BtnSignA")?.GetComponent<UnityEngine.UI.Button>();
+            if (btnSignA != null)
+            {
+                btnSignA.onClick.Invoke();
+                btnSignA.onClick.Invoke(); // second click in same frame MUST be ignored!
+            }
+            AssertEq(signBefore + 1, app.SignClickCount, "Debounce.DoubleSignIgnored");
+
+            // Now run the Demo 30 driving sequence for screenshots 04..13!
+            app.SelectPaymentMode(PaymentMode.DemoDay30);
             app.StartTrip(ContractId.A);
             yield return WaitFrames(8);
             Assert(app.TripState.IsDriving, "Drive.Started");
@@ -171,22 +202,35 @@ namespace Game.PortTrip.Runtime
             AssertEq(CargoStage.LoadedDurian, app.TripState.Cargo, "Cargo.SwappedToDurianCrates");
             yield return Capture("07_warehouse_loaded_zh_1280x720.png");
 
-            // ② Quarantine
+            // ② Quarantine (in ZH) -> verify live toast updates ZH->VI AND VI->ZH immediately!
             app.Truck.Teleport(new Vector3(-11f, 0f, 2f), Quaternion.Euler(0f, -90f, 0f));
             app.CamCtrl.SnapToTarget();
             yield return DriveWithRealKey(Key.W, 1.1f);
             yield return WaitFrames(8);
             Assert(app.TripState.QuarantineDone, "Checkpoint.QuarantineReached");
             AssertEq(CargoStage.QuarantineSealed, app.TripState.Cargo, "Cargo.SwappedToSealed");
+            Assert(app.ActiveToastText.Contains("检疫通过"), "Toast.QuarantineShownInZH");
             yield return Capture("08_quarantine_sealed_zh_1280x720.png");
 
-            // Test VI HUD while driving with sealed cargo & check ocean/ship scenery near Port!
+            // Switch ZH -> VI WHILE toast is still active! MUST immediately become Vietnamese!
             app.SetLanguage(LangCode.VI);
+            yield return WaitFrames(3);
+            Assert(app.ActiveToastText.Contains("Kiểm dịch") || app.ActiveToastText.Contains("niêm phong"), "Toast.LiveUpdatedZhToVi");
+            Assert(!app.ActiveToastText.Contains("检疫"), "Toast.NoLeftoverChineseInVi");
             app.Truck.Teleport(new Vector3(14f, 0f, 28f), Quaternion.Euler(0f, 90f, 0f));
             app.CamCtrl.SnapToTarget();
             yield return DriveWithRealKey(Key.W, 0.9f);
-            yield return WaitFrames(6);
-            yield return Capture("09_driving_port_vi_1280x720.png");
+            yield return WaitFrames(4);
+            yield return Capture("09_driving_port_vi_toast_updated_1280x720.png");
+
+            // Also switch VI -> ZH WHILE toast is active! MUST immediately return to Chinese!
+            app.SetLanguage(LangCode.ZH);
+            yield return WaitFrames(2);
+            Assert(app.ActiveToastText.Contains("检疫通过"), "Toast.LiveUpdatedViToZh");
+            Assert(!app.ActiveToastText.Contains("niêm phong"), "Toast.NoLeftoverVietnameseInZh");
+            yield return Capture("09b_toast_back_to_zh_1280x720.png");
+            app.SetLanguage(LangCode.VI);
+            yield return WaitFrames(2);
 
             // 7) Pause freeze & Confirm Cancel-default test!
             double tPauseStart = app.TripState.ElapsedSeconds;
@@ -311,6 +355,18 @@ namespace Game.PortTrip.Runtime
             Assert(app.TripState.ElapsedSeconds <= 90.0, "ContinuousDrive.FinishedWithin90sDeadline");
             yield return Capture("17_continuous_drive_summary_b_zh_1280x720.png");
 
+            // Self-play (UncertainPlay) resolved outcome screenshots (ZH + VI)
+            app.SetLanguage(LangCode.ZH);
+            app.StartTripWithScenario(ContractId.A, PaymentMode.UncertainPlay, PaymentScenario.LateDay60);
+            app.TripState.Tick(64.5);
+            app.CompleteTripInternal(saveHistory: false);
+            yield return WaitFrames(5);
+            AssertEq(95, app.LastComparison.Score, "Uncertain.ResolvedD60Score95");
+            yield return Capture("18_summary_auto_d60_zh_1280x720.png");
+            app.SetLanguage(LangCode.VI);
+            yield return WaitFrames(4);
+            yield return Capture("19_summary_auto_d60_vi_1280x720.png");
+
             _avgFps = _fpsAccum > 0f ? _fpsFrames / _fpsAccum : 0f;
             _logs.Add($"METRIC: AvgDrivingFPS={_avgFps:0.0}");
             _logs.Add($"METRIC: HistoryPath={PortTripHistoryService.FilePath}");
@@ -415,6 +471,14 @@ namespace Game.PortTrip.Runtime
             ws.NotifyWallSeparated("WallA");
             Assert(ws.TryRegisterWallCollision(5.5, "WallA"), "Unit.WallReHitAfterSeparate");
             AssertEq(2, ws.CollisionCount, "Unit.WallCountExactly2");
+
+            // Boundary checks for 70/30 UncertainPlay payment roll: 0, 69 -> D30; 70, 99 -> D60!
+            AssertEq(PaymentScenario.OnTimeDay30, PortTripCalculator.ResolvePaymentRoll(0), "Unit.Roll0_D30");
+            AssertEq(PaymentScenario.OnTimeDay30, PortTripCalculator.ResolvePaymentRoll(69), "Unit.Roll69_D30");
+            AssertEq(PaymentScenario.LateDay60, PortTripCalculator.ResolvePaymentRoll(70), "Unit.Roll70_D60");
+            AssertEq(PaymentScenario.LateDay60, PortTripCalculator.ResolvePaymentRoll(99), "Unit.Roll99_D60");
+            AssertEq(PaymentScenario.OnTimeDay30, PortTripCalculator.ResolveScenarioForMode(PaymentMode.DemoDay30, 99), "Unit.Demo30Fixed");
+            AssertEq(PaymentScenario.LateDay60, PortTripCalculator.ResolveScenarioForMode(PaymentMode.DemoDay60, 0), "Unit.Demo60Fixed");
         }
 
         void Finish()
