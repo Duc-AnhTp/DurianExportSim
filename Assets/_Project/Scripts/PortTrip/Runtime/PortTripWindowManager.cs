@@ -1,14 +1,41 @@
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace Game.PortTrip.Runtime
 {
     /// <summary>
-    /// Quản lý cửa sổ Win64 mặc định dạng cửa sổ viền 16:9 gọn trong vùng làm việc (kể cả 1366x768 DPI 125%),
-    /// và chuyển toàn màn hình qua F11 / nút bấm. Không đổi thiết lập DPI hệ thống hay bản 12 tháng.
+    /// Safe window/fullscreen manager for Win64 and WebGL (direct + ERP portal iframe).
+    /// WebGL uses real DOM document.fullscreenElement via jslib instead of Unity's broken
+    /// Screen.fullScreenMode == FullScreenWindow (which always returns true on WebGL and
+    /// reparents/locks the canvas via Emscripten Browser.requestFullscreen).
+    /// Win64 remembers the last windowed dimensions and safely restores inside desktop bounds.
     /// </summary>
     public static class PortTripWindowManager
     {
-        public static bool IsFullscreen => Screen.fullScreenMode == FullScreenMode.FullScreenWindow || Screen.fullScreen;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern int PortTripCloud_IsFullscreen();
+        [DllImport("__Internal")] static extern int PortTripCloud_ToggleFullscreen();
+        [DllImport("__Internal")] static extern void PortTripCloud_ExitFullscreen();
+#endif
+
+        static int _savedWinW = 1280;
+        static int _savedWinH = 720;
+        static float _pendingUntil = -1f;
+        static bool _pendingFs;
+
+        public static bool IsFullscreen
+        {
+            get
+            {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                try { return PortTripCloud_IsFullscreen() == 1; }
+                catch { return false; }
+#else
+                if (Time.unscaledTime < _pendingUntil) return _pendingFs;
+                return Screen.fullScreenMode != FullScreenMode.Windowed;
+#endif
+            }
+        }
 
         public static void ApplyDefaultWindowedIfNoScreenArg()
         {
@@ -19,43 +46,68 @@ namespace Game.PortTrip.Runtime
                 if (a.StartsWith("-screen-width") || a.StartsWith("-screen-height") || a.StartsWith("-screen-fullscreen"))
                     return;
             }
+            ComputeSafeWindowedSize(out _savedWinW, out _savedWinH);
+            Screen.SetResolution(_savedWinW, _savedWinH, FullScreenMode.Windowed);
+#endif
+        }
 
-            // Pick a clean 16:9 bordered window that comfortably leaves taskbar & titlebar margin even on 1366x768 @ 125% DPI!
+        static void ComputeSafeWindowedSize(out int w, out int h)
+        {
             var desktop = Screen.currentResolution;
             float usableW = Mathf.Max(640f, desktop.width * 0.86f);
             float usableH = Mathf.Max(360f, desktop.height * 0.80f);
 
-            int targetW = 1280;
-            int targetH = 720;
-            if (targetW > usableW || targetH > usableH)
+            w = 1280;
+            h = 720;
+            if (w > usableW || h > usableH)
             {
                 float scale = Mathf.Min(usableW / 1280f, usableH / 720f);
-                targetW = Mathf.Max(800, Mathf.FloorToInt(1280f * scale / 16f) * 16);
-                targetH = Mathf.RoundToInt(targetW * 9f / 16f);
+                w = Mathf.Max(800, Mathf.FloorToInt(1280f * scale / 16f) * 16);
+                h = Mathf.RoundToInt(w * 9f / 16f);
             }
-            Screen.SetResolution(targetW, targetH, FullScreenMode.Windowed);
-#endif
         }
 
         public static bool ToggleFullscreen()
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            Screen.fullScreen = !Screen.fullScreen;
-            return Screen.fullScreen;
+            try { return PortTripCloud_ToggleFullscreen() == 1; }
+            catch { return false; }
 #else
-            if (IsFullscreen)
+            bool currentlyFs = Screen.fullScreenMode != FullScreenMode.Windowed;
+            if (currentlyFs)
             {
-                int w = Mathf.Min(1280, Mathf.Max(800, Mathf.FloorToInt(Screen.currentResolution.width * 0.86f / 16f) * 16));
-                int h = Mathf.RoundToInt(w * 9f / 16f);
+                int w = _savedWinW;
+                int h = _savedWinH;
+                ComputeSafeWindowedSize(out int maxW, out int maxH);
+                if (w < 640 || h < 360 || w > maxW || h > maxH) { w = maxW; h = maxH; }
+                _pendingFs = false;
+                _pendingUntil = Time.unscaledTime + 0.45f;
                 Screen.SetResolution(w, h, FullScreenMode.Windowed);
                 return false;
             }
             else
             {
+                // Save current windowed dimensions before expanding
+                if (Screen.width >= 640 && Screen.height >= 360)
+                {
+                    _savedWinW = Screen.width;
+                    _savedWinH = Screen.height;
+                }
                 var r = Screen.currentResolution;
+                _pendingFs = true;
+                _pendingUntil = Time.unscaledTime + 0.45f;
                 Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
                 return true;
             }
+#endif
+        }
+
+        public static void ExitFullscreenIfActive()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            try { PortTripCloud_ExitFullscreen(); } catch { }
+#else
+            if (IsFullscreen) ToggleFullscreen();
 #endif
         }
     }

@@ -107,6 +107,7 @@ namespace Game.EditorTools.PortTrip
             app.StandardMaterialTemplate = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/PortTrip/PortTripStd.mat");
             app.TransparentMaterialTemplate = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/PortTrip/PortTripTrans.mat");
             app.SchoolLogoSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/PortTrip/school_logo.png");
+            app.ReeferCraneObjPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Models/PortTrip/porttrip_reefer_crane_hub.obj");
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
@@ -241,6 +242,118 @@ namespace Game.EditorTools.PortTrip
         }
 
         static void CopyIfExists(string src, string dst) { if (File.Exists(src)) File.Copy(src, dst, true); }
+
+        public static void BuildR7CloudWin64Cli()
+        {
+            try
+            {
+                CreateOrUpdateScene();
+                string outDir = "Builds/PortTrip/Cloud_Win64/MuaVang";
+                string origDef = PlayerSettings.GetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone);
+                string origProd = PlayerSettings.productName;
+                try
+                {
+                    string clean = origDef.Replace("PORT_TRIP_QA", "").Replace("PORT_TRIP_R6_QA", "").Replace("PORT_TRIP_R7_QA", "").Replace("PORT_TRIP_KEY_QA", "").Trim(';');
+                    PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone, clean);
+                    PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.Mono2x);
+                    PlayerSettings.productName = "MuaVang";
+                    PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720;
+                    PlayerSettings.fullScreenMode = FullScreenMode.Windowed; PlayerSettings.resizableWindow = true;
+
+                    if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
+                    Directory.CreateDirectory(outDir);
+
+                    var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                    {
+                        scenes = new[] { ScenePath },
+                        locationPathName = Path.Combine(outDir, "MuaVang.exe"),
+                        target = BuildTarget.StandaloneWindows64,
+                        options = BuildOptions.None
+                    });
+                    if (report.summary.result != BuildResult.Succeeded) throw new Exception("R7_CLOUD_WIN64_FAIL: " + report.summary.result);
+
+                    foreach (var d in Directory.GetDirectories(outDir, "*_DoNotShip", SearchOption.TopDirectoryOnly))
+                        Directory.Delete(d, true);
+
+                    CopyIfExists("Assets/_Project/Fonts/OFL.txt", Path.Combine(outDir, "OFL.txt"));
+                    CopyIfExists("Assets/_Project/Fonts/NOTO-CJK-LICENSE.txt", Path.Combine(outDir, "NOTO-CJK-LICENSE.txt"));
+                    CopyIfExists("Assets/_Project/Resources/Audio/SFX/KENNEY-CC0-LICENSE.txt", Path.Combine(outDir, "KENNEY-CC0-LICENSE.txt"));
+                    CopyIfExists("README-PORTTRIP-R7-ZH-EN.txt", Path.Combine(outDir, "README-PORTTRIP-R7-ZH-EN.txt"));
+                    CopyIfExists("Assets/_Project/Models/PortTrip/porttrip_reefer_crane_hub.obj", Path.Combine(outDir, "porttrip_reefer_crane_hub.obj"));
+                    CopyIfExists("Assets/_Project/Models/PortTrip/porttrip_reefer_crane_hub.mtl", Path.Combine(outDir, "porttrip_reefer_crane_hub.mtl"));
+
+                    Debug.Log("R7_CLOUD_WIN64_BUILD_PASS: " + report.summary.totalSize);
+                }
+                finally { PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone, origDef); PlayerSettings.productName = origProd; }
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex) { Debug.LogError(ex.ToString()); EditorApplication.Exit(1); }
+        }
+
+        public static void BuildR7CloudWebGLCli()
+        {
+            try
+            {
+                CreateOrUpdateScene();
+                string outDir = "Builds/PortTrip/Cloud_WebGL";
+                string origDef = PlayerSettings.GetScriptingDefineSymbolsForGroup(BuildTargetGroup.WebGL);
+                string origTpl = PlayerSettings.WebGL.template;
+                var origCmp = PlayerSettings.WebGL.compressionFormat;
+                bool origDec = PlayerSettings.WebGL.decompressionFallback;
+                bool origStrip = PlayerSettings.stripEngineCode;
+                var origMsl = PlayerSettings.GetManagedStrippingLevel(BuildTargetGroup.WebGL);
+                var origExc = PlayerSettings.WebGL.exceptionSupport;
+                var origDbg = PlayerSettings.WebGL.debugSymbolMode;
+                try
+                {
+                    PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.WebGL, "");
+                    PlayerSettings.WebGL.template = "PROJECT:PortTripR7";
+                    // optimize-web: stripping ON, exceptions minimal, geometric memory growth, debug symbols off.
+                    // Compression Disabled here because Cloudflare Workers double-compresses pre-compressed static files;
+                    // our Worker streams large .wasm from <25 MiB static chunks and Cloudflare edge serves automatic HTTPS Brotli!
+                    PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+                    PlayerSettings.WebGL.decompressionFallback = false;
+                    PlayerSettings.WebGL.dataCaching = true;
+                    PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+                    PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Off;
+                    PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
+                    PlayerSettings.stripEngineCode = true;
+                    PlayerSettings.SetManagedStrippingLevel(BuildTargetGroup.WebGL, ManagedStrippingLevel.Medium);
+
+                    if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
+                    Directory.CreateDirectory(outDir);
+
+                    var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                    {
+                        scenes = new[] { ScenePath },
+                        locationPathName = outDir,
+                        target = BuildTarget.WebGL,
+                        options = BuildOptions.None
+                    });
+                    if (report.summary.result != BuildResult.Succeeded) throw new Exception("R7_CLOUD_WEBGL_FAIL: " + report.summary.result);
+
+                    CopyIfExists("Assets/_Project/Fonts/OFL.txt", Path.Combine(outDir, "OFL.txt"));
+                    CopyIfExists("Assets/_Project/Fonts/NOTO-CJK-LICENSE.txt", Path.Combine(outDir, "NOTO-CJK-LICENSE.txt"));
+                    CopyIfExists("Assets/_Project/Resources/Audio/SFX/KENNEY-CC0-LICENSE.txt", Path.Combine(outDir, "KENNEY-CC0-LICENSE.txt"));
+                    CopyIfExists("README-WEBGL-R7-ZH-EN.txt", Path.Combine(outDir, "README-WEBGL-R7-ZH-EN.txt"));
+
+                    Debug.Log("R7_CLOUD_WEBGL_BUILD_PASS: " + report.summary.totalSize);
+                }
+                finally
+                {
+                    PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.WebGL, origDef);
+                    PlayerSettings.WebGL.template = origTpl;
+                    PlayerSettings.WebGL.compressionFormat = origCmp;
+                    PlayerSettings.WebGL.decompressionFallback = origDec;
+                    PlayerSettings.stripEngineCode = origStrip;
+                    PlayerSettings.SetManagedStrippingLevel(BuildTargetGroup.WebGL, origMsl);
+                    PlayerSettings.WebGL.exceptionSupport = origExc;
+                    PlayerSettings.WebGL.debugSymbolMode = origDbg;
+                }
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex) { Debug.LogError(ex.ToString()); EditorApplication.Exit(1); }
+        }
     }
 }
 #endif

@@ -20,11 +20,13 @@ namespace Game.PortTrip.Runtime
         public Material StandardMaterialTemplate;
         public Material TransparentMaterialTemplate;
         public Sprite SchoolLogoSprite;
+        public GameObject ReeferCraneObjPrefab;
 
         public PortTripR7WorldBuilder World { get; private set; }
         public PortTripTruckController Truck { get; private set; }
         public PortTripCameraController CamCtrl { get; private set; }
         public PortTripAudio Audio { get; private set; }
+        public PortTripR7CloudService Cloud { get; private set; }
 
         // Market & Trade state
         public R7DemoPreset SelectedPreset { get; private set; } = R7DemoPreset.RandomMarket;
@@ -63,6 +65,8 @@ namespace Game.PortTrip.Runtime
         public bool CoFtaBought { get; private set; }
         public bool CustomsEventResolved { get; private set; }
         public bool RouteEventResolved { get; private set; }
+        public int CustomsChoice { get; private set; }
+        public int RouteChoice { get; private set; }
         public double SlaElapsedSeconds { get; private set; }
         public double SlaDeadlineSeconds { get; private set; } = R7Constants.BaseSlaSeconds;
         public int CollisionCount { get; private set; }
@@ -96,9 +100,10 @@ namespace Game.PortTrip.Runtime
         Button _btnFs, _btnZh, _btnEn;
 
         // Start refs
-        TextMeshProUGUI _startTitle, _startSub, _startEq, _startName, _startId, _startBrief, _startDemA, _startDemB, _presetLbl;
+        TextMeshProUGUI _startTitle, _startSub, _startEq, _startName, _startId, _startBrief, _startDemA, _startDemB, _presetLbl, _nickLbl, _startCloudTxt;
+        TMP_InputField _nickInput;
         Button[] _presetBtns = new Button[4];
-        Button _btnStartGo, _btnStartNew, _btnStartHist, _btnStartExit;
+        Button _btnStartGo, _btnStartNew, _btnStartHist, _btnStartExit, _btnNickSave, _btnStartSync;
 
         // HUD refs
         TextMeshProUGUI _hudGps, _hudHub, _hudTimer, _hudSpeed, _hudCash, _hudQual, _hudOdBadge;
@@ -136,9 +141,9 @@ namespace Game.PortTrip.Runtime
         System.Action _evAct1, _evAct2;
 
         // Summary ERP refs
-        TextMeshProUGUI _deliverTxt, _sumTitle, _sumSession, _sumSlaBadge, _sumKpi, _sumStudent;
+        TextMeshProUGUI _deliverTxt, _sumTitle, _sumSession, _sumSlaBadge, _sumKpi, _sumStudent, _sumCloudTxt;
         TextMeshProUGUI _erpLabels, _erpValues, _sumHeaderL, _sumHeaderV;
-        Button _btnSumReplay, _btnSumNew, _btnSumHist, _btnSumExit;
+        Button _btnSumReplay, _btnSumNew, _btnSumHist, _btnSumExit, _btnSumSync;
 
         // Pause / Confirm / History / Toast
         TextMeshProUGUI _pauseTitle, _confirmTitle, _histTitle, _histEmpty, _toastText;
@@ -150,7 +155,7 @@ namespace Game.PortTrip.Runtime
         R7HubId _dismissedHub = R7HubId.None;
         float _stopDwell, _toastTimer, _gpsTimer, _deliverTimer;
         string _toastKey;
-        bool _pausedByUser, _touchVisible, _deliverySaved, _noFocusPauseFlag;
+        bool _pausedByUser, _touchVisible, _deliverySaved, _noFocusPauseFlag, _lastKnownFullscreen;
         int _lastActionFrame = -10;
 
         void Awake()
@@ -161,12 +166,18 @@ namespace Game.PortTrip.Runtime
             foreach (var arg in System.Environment.GetCommandLineArgs())
                 if (arg == "-qa-no-focus-pause") _noFocusPauseFlag = true;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Application.targetFrameRate = -1; // optimize-web: let browser requestAnimationFrame pace frames
+#else
             Application.targetFrameRate = 60;
+#endif
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
             PortTripR7Loc.Current = LangCode.ZH;
             _font = PortTripFontProvider.GetR7EmbeddedFont(R7BundledFont);
             Audio = gameObject.AddComponent<PortTripAudio>();
+            Cloud = gameObject.AddComponent<PortTripR7CloudService>();
+            Cloud.OnStatusChanged += RefreshCloudStatusLabels;
 
             // Show touch controls automatically on handheld/touch devices or narrow aspect ratios (>1.9)
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 1.77f;
@@ -179,6 +190,7 @@ namespace Game.PortTrip.Runtime
             World = worldGo.AddComponent<PortTripR7WorldBuilder>();
             World.StandardMaterialTemplate = StandardMaterialTemplate;
             World.TransparentMaterialTemplate = TransparentMaterialTemplate;
+            World.ReeferCraneObjPrefab = ReeferCraneObjPrefab;
             World.BuildWorld(_font);
             World.OnHubEntered = HandleHubEnter;
             World.OnHubExited = HandleHubExit;
@@ -279,7 +291,7 @@ namespace Game.PortTrip.Runtime
             var h = bar.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(4, 4, 4, 4); h.spacing = 4;
             h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = true;
-            _btnFs = PortTripUiTheme.MakeButton(bar.transform, _font, "BtnFs", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Ink, 13f, () => { PortTripWindowManager.ToggleFullscreen(); RefreshAllStrings(); });
+            _btnFs = PortTripUiTheme.MakeButton(bar.transform, _font, "BtnFs", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Ink, 13f, () => { _lastKnownFullscreen = PortTripWindowManager.ToggleFullscreen(); RefreshAllStrings(); });
             _btnZh = PortTripUiTheme.MakeButton(bar.transform, _font, "BtnZH", "中文", PortTripUiTheme.Emerald, Color.white, 14f, () => SetLanguage(LangCode.ZH));
             _btnEn = PortTripUiTheme.MakeButton(bar.transform, _font, "BtnEN", "EN", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => SetLanguage(LangCode.EN));
         }
@@ -333,16 +345,50 @@ namespace Game.PortTrip.Runtime
             _startBrief = PortTripUiTheme.Label(bCard.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, true);
             PortTripUiTheme.Stretch(_startBrief.gameObject, 10f);
 
+            // Cloud Nickname + Live Status bar (clean strip between PresetBar and Main CTA!)
+            var cBar = PortTripUiTheme.Card(card.transform, "CloudBar", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#2563EB"), 1.5f);
+            PortTripUiTheme.Rect(cBar, new Vector2(0, 0), new Vector2(1, 0), new Vector2(24, 140), new Vector2(-24, 178));
+            _nickLbl = PortTripUiTheme.Label(cBar.transform, _font, "Nick:", 13.5f, FontStyles.Bold, PortTripUiTheme.Hex("#1E3A8A"), TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_nickLbl.gameObject, new Vector2(0, 0), new Vector2(0.08f, 1), new Vector2(10, 0), new Vector2(0, 0));
+
+            var nickGo = new GameObject("NickInputField", typeof(RectTransform), typeof(Image), typeof(TMP_InputField));
+            nickGo.transform.SetParent(cBar.transform, false);
+            PortTripUiTheme.Rect(nickGo, new Vector2(0.08f, 0.14f), new Vector2(0.32f, 0.86f), Vector2.zero, Vector2.zero);
+            nickGo.GetComponent<Image>().color = Color.white;
+            var ta = new GameObject("TextArea", typeof(RectTransform), typeof(RectMask2D));
+            ta.transform.SetParent(nickGo.transform, false);
+            PortTripUiTheme.Stretch(ta, 6f);
+            var nPh = PortTripUiTheme.Label(ta.transform, _font, "PortTrader", 13.5f, FontStyles.Italic, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Stretch(nPh.gameObject);
+            var nTx = PortTripUiTheme.Label(ta.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Stretch(nTx.gameObject);
+            _nickInput = nickGo.GetComponent<TMP_InputField>();
+            _nickInput.textViewport = ta.GetComponent<RectTransform>();
+            _nickInput.textComponent = nTx;
+            _nickInput.placeholder = nPh;
+            _nickInput.characterLimit = 24;
+            _nickInput.text = Cloud != null ? Cloud.Nickname : "PortTrader";
+            _nickInput.onEndEdit.AddListener(v => SaveNicknameFromUi(v));
+
+            _btnNickSave = PortTripUiTheme.MakeButton(cBar.transform, _font, "BtnNickSave", "Save", PortTripUiTheme.Hex("#2563EB"), Color.white, 13f, () => SaveNicknameFromUi(_nickInput.text));
+            PortTripUiTheme.Rect(_btnNickSave.gameObject, new Vector2(0.33f, 0.14f), new Vector2(0.41f, 0.86f), Vector2.zero, Vector2.zero);
+
+            _startCloudTxt = PortTripUiTheme.Label(cBar.transform, _font, "", 13f, FontStyles.Bold, PortTripUiTheme.Hex("#0F766E"), TextAlignmentOptions.MidlineRight, false);
+            _startCloudTxt.enableAutoSizing = true; _startCloudTxt.fontSizeMin = 10.5f; _startCloudTxt.fontSizeMax = 13.5f;
+            PortTripUiTheme.Rect(_startCloudTxt.gameObject, new Vector2(0.42f, 0), new Vector2(0.84f, 1), new Vector2(4, 0), new Vector2(-6, 0));
+            _btnStartSync = PortTripUiTheme.MakeButton(cBar.transform, _font, "BtnStartSync", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Hex("#1E3A8A"), 12.5f, () => Cloud?.TriggerManualSync());
+            PortTripUiTheme.Rect(_btnStartSync.gameObject, new Vector2(0.85f, 0.14f), new Vector2(0.99f, 0.86f), Vector2.zero, Vector2.zero);
+
             // 3x3 Buyer Demand cards
             var dA = PortTripUiTheme.Card(card.transform, "StartDemandA", PortTripUiTheme.CreamCard, PortTripUiTheme.HighlightA, 2f);
-            PortTripUiTheme.Rect(dA, new Vector2(0, 0), new Vector2(0.49f, 1), new Vector2(24, 146), new Vector2(-6, -248));
+            PortTripUiTheme.Rect(dA, new Vector2(0, 0), new Vector2(0.49f, 1), new Vector2(24, 186), new Vector2(-6, -248));
             _startDemA = PortTripUiTheme.Label(dA.transform, _font, "", 14.5f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.TopLeft, true);
-            PortTripUiTheme.Stretch(_startDemA.gameObject, 14f);
+            PortTripUiTheme.Stretch(_startDemA.gameObject, 12f);
 
             var dB = PortTripUiTheme.Card(card.transform, "StartDemandB", PortTripUiTheme.EmeraldTint, PortTripUiTheme.HighlightB, 2f);
-            PortTripUiTheme.Rect(dB, new Vector2(0.51f, 0), new Vector2(1, 1), new Vector2(6, 146), new Vector2(-24, -248));
+            PortTripUiTheme.Rect(dB, new Vector2(0.51f, 0), new Vector2(1, 1), new Vector2(6, 186), new Vector2(-24, -248));
             _startDemB = PortTripUiTheme.Label(dB.transform, _font, "", 14.5f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.TopLeft, true);
-            PortTripUiTheme.Stretch(_startDemB.gameObject, 14f);
+            PortTripUiTheme.Stretch(_startDemB.gameObject, 12f);
 
             // Main CTA buttons (generous bottom row + dedicated ControlsHint strip below with ZERO overlap!)
             _btnStartGo = PortTripUiTheme.MakeButton(card.transform, _font, "BtnEnterHQ", "", PortTripUiTheme.Emerald, Color.white, 19f, OpenNegotiationAtHQ);
@@ -684,14 +730,19 @@ namespace Game.PortTrip.Runtime
             _erpValues.lineSpacing = 22f;
             PortTripUiTheme.Rect(_erpValues.gameObject, new Vector2(0.70f, 0), new Vector2(1, 1), new Vector2(0, 16), new Vector2(-24, -52));
 
-            // Identity strip (logo + student ONCE on Summary!)
+            // Identity strip (logo + student ONCE on Summary!) + Cloud Sync status right side
             var idStrip = PortTripUiTheme.Card(card.transform, "SummaryIdentityStrip", PortTripUiTheme.Hex("#FCFCFA"), PortTripUiTheme.Hex("#0A4F8A"), 1.8f);
             PortTripUiTheme.Rect(idStrip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 68), new Vector2(-26, 124));
             var sl = new GameObject("SumLogo", typeof(RectTransform), typeof(Image)); sl.transform.SetParent(idStrip.transform, false);
             PortTripUiTheme.Rect(sl, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, -24), new Vector2(68, 24));
             var si = sl.GetComponent<Image>(); si.sprite = SchoolLogoSprite; si.preserveAspect = true;
             _sumStudent = PortTripUiTheme.Label(idStrip.transform, _font, "", 16f, FontStyles.Bold, PortTripUiTheme.Hex("#0B355C"), TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_sumStudent.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(78, 0), new Vector2(-14, 0));
+            PortTripUiTheme.Rect(_sumStudent.gameObject, new Vector2(0, 0), new Vector2(0.45f, 1), new Vector2(78, 0), new Vector2(-8, 0));
+            _sumCloudTxt = PortTripUiTheme.Label(idStrip.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Hex("#0F766E"), TextAlignmentOptions.MidlineRight, false);
+            _sumCloudTxt.enableAutoSizing = true; _sumCloudTxt.fontSizeMin = 10.5f; _sumCloudTxt.fontSizeMax = 13.5f;
+            PortTripUiTheme.Rect(_sumCloudTxt.gameObject, new Vector2(0.46f, 0), new Vector2(0.84f, 1), new Vector2(4, 0), new Vector2(-8, 0));
+            _btnSumSync = PortTripUiTheme.MakeButton(idStrip.transform, _font, "BtnSumSync", "", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#1E3A8A"), 12.5f, () => Cloud?.TriggerManualSync());
+            PortTripUiTheme.Rect(_btnSumSync.gameObject, new Vector2(0.85f, 0.16f), new Vector2(0.985f, 0.84f), Vector2.zero, Vector2.zero);
 
             var bb = new GameObject("SumBtns", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             bb.transform.SetParent(card.transform, false); PortTripUiTheme.Rect(bb, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 14), new Vector2(-26, 56));
@@ -832,6 +883,7 @@ namespace Game.PortTrip.Runtime
             DeepFreezeBought = false; FxHedgeBought = false; AgroLotBought = false;
             PackingDone = false; MrlLabBought = false; CustomsDone = false; CoFtaBought = false;
             CustomsEventResolved = false; RouteEventResolved = false;
+            CustomsChoice = 0; RouteChoice = 0;
             SlaElapsedSeconds = 0.0; SlaDeadlineSeconds = PortTripR7Economy.GetSlaDeadlineSeconds(CurrentMarket);
             CollisionCount = 0; _insideHub = R7HubId.None; _dismissedHub = R7HubId.None; _stopDwell = 0f;
             if (_hudOdObj != null) _hudOdObj.SetActive(false);
@@ -1075,8 +1127,8 @@ namespace Game.PortTrip.Runtime
                 _evBody.text = PortTripR7Loc.T("ev_c_red_body");
                 PortTripUiTheme.SetBtnText(_btnEvOpt1, PortTripR7Loc.T("ev_c_red_free"));
                 PortTripUiTheme.SetBtnText(_btnEvOpt2, PortTripR7Loc.T("ev_c_red_pay"));
-                _evAct1 = () => { SlaElapsedSeconds += 10.0; World.SetCustomsSignal(false, true); };
-                _evAct2 = () => { SlaElapsedSeconds += 2.0; IncidentFeesUsd += R7Constants.RedChannelOvertimeCost; SpendCashWithOverdraft(R7Constants.RedChannelOvertimeCost); World.SetCustomsSignal(false, true); };
+                _evAct1 = () => { CustomsChoice = 0; SlaElapsedSeconds += 10.0; World.SetCustomsSignal(false, true); };
+                _evAct2 = () => { CustomsChoice = 1; SlaElapsedSeconds += 2.0; IncidentFeesUsd += R7Constants.RedChannelOvertimeCost; SpendCashWithOverdraft(R7Constants.RedChannelOvertimeCost); World.SetCustomsSignal(false, true); };
             }
             else
             {
@@ -1084,8 +1136,8 @@ namespace Game.PortTrip.Runtime
                 _evBody.text = PortTripR7Loc.T("ev_c_cold_body");
                 PortTripUiTheme.SetBtnText(_btnEvOpt1, PortTripR7Loc.T("ev_c_cold_free"));
                 PortTripUiTheme.SetBtnText(_btnEvOpt2, PortTripR7Loc.T("ev_c_cold_pay"));
-                _evAct1 = () => { SlaElapsedSeconds += 8.0; World.SetCustomsSignal(false, true); };
-                _evAct2 = () => { SlaElapsedSeconds += 1.0; IncidentFeesUsd += R7Constants.ColdCertExpressCost; SpendCashWithOverdraft(R7Constants.ColdCertExpressCost); World.SetCustomsSignal(false, true); };
+                _evAct1 = () => { CustomsChoice = 0; SlaElapsedSeconds += 8.0; World.SetCustomsSignal(false, true); };
+                _evAct2 = () => { CustomsChoice = 1; SlaElapsedSeconds += 1.0; IncidentFeesUsd += R7Constants.ColdCertExpressCost; SpendCashWithOverdraft(R7Constants.ColdCertExpressCost); World.SetCustomsSignal(false, true); };
             }
             _eventModal.SetActive(true);
             SelectControl(_btnEvOpt2);
@@ -1110,8 +1162,8 @@ namespace Game.PortTrip.Runtime
                 _evBody.text = PortTripR7Loc.T("ev_r_temp_body");
                 PortTripUiTheme.SetBtnText(_btnEvOpt1, PortTripR7Loc.T("ev_r_temp_skip"));
                 PortTripUiTheme.SetBtnText(_btnEvOpt2, PortTripR7Loc.T("ev_r_temp_pay"));
-                _evAct1 = () => { QualityPct = 80; UpdateHudCash(); };
-                _evAct2 = () => { IncidentFeesUsd += R7Constants.NitrogenEmergencyCost; SpendCashWithOverdraft(R7Constants.NitrogenEmergencyCost); };
+                _evAct1 = () => { RouteChoice = 0; QualityPct = 80; UpdateHudCash(); };
+                _evAct2 = () => { RouteChoice = 1; IncidentFeesUsd += R7Constants.NitrogenEmergencyCost; SpendCashWithOverdraft(R7Constants.NitrogenEmergencyCost); };
                 _eventModal.SetActive(true);
                 SelectControl(_btnEvOpt2);
             }
@@ -1122,8 +1174,8 @@ namespace Game.PortTrip.Runtime
                 _evBody.text = PortTripR7Loc.T("ev_r_cong_body");
                 PortTripUiTheme.SetBtnText(_btnEvOpt1, PortTripR7Loc.T("ev_r_cong_free"));
                 PortTripUiTheme.SetBtnText(_btnEvOpt2, PortTripR7Loc.T("ev_r_cong_pay"));
-                _evAct1 = () => { SlaElapsedSeconds += 12.0; };
-                _evAct2 = () => { SlaElapsedSeconds += 2.0; IncidentFeesUsd += R7Constants.PortFastTrackCost; SpendCashWithOverdraft(R7Constants.PortFastTrackCost); };
+                _evAct1 = () => { RouteChoice = 0; SlaElapsedSeconds += 12.0; };
+                _evAct2 = () => { RouteChoice = 1; SlaElapsedSeconds += 2.0; IncidentFeesUsd += R7Constants.PortFastTrackCost; SpendCashWithOverdraft(R7Constants.PortFastTrackCost); };
                 _eventModal.SetActive(true);
                 SelectControl(_btnEvOpt2);
             }
@@ -1211,6 +1263,37 @@ namespace Game.PortTrip.Runtime
             {
                 _deliverySaved = true;
                 LastSessionCode = PortTripR7HistoryService.SaveNew(LastErp, SelectedPreset, PortTripR7Loc.Current);
+                if (Cloud != null)
+                {
+                    var trace = new R7DecisionTrace
+                    {
+                        IdempotencyKey = $"r7:{LastSessionCode}:{_currentSeed}:{System.Guid.NewGuid().ToString("N").Substring(0, 8)}",
+                        SessionCode = LastSessionCode,
+                        Preset = SelectedPreset.ToString(),
+                        Seed = _currentSeed,
+                        BuyerCode = SignedBuyerCode,
+                        UsedBroker = UsedBroker,
+                        Grade = SignedContract.Grade.ToString(),
+                        PriceUsd = SignedContract.PriceUsd,
+                        Incoterm = SignedContract.Incoterm.ToString(),
+                        PayTerm = SignedContract.PayTerm.ToString(),
+                        UsedCoFta = CoFtaBought,
+                        UsedMrlLab = MrlLabBought,
+                        UsedDeepFreeze = DeepFreezeBought,
+                        UsedFxHedge = FxHedgeBought,
+                        LoanPrincipalUsd = LoanPrincipalUsd,
+                        CustomsChoice = CustomsChoice,
+                        RouteChoice = RouteChoice,
+                        ElapsedSeconds = System.Math.Round(SlaElapsedSeconds, 3),
+                        ClientReportedGross = LastErp.GrossSalesRevenue,
+                        ClientReportedNetProfit = LastErp.NetProfit,
+                        ClientReportedRank = LastErp.RankGrade,
+                        ClientReportedMfnTariff = LastErp.MfnTariffCost,
+                        ClientReportedLoanInterest = LastErp.LoanInterest,
+                        Lang = PortTripR7Loc.Current == LangCode.EN ? "EN" : "ZH"
+                    };
+                    Cloud.EnqueueAndSubmit(trace);
+                }
             }
 
             Audio?.Play(PortSfx.Deliver, 0.95f);
@@ -1325,7 +1408,8 @@ namespace Game.PortTrip.Runtime
             _btnZh.GetComponentInChildren<TextMeshProUGUI>().color = !isEn ? Color.white : PortTripUiTheme.Ink;
             _btnEn.GetComponent<Image>().color = isEn ? PortTripUiTheme.Emerald : PortTripUiTheme.CreamDeep;
             _btnEn.GetComponentInChildren<TextMeshProUGUI>().color = isEn ? Color.white : PortTripUiTheme.Ink;
-            PortTripUiTheme.SetBtnText(_btnFs, PortTripR7Loc.T(PortTripWindowManager.IsFullscreen ? "btn_win" : "btn_fs"));
+            _lastKnownFullscreen = PortTripWindowManager.IsFullscreen;
+            PortTripUiTheme.SetBtnText(_btnFs, PortTripR7Loc.T(_lastKnownFullscreen ? "btn_win" : "btn_fs"));
 
             RefreshStartScreen();
 
@@ -1396,8 +1480,53 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.SetBtnText(_btnStartGo, PortTripR7Loc.T("btn_start_month"));
             PortTripUiTheme.SetBtnText(_btnStartNew, PortTripR7Loc.T("btn_new_month"));
             PortTripUiTheme.SetBtnText(_btnStartHist, PortTripR7Loc.T("btn_history"));
+            if (_nickLbl != null) _nickLbl.text = PortTripR7Loc.T("nick_label");
+            if (_btnNickSave != null) PortTripUiTheme.SetBtnText(_btnNickSave, PortTripR7Loc.T("nick_save"));
+            if (_btnStartSync != null) PortTripUiTheme.SetBtnText(_btnStartSync, PortTripR7Loc.T("cloud_sync_btn"));
+            if (_btnSumSync != null) PortTripUiTheme.SetBtnText(_btnSumSync, PortTripR7Loc.T("cloud_sync_btn"));
+            if (_nickInput != null && Cloud != null && !_nickInput.isFocused) _nickInput.text = Cloud.Nickname;
+            RefreshCloudStatusLabels();
             var hint = _startOverlay.transform.Find("StartCard/ControlsHint")?.GetComponent<TextMeshProUGUI>();
             if (hint != null) hint.text = PortTripR7Loc.T("controls_hint");
+        }
+
+        void SaveNicknameFromUi(string raw)
+        {
+            if (Cloud == null) return;
+            if (!Cloud.TrySetNickname(raw))
+            {
+                ShowToastKey("nick_bad", PortTripUiTheme.CrimsonBg, 2.8f);
+                if (_nickInput != null) _nickInput.text = Cloud.Nickname;
+            }
+            else if (_nickInput != null)
+            {
+                _nickInput.text = Cloud.Nickname;
+            }
+        }
+
+        void RefreshCloudStatusLabels()
+        {
+            if (Cloud == null) return;
+            string txt = Cloud.State switch
+            {
+                R7CloudSyncState.Checking => PortTripR7Loc.T("cloud_checking"),
+                R7CloudSyncState.Online => PortTripR7Loc.F("cloud_online", Cloud.TotalCloudSessions),
+                R7CloudSyncState.Syncing => PortTripR7Loc.T("cloud_syncing"),
+                R7CloudSyncState.Synced => PortTripR7Loc.F("cloud_synced", Cloud.LastStatusDetail),
+                R7CloudSyncState.OfflineQueued => PortTripR7Loc.F("cloud_queued", Cloud.PendingCount),
+                R7CloudSyncState.Rejected => PortTripR7Loc.F("cloud_rejected", Cloud.LastStatusDetail),
+                R7CloudSyncState.Error => PortTripR7Loc.T("cloud_error"),
+                _ => PortTripR7Loc.T("cloud_idle")
+            };
+            Color col = Cloud.State switch
+            {
+                R7CloudSyncState.Online or R7CloudSyncState.Synced => PortTripUiTheme.Hex("#047857"),
+                R7CloudSyncState.Rejected or R7CloudSyncState.Error => PortTripUiTheme.Crimson,
+                R7CloudSyncState.OfflineQueued or R7CloudSyncState.Syncing => PortTripUiTheme.Hex("#B45309"),
+                _ => PortTripUiTheme.Hex("#475569")
+            };
+            if (_startCloudTxt != null) { _startCloudTxt.text = txt; _startCloudTxt.color = col; }
+            if (_sumCloudTxt != null) { _sumCloudTxt.text = txt; _sumCloudTxt.color = col; }
         }
 
         void RefreshNegModal()
@@ -1602,6 +1731,14 @@ namespace Game.PortTrip.Runtime
 
         void Update()
         {
+            // Keep Full / Window button label strictly synced with real browser/OS fullscreen state (Esc, F11, browser UI, iframe)
+            bool curFs = PortTripWindowManager.IsFullscreen;
+            if (curFs != _lastKnownFullscreen)
+            {
+                _lastKnownFullscreen = curFs;
+                if (_btnFs != null) PortTripUiTheme.SetBtnText(_btnFs, PortTripR7Loc.T(curFs ? "btn_win" : "btn_fs"));
+            }
+
             if (_toastTimer > 0f) { _toastTimer -= Time.unscaledDeltaTime; if (_toastTimer <= 0f) _toastObj.SetActive(false); }
             if (IsDeliverBannerOpen) { _deliverTimer -= Time.unscaledDeltaTime; if (_deliverTimer <= 0f) FinishDeliveryToSummary(); }
 
@@ -1630,13 +1767,15 @@ namespace Game.PortTrip.Runtime
             var kb = Keyboard.current;
             if (kb != null)
             {
+                // Avoid triggering driving/UI hotkeys while typing a nickname!
+                bool typingNick = _nickInput != null && _nickInput.isFocused;
 #if !UNITY_WEBGL || UNITY_EDITOR
-                if (kb.f11Key.wasPressedThisFrame) { PortTripWindowManager.ToggleFullscreen(); RefreshAllStrings(); }
+                if (!typingNick && kb.f11Key.wasPressedThisFrame) { PortTripWindowManager.ToggleFullscreen(); RefreshAllStrings(); }
 #endif
-                if (kb.tabKey.wasPressedThisFrame) CycleFocus(kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed ? -1 : 1);
-                else if (kb.eKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) TryReopenHubModal();
-                else if (kb.mKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsBankOpen && !IsAgroOpen && !IsPackOpen && !IsCustomsOpen && !IsEventOpen && !IsPauseOpen && !IsConfirmOpen) ToggleMap();
-                else if (kb.escapeKey.wasPressedThisFrame)
+                if (!typingNick && kb.tabKey.wasPressedThisFrame) CycleFocus(kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed ? -1 : 1);
+                else if (!typingNick && kb.eKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) TryReopenHubModal();
+                else if (!typingNick && kb.mKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsBankOpen && !IsAgroOpen && !IsPackOpen && !IsCustomsOpen && !IsEventOpen && !IsPauseOpen && !IsConfirmOpen) ToggleMap();
+                else if (!typingNick && kb.escapeKey.wasPressedThisFrame)
                 {
                     if (IsConfirmOpen) CloseConfirm();
                     else if (IsHistoryOpen) _historyOverlay.SetActive(false);
@@ -1645,7 +1784,7 @@ namespace Game.PortTrip.Runtime
                     else if (IsPauseOpen) SetPaused(false);
                     else if (!IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsEventOpen) SetPaused(true);
                 }
-                else if (kb.rKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) Truck.UnstuckToNearestRoad();
+                else if (!typingNick && kb.rKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) Truck.UnstuckToNearestRoad();
                 else if (IsDeliverBannerOpen && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) FinishDeliveryToSummary();
             }
             UpdateFocusRing();

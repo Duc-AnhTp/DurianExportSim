@@ -16,6 +16,7 @@ namespace Game.PortTrip.Runtime
     {
         public Material StandardMaterialTemplate;
         public Material TransparentMaterialTemplate;
+        public GameObject ReeferCraneObjPrefab;
 
         public PortTripR7RoadGraph Graph { get; } = new PortTripR7RoadGraph();
         public Vector3 TruckSpawnPos { get; private set; } = new Vector3(0f, 0f, -100f);
@@ -587,6 +588,22 @@ namespace Game.PortTrip.Runtime
 
             BuildWorker(root, new Vector3(-178f, 0f, 123.5f), Quaternion.Euler(0f, 180f, 0f), new Color(0.98f, 0.44f, 0.12f), R7HubId.SeaportA);
             CreateSupportedSign(root, "hub_port_a", new Vector3(-185f, 12.2f, 115f), new Vector3(-185f, 8.6f, 115f), uiFont, Color.white, 7.6f, new Color(0.08f, 0.46f, 0.30f));
+
+            // Real original .obj/.mtl 3D Reefer Terminal Crane Hub model displayed prominently in the port harbor scene
+            if (ReeferCraneObjPrefab != null)
+            {
+                var objInst = Instantiate(ReeferCraneObjPrefab, root);
+                objInst.name = "OriginalObj_ReeferCraneHub";
+                objInst.transform.position = new Vector3(-142f, 0.05f, 127f);
+                objInst.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
+                objInst.transform.localScale = Vector3.one * 1.25f;
+                // Ensure shadows cast cleanly without missing URP/Standard shader warnings
+                foreach (var r in objInst.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                    r.receiveShadows = true;
+                }
+            }
         }
 
         void BuildLandPortB(Transform root, TMP_FontAsset uiFont)

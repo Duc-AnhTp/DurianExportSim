@@ -219,6 +219,21 @@ namespace Game.PortTrip.Core
             ["hist_title"] = ("本机匿名 ERP 历史记录", "Anonymous ERP Session History"),
             ["hist_empty"] = ("暂无记录。完成一次月度出口后自动保存。", "No sessions yet. Complete a trip to record."),
             ["hist_clear"] = ("清空记录", "Clear History"),
+
+            // Cloud ERP Sync & Safe Nickname (r7 Cloud — uses 100% NotoSansSC-R7-Subset glyphs!)
+            ["nick_label"] = ("网名：", "Nick:"),
+            ["nick_placeholder"] = ("1-24位中文/EN", "1-24 chars"),
+            ["nick_save"] = ("保存", "Save"),
+            ["nick_bad"] = ("网名有误（1-24位中文/EN）", "Invalid nickname (1-24 ZH/EN/digits/_/-)"),
+            ["cloud_sync_btn"] = ("立即重发", "Sync Now"),
+            ["cloud_idle"] = ("线上待接", "Cloud Ready"),
+            ["cloud_checking"] = ("正在检查线上…", "Checking Cloud…"),
+            ["cloud_online"] = ("线上已通 ({0})", "Cloud SQL Online ({0})"),
+            ["cloud_syncing"] = ("正在上传记录…", "Syncing to Cloud…"),
+            ["cloud_synced"] = ("已上传线上 {0}", "Synced to Cloud {0}"),
+            ["cloud_queued"] = ("排队待发 ({0})", "Offline Queued ({0}) · Auto-Retry"),
+            ["cloud_rejected"] = ("线上已退回：{0}", "Server Rejected: {0}"),
+            ["cloud_error"] = ("暂未接通 · 本机已保存", "Cloud Unreachable · Saved Locally"),
         };
 
         public static string T(string key)
