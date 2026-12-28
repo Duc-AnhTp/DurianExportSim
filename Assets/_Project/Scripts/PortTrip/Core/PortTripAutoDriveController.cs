@@ -47,6 +47,7 @@ namespace Game.PortTrip.Core
         int _wpIndex;
         bool _forceStopUntilDecision;
         string _lastBlockedSig = "";
+        float _reverseExitTimer;
 
         public void ResetTrip()
         {
@@ -60,6 +61,7 @@ namespace Game.PortTrip.Core
             _forceStopUntilDecision = false;
             _waypoints.Clear();
             _wpIndex = 0;
+            _reverseExitTimer = 0f;
             _lastBlockedSig = "";
         }
 
@@ -132,6 +134,7 @@ namespace Game.PortTrip.Core
             TargetHub = targetHub;
             _waypoints.Clear();
             _wpIndex = 0;
+            _reverseExitTimer = 0f;
             _lastBlockedSig = BuildBlockedSignature(graph);
 
             if (graph == null || targetHub == R7HubId.None)
@@ -181,10 +184,13 @@ namespace Game.PortTrip.Core
                 float dz = bay.CenterZ - hubNode.Z;
                 if (bay.SizeZ > bay.SizeX)
                 {
-                    // North-South bay offset east/west of road (AgroA, AgroB): enter along road slightly north/south first
-                    float approachSign = pz <= bay.CenterZ ? -1f : 1f;
-                    _waypoints.Add((hubNode.X, bay.CenterZ + approachSign * 8.0f, false, true, false));
-                    _waypoints.Add((bay.CenterX, bay.CenterZ, false, true, true));
+                    // North-South bay offset east/west of road (AgroA, AgroB): pull in parallel north-south!
+                    float approachSign = Math.Sign(pz - bay.CenterZ);
+                    if (Math.Abs(approachSign) < 0.1f) approachSign = -1f;
+                    if (_waypoints.Count > 0) _waypoints.RemoveAt(_waypoints.Count - 1);
+                    _waypoints.Add((hubNode.X, bay.CenterZ + approachSign * 14.0f, false, true, false));
+                    _waypoints.Add((bay.CenterX, bay.CenterZ + approachSign * 7.0f, false, true, false));
+                    _waypoints.Add((bay.CenterX, bay.CenterZ - approachSign * 1.5f, false, true, true));
                 }
                 else
                 {
@@ -211,7 +217,14 @@ namespace Game.PortTrip.Core
                     }
                     else
                     {
-                        _waypoints.Add((bay.CenterX, bay.CenterZ, false, true, true));
+                        // Approaching from right/left straight into bay: pull parallel along bay X slightly on the curb side!
+                        float enterDir = Math.Sign(px - bay.CenterX);
+                        if (Math.Abs(enterDir) < 0.1f) enterDir = 1f;
+                        // Replace hubNode with wide entry alignment slightly BEFORE the bay on the road edge
+                        if (_waypoints.Count > 0) _waypoints.RemoveAt(_waypoints.Count - 1);
+                        _waypoints.Add((bay.CenterX + enterDir * 12.0f, hubNode.Z, false, true, false));
+                        _waypoints.Add((bay.CenterX + enterDir * 6.0f, bay.CenterZ, false, true, false));
+                        _waypoints.Add((bay.CenterX - enterDir * 2.0f, bay.CenterZ, false, true, true));
                     }
                 }
             }
@@ -281,7 +294,7 @@ namespace Game.PortTrip.Core
                 var wp = _waypoints[_wpIndex];
                 float dx = wp.x - px, dz = wp.z - pz;
                 float dist = (float)Math.Sqrt(dx * dx + dz * dz);
-                float passRadius = wp.isBayExit ? 5.2f : (wp.isBayEntry ? 5.0f : 7.8f);
+                float passRadius = wp.isBayExit ? 5.8f : (wp.isBayEntry ? 5.2f : 7.8f);
                 if (dist <= passRadius) _wpIndex++;
                 else break;
             }
@@ -289,20 +302,29 @@ namespace Game.PortTrip.Core
             var target = _waypoints[_wpIndex];
             float tx = target.x, tz = target.z;
 
-            // Real semi-truck maneuver: if exiting an off-road loading bay and the road lies BEHIND the cab,
-            // smoothly REVERSE straight out onto the road (never plow forward into the dock building!)
+            // If starting off-road inside a loading bay and the road lies behind the cab,
+            // reverse smoothly for up to 2.2s until clear of the dock apron, then shift forward onto the highway!
             if (target.isBayExit)
             {
                 float ex = tx - px, ez = tz - pz;
                 float eDot = fwdX * ex + fwdZ * ez;
-                if (eDot < -0.15f)
+                float eDist = (float)Math.Sqrt(ex * ex + ez * ez);
+                if (eDist <= 5.8f || _reverseExitTimer >= 2.2f)
                 {
-                    float eCross = fwdZ * ex - fwdX * ez;
-                    float eDist = (float)Math.Sqrt(ex * ex + ez * ez);
-                    // Gentle backing steer keeping trailer articulation controlled (zero jackknife!)
-                    float revAng = (float)(Math.Atan2(-eCross, -eDot) * 180.0 / Math.PI);
-                    float revSteer = Clamp(-revAng / 35f, -0.55f, 0.55f);
-                    cmd.Throttle = eDist < 3.5f ? -0.45f : -0.80f;
+                    _wpIndex = Math.Min(_wpIndex + 1, _waypoints.Count - 1);
+                    target = _waypoints[_wpIndex];
+                    tx = target.x; tz = target.z;
+                    _reverseExitTimer = 0f;
+                }
+                else if (eDot < -0.05f)
+                {
+                    if (dt > 0f) _reverseExitTimer += dt;
+                    float psiRad = (float)(Math.Atan2(Math.Sin(tractorYawDeg * Math.PI / 180.0 - trailerYawDeg * Math.PI / 180.0),
+                                                      Math.Cos(tractorYawDeg * Math.PI / 180.0 - trailerYawDeg * Math.PI / 180.0)));
+                    float psiDeg = psiRad * (float)(180.0 / Math.PI);
+                    // Only dampen steering slightly to avoid jackknifing; never orbit!
+                    float revSteer = Clamp(-psiDeg / 40f, -0.28f, 0.28f);
+                    cmd.Throttle = -0.85f;
                     cmd.Steer = revSteer;
                     cmd.Brake = false;
                     cmd.TargetSpeedMps = -4.5f;

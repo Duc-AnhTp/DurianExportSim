@@ -17,7 +17,7 @@
     }
   ],
   "vars": {
-    "APP_VERSION": "r7-cloud-v7",
+    "APP_VERSION": "r7-cloud-v8",
     "WIN64_ZIP_NAME": "MuaVang-PortTrip-Cloud-Win64.zip",
     "RATE_LIMIT_PER_MIN": "30"
   },

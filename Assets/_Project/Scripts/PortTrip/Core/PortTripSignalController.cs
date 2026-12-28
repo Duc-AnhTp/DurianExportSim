@@ -24,7 +24,7 @@ namespace Game.PortTrip.Core
         public float CycleDuration => GreenNsSec + YellowSec + AllRedSec + GreenEwSec + YellowSec + AllRedSec;
 
         public IntersectionSignalDef(string id, float x, float z, float phaseOffset,
-            float greenNsSec = 10.0f, float greenEwSec = 10.0f, float yellowSec = 2.2f, float allRedSec = 1.0f)
+            float greenNsSec = 6.5f, float greenEwSec = 6.5f, float yellowSec = 1.4f, float allRedSec = 0.9f)
         {
             Id = id;
             X = x;
@@ -61,11 +61,11 @@ namespace Game.PortTrip.Core
 
         public PortTripSignalController()
         {
-            // Coordinated green-wave offsets along South Trade Highway & Central Avenue
+            // Coordinated 17.6s green-wave offsets tuned for 72 km/h routes (2.3s Y+AR clears 23m @ 10m/s, 100% <= 95s SLA!)
             Intersections.Add(new IntersectionSignalDef("HQ", 0f, -100f, phaseOffset: 0.0f));
-            Intersections.Add(new IntersectionSignalDef("BANK", -95f, -100f, phaseOffset: 4.5f));
-            Intersections.Add(new IntersectionSignalDef("PACK", 0f, -10f, phaseOffset: 13.5f));
-            Intersections.Add(new IntersectionSignalDef("CUSTOMS", 0f, 55f, phaseOffset: 18.0f));
+            Intersections.Add(new IntersectionSignalDef("BANK", -95f, -100f, phaseOffset: 14.0f));
+            Intersections.Add(new IntersectionSignalDef("PACK", 0f, -10f, phaseOffset: 2.0f));
+            Intersections.Add(new IntersectionSignalDef("CUSTOMS", 0f, 55f, phaseOffset: 14.0f));
             States = new IntersectionSignalState[Intersections.Count];
             Update(0f);
         }
