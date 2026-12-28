@@ -19,8 +19,9 @@ namespace Game.PortTrip.Runtime
         public GameObject ReeferCraneObjPrefab;
 
         public PortTripR7RoadGraph Graph { get; } = new PortTripR7RoadGraph();
-        public Vector3 TruckSpawnPos { get; private set; } = new Vector3(0f, 0f, -100f);
-        public Quaternion TruckSpawnRot { get; private set; } = Quaternion.Euler(0f, -90f, 0f);
+        public PortTripR7HarborTown Town { get; } = new PortTripR7HarborTown();
+        public Vector3 TruckSpawnPos { get; private set; }
+        public Quaternion TruckSpawnRot { get; private set; }
         public Vector3[] RoadRecoveryPoints { get; private set; }
 
         public System.Action<R7HubId> OnHubEntered;
@@ -29,8 +30,9 @@ namespace Game.PortTrip.Runtime
         // QA inspection metrics
         public float AnimTime { get; private set; }
         public int TotalBuildingCount { get; private set; }
+        public int TotalSolidBuildingColliders { get; private set; }
         public Vector3 PrimaryCraneTrolleyPos => _primaryTrolley != null ? _primaryTrolley.position : Vector3.zero;
-        public Vector3 AmbientTruck0Pos => _ambientTrucks.Count > 0 ? _ambientTrucks[0].Tf.position : Vector3.zero;
+        public Vector3 AmbientTruck0Pos => Town.FirstVehiclePos;
 
         struct CraneRig
         {
@@ -92,17 +94,39 @@ namespace Game.PortTrip.Runtime
 
         public void BuildWorld(TMP_FontAsset uiFont)
         {
+            var sp = PortTripR7RoadGraph.GetDefaultSpawnPose();
+            TruckSpawnPos = new Vector3(sp.x, 0f, sp.z);
+            TruckSpawnRot = Quaternion.Euler(0f, sp.yawDeg, 0f);
+            TotalSolidBuildingColliders = 0;
+
             _stdBase = StandardMaterialTemplate != null ? StandardMaterialTemplate : new Material(Shader.Find("Standard") ?? Shader.Find("Diffuse"));
             _transBase = TransparentMaterialTemplate != null ? TransparentMaterialTemplate : new Material(Shader.Find("Unlit/Transparent") ?? Shader.Find("Sprites/Default"));
 
             SetupLighting();
+            Town.InitMaterials(MakeStd, MakeEmissive);
 
             var root = new GameObject("RegionWorld_r7").transform;
             root.SetParent(transform, false);
 
+            var sidewalkMat = MakeStd(Color.white, 0.12f, 0f, PortTripTextures.CreateSidewalkTex(), new Vector2(8f, 2f));
+            var curbMat = MakeStd(new Color(0.68f, 0.66f, 0.60f), 0.14f);
+            var paintMat = MakeStd(new Color(0.96f, 0.96f, 0.93f), 0.10f);
+            var poleMat = MakeStd(new Color(0.28f, 0.31f, 0.36f), 0.42f, 0.35f);
+            var housingMat = MakeStd(new Color(0.16f, 0.18f, 0.22f), 0.30f, 0.15f);
+            var woodMat = MakeStd(new Color(0.56f, 0.38f, 0.22f), 0.16f);
+            var creamMat = MakeStd(new Color(0.95f, 0.93f, 0.87f), 0.18f);
+            var durianMat = MakeStd(new Color(0.94f, 0.78f, 0.14f), 0.26f);
+            var crateMat = MakeStd(Color.white, 0.20f, 0f, PortTripTextures.CreateCrateTex());
+            var skinMat = MakeStd(new Color(0.92f, 0.76f, 0.60f));
+            var awnEmerald = MakeStd(Color.white, 0.20f, 0f, PortTripTextures.CreateAwningTex(new Color(0.08f, 0.56f, 0.40f), new Color(0.96f, 0.94f, 0.86f)), new Vector2(2f, 1f));
+            var awnAmber = MakeStd(Color.white, 0.20f, 0f, PortTripTextures.CreateAwningTex(new Color(0.94f, 0.68f, 0.12f), new Color(0.98f, 0.95f, 0.86f)), new Vector2(2f, 1f));
+            var awnCoral = MakeStd(Color.white, 0.20f, 0f, PortTripTextures.CreateAwningTex(new Color(0.86f, 0.34f, 0.20f), new Color(0.98f, 0.94f, 0.88f)), new Vector2(2f, 1f));
+
             BuildGroundWaterAndHills(root);
             BuildRiverAndBridges(root);
             BuildRoads(root);
+            Town.BuildSidewalksAndCrossings(root, sidewalkMat, curbMat, paintMat);
+            Town.BuildTrafficSignals(root, poleMat, housingMat);
             BuildHQ(root, uiFont);
             BuildColdChainBankHub(root, uiFont);
             BuildAgroZoneA(root, uiFont);
@@ -111,10 +135,15 @@ namespace Game.PortTrip.Runtime
             BuildCustomsCoHall(root, uiFont);
             BuildSeaportA(root, uiFont);
             BuildLandPortB(root, uiFont);
+            Town.BuildDurianMarketStreet(
+                root, woodMat, creamMat, durianMat, crateMat, poleMat,
+                awnEmerald, awnAmber, awnCoral, paintMat, skinMat,
+                MakeStd, (p, pos, rot, col) => BuildMiniTruck(p, pos, rot, col),
+                CreateSupportedSign, uiFont);
             BuildTreesAndJunctionSigns(root, uiFont);
             BuildRichPortDecor(root);
             BuildCityAndIndustrialDistricts(root);
-            BuildAmbientOuterTraffic(root);
+            Town.BuildSmartAmbientTraffic(root, BuildMiniTruck);
             BuildHubTriggers(root);
             BuildBeacon(root);
             BuildGpsChevrons(root);
@@ -141,11 +170,11 @@ namespace Game.PortTrip.Runtime
             var sun = FindObjectOfType<Light>();
             if (sun == null) sun = new GameObject("SunLight", typeof(Light)).GetComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1.0f, 0.94f, 0.80f);
-            sun.intensity = 0.95f;
+            sun.color = new Color(1.0f, 0.94f, 0.84f);
+            sun.intensity = 1.08f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.62f;
-            sun.transform.rotation = Quaternion.Euler(48f, -36f, 0f);
+            sun.shadowStrength = 0.56f;
+            sun.transform.rotation = Quaternion.Euler(44f, -38f, 0f);
 
             var cam = Camera.main;
             if (cam != null)
@@ -242,7 +271,7 @@ namespace Game.PortTrip.Runtime
             ocean.GetComponent<Renderer>().sharedMaterial = _waterMat;
             ocean.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            var southGround = MakeStd(new Color(0.55f, 0.68f, 0.43f), 0.08f);
+            var southGround = MakeStd(new Color(0.45f, 0.58f, 0.35f), 0.06f);
             var northQuay = MakeStd(Color.white, 0.14f, 0f, PortTripTextures.CreateConcreteTex(), new Vector2(40f, 14f));
             var curb = MakeStd(Color.white, 0.2f, 0f, PortTripTextures.CreateStripeBannerTex(new Color(0.94f, 0.72f, 0.14f), new Color(0.24f, 0.26f, 0.28f)), new Vector2(36f, 1f));
 
@@ -305,8 +334,8 @@ namespace Game.PortTrip.Runtime
             Box(root, "BorderRoadExt", new Vector3(220f, 0.02f, 115f), new Vector3(60f, 0.04f, PortTripR7RoadGraph.RoadWidth), roadMat);
             var tunnelDark = MakeStd(new Color(0.06f, 0.07f, 0.08f), 0.02f);
             var concrete = MakeStd(new Color(0.68f, 0.68f, 0.64f), 0.16f);
-            Box(root, "TunnelL", new Vector3(244f, 4.4f, 107.2f), new Vector3(3.4f, 8.8f, 2.4f), concrete);
-            Box(root, "TunnelR", new Vector3(244f, 4.4f, 122.8f), new Vector3(3.4f, 8.8f, 2.4f), concrete);
+            Box(root, "TunnelL", new Vector3(244f, 4.4f, 107.2f), new Vector3(3.4f, 8.8f, 2.4f), concrete, true);
+            Box(root, "TunnelR", new Vector3(244f, 4.4f, 122.8f), new Vector3(3.4f, 8.8f, 2.4f), concrete, true);
             Box(root, "TunnelTop", new Vector3(244f, 9.2f, 115f), new Vector3(3.8f, 2.4f, 18.2f), concrete);
             Box(root, "TunnelHole", new Vector3(245.5f, 4.1f, 115f), new Vector3(1.6f, 8.2f, 13.8f), tunnelDark);
 
@@ -356,8 +385,8 @@ namespace Game.PortTrip.Runtime
 
                 if (i == 1)
                 {
-                    Box(b, "PylonW", new Vector3(bx - 8.2f, 9.0f, 22f), new Vector3(1.2f, 18.0f, 1.4f), steel);
-                    Box(b, "PylonE", new Vector3(bx + 8.2f, 9.0f, 22f), new Vector3(1.2f, 18.0f, 1.4f), steel);
+                    Box(b, "PylonW", new Vector3(bx - 8.2f, 9.0f, 22f), new Vector3(1.2f, 18.0f, 1.4f), steel, true);
+                    Box(b, "PylonE", new Vector3(bx + 8.2f, 9.0f, 22f), new Vector3(1.2f, 18.0f, 1.4f), steel, true);
                     Box(b, "PylonTop", new Vector3(bx, 16.5f, 22f), new Vector3(17.8f, 1.2f, 1.2f), steel);
                     foreach (float sx in new[] { -7.9f, 7.9f })
                     foreach (float dz in new[] { -1f, 1f })
@@ -409,64 +438,91 @@ namespace Game.PortTrip.Runtime
         {
             var wall = MakeStd(new Color(0.95f, 0.93f, 0.87f), 0.22f);
             var blue = MakeStd(new Color(0.10f, 0.42f, 0.68f), 0.35f);
-            var glass = MakeStd(new Color(0.55f, 0.82f, 0.96f), 0.85f, 0.15f);
+            var darkGlass = MakeStd(new Color(0.20f, 0.44f, 0.66f), 0.88f, 0.25f);
+            var glass = MakeStd(new Color(0.55f, 0.82f, 0.96f), 0.85f, 0.18f);
             var gold = MakeStd(new Color(0.95f, 0.74f, 0.14f), 0.3f);
+            var stone = MakeStd(Color.white, 0.12f, 0f, PortTripTextures.CreateSidewalkTex(), new Vector2(10f, 5f));
 
-            Box(root, "HQ_Plaza", new Vector3(0f, 0.03f, -124f), new Vector3(72f, 0.06f, 34f), MakeStd(new Color(0.84f, 0.79f, 0.68f)));
-            Box(root, "HQ_Tower", new Vector3(0f, 7.5f, -130f), new Vector3(28f, 15f, 13f), wall, true);
-            Box(root, "HQ_Roof", new Vector3(0f, 15.5f, -130f), new Vector3(30f, 1.2f, 14.6f), blue);
-            Box(root, "HQ_Glass1", new Vector3(0f, 3.2f, -123.3f), new Vector3(18f, 5.4f, 0.25f), glass);
-            Box(root, "HQ_Glass2", new Vector3(0f, 10.2f, -123.3f), new Vector3(24f, 3.2f, 0.25f), glass);
-            Box(root, "HQ_Canopy", new Vector3(0f, 6.2f, -120.5f), new Vector3(20f, 0.55f, 5.4f), gold);
-            Box(root, "HQ_Pad", new Vector3(0f, 0.06f, -100f), new Vector3(11f, 0.02f, 11f), MakeEmissive(new Color(0.18f, 0.62f, 0.90f), 0.22f));
+            // Plaza & setback podium behind separated south-side departure bay
+            Box(root, "HQ_Plaza", new Vector3(0f, 0.03f, -126f), new Vector3(76f, 0.06f, 32f), stone);
+            Box(root, "HQ_Podium", new Vector3(0f, 3.2f, -129f), new Vector3(36f, 6.4f, 14f), wall, true);
+            Box(root, "HQ_LobbyGlass", new Vector3(0f, 2.7f, -121.9f), new Vector3(24f, 4.8f, 0.25f), glass);
+            Box(root, "HQ_Canopy", new Vector3(0f, 5.6f, -119.5f), new Vector3(22f, 0.55f, 5.2f), gold);
 
-            CreateSupportedSign(root, "hub_hq", new Vector3(0f, 19.2f, -128f), new Vector3(0f, 15.2f, -128f), uiFont, Color.white, 7.6f, new Color(0.08f, 0.34f, 0.56f));
+            // Glass mid-rise landmark tower set back behind the podium
+            Box(root, "HQ_Tower", new Vector3(0f, 15.0f, -133f), new Vector3(22f, 19f, 11f), darkGlass, true);
+            for (int fy = 8; fy <= 22; fy += 4)
+                Box(root, $"HQ_Band_{fy}", new Vector3(0f, fy, -133f), new Vector3(22.6f, 0.55f, 11.6f), wall);
+            Box(root, "HQ_Roof", new Vector3(0f, 25.0f, -133f), new Vector3(24f, 1.2f, 12.6f), blue);
+            Box(root, "HQ_Spire", new Vector3(0f, 30.2f, -133f), new Vector3(0.9f, 9.5f, 0.9f), gold);
+
+            // Flanking glass financial tower (west wing) set back
+            Box(root, "HQ_WestTower", new Vector3(-25f, 11.0f, -134f), new Vector3(13f, 22f, 10f), darkGlass, true);
+            Box(root, "HQ_WestCap", new Vector3(-25f, 22.4f, -134f), new Vector3(14f, 1.0f, 11f), blue);
+            // Plaza planter fountain in front of lobby (clear of bay!)
+            Box(root, "HQ_PlanterRim", new Vector3(15f, 0.35f, -120f), new Vector3(5.6f, 0.7f, 3.6f), wall, true);
+            Box(root, "HQ_PlanterWater", new Vector3(15f, 0.62f, -120f), new Vector3(4.6f, 0.2f, 2.6f), glass);
+
+            // Separated HQ departure bay along South curb (clear of HQ intersection!)
+            var hqBay = PortTripR7RoadGraph.GetHubBay(R7HubId.HQ);
+            Box(root, "HQ_Pad", new Vector3(hqBay.CenterX, 0.06f, hqBay.CenterZ), new Vector3(hqBay.SizeX, 0.02f, hqBay.SizeZ), MakeEmissive(new Color(0.18f, 0.62f, 0.90f), 0.24f));
+
+            CreateSupportedSign(root, "hub_s_hq", new Vector3(0f, 28.5f, -130f), new Vector3(0f, 24.8f, -130f), uiFont, Color.white, 7.6f, new Color(0.08f, 0.34f, 0.56f));
         }
 
         void BuildColdChainBankHub(Transform root, TMP_FontAsset uiFont)
         {
             var violet = MakeStd(new Color(0.36f, 0.26f, 0.70f), 0.32f);
             var frost = MakeStd(new Color(0.84f, 0.94f, 0.99f), 0.35f, 0.1f);
-            var glass = MakeStd(new Color(0.45f, 0.78f, 0.98f), 0.85f, 0.2f);
-            var pad = MakeEmissive(new Color(0.48f, 0.36f, 0.86f), 0.24f);
+            var glass = MakeStd(new Color(0.34f, 0.68f, 0.92f), 0.88f, 0.22f);
+            var pad = MakeEmissive(new Color(0.48f, 0.36f, 0.86f), 0.26f);
 
-            // Located at (-95, -100) right along South Highway toward Agro-Zone A
-            Box(root, "Bank_Pad", new Vector3(-95f, 0.055f, -100f), new Vector3(12f, 0.02f, 12f), pad);
-            Box(root, "Bank_Plaza", new Vector3(-95f, 0.03f, -124f), new Vector3(50f, 0.06f, 28f), MakeStd(new Color(0.78f, 0.82f, 0.88f)));
-            // Trade Bank Glass Building
-            Box(root, "Bank_Building", new Vector3(-106f, 5.5f, -124f), new Vector3(18f, 11f, 12f), frost, true);
-            Box(root, "Bank_Crown", new Vector3(-106f, 11.4f, -124f), new Vector3(19.6f, 1.2f, 13.4f), violet);
-            Box(root, "Bank_Glass", new Vector3(-106f, 5.2f, -117.8f), new Vector3(14f, 7.6f, 0.25f), glass);
-            // Adjacent Cold-Chain Storage Dome/Warehouse with animated frost mist puffs!
-            Box(root, "Cold_Store", new Vector3(-84f, 4.2f, -124f), new Vector3(18f, 8.4f, 12f), frost, true);
-            Box(root, "Cold_Roof", new Vector3(-84f, 8.8f, -124f), new Vector3(19f, 1.0f, 13f), MakeStd(new Color(0.18f, 0.62f, 0.84f), 0.35f));
-            Box(root, "Cold_Door", new Vector3(-84f, 2.2f, -117.8f), new Vector3(5.6f, 4.4f, 0.3f), MakeStd(new Color(0.22f, 0.34f, 0.46f)));
+            // Separated pull-in bay along South side of South Highway (clear of intersection & signals!)
+            var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Bank);
+            Box(root, "Bank_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), pad);
+            Box(root, "Bank_Plaza", new Vector3(-95f, 0.03f, -126f), new Vector3(54f, 0.06f, 26f), MakeStd(Color.white, 0.12f, 0f, PortTripTextures.CreateSidewalkTex(), new Vector2(8f, 4f)));
+            // Trade Bank Glass Tower set back behind lobby podium
+            Box(root, "Bank_Podium", new Vector3(-106f, 2.8f, -125f), new Vector3(20f, 5.6f, 12f), frost, true);
+            Box(root, "Bank_Building", new Vector3(-106f, 10.2f, -128f), new Vector3(15f, 14f, 10f), glass, true);
+            Box(root, "Bank_Crown", new Vector3(-106f, 17.6f, -128f), new Vector3(16.6f, 1.3f, 11.4f), violet);
+            Box(root, "Bank_Glass", new Vector3(-106f, 2.7f, -118.9f), new Vector3(14f, 4.4f, 0.25f), glass);
+            // Adjacent Cold-Chain Storage Warehouse with animated frost mist puffs!
+            Box(root, "Cold_Store", new Vector3(-84f, 4.2f, -125f), new Vector3(18f, 8.4f, 12f), frost, true);
+            Box(root, "Cold_Roof", new Vector3(-84f, 8.8f, -125f), new Vector3(19f, 1.0f, 13f), MakeStd(new Color(0.18f, 0.62f, 0.84f), 0.35f));
+            Box(root, "Cold_Door", new Vector3(-84f, 2.2f, -118.9f), new Vector3(5.6f, 4.4f, 0.3f), MakeStd(new Color(0.22f, 0.34f, 0.46f)));
 
             // Animated cold-vapor mist puffs drifting gently out of cold-storage vents
             var mistMat = MakeStd(new Color(0.92f, 0.98f, 1.0f, 0.72f), 0.1f);
             for (int i = 0; i < 6; i++)
             {
-                Vector3 origin = new Vector3(-86.5f + (i % 3) * 2.5f, 1.2f, -116.5f);
+                Vector3 origin = new Vector3(-86.5f + (i % 3) * 2.5f, 1.2f, -117.5f);
                 var puff = Sphere(root, $"ColdMist_{i}", origin, Vector3.one * 1.4f, mistMat);
                 _mistPuffs.Add(new ColdMistPuff { Tf = puff.transform, Origin = origin, Phase = i * 1.05f });
             }
 
-            BuildWorker(root, new Vector3(-95f, 0f, -111f), Quaternion.Euler(0f, 0f, 0f), new Color(0.38f, 0.62f, 0.98f), R7HubId.Bank);
-            CreateSupportedSign(root, "hub_bank", new Vector3(-95f, 15.2f, -118f), new Vector3(-95f, 0f, -118f), uiFont, Color.white, 7.2f, new Color(0.32f, 0.22f, 0.62f));
+            BuildWorker(root, new Vector3(-95f, 0f, -116.5f), Quaternion.Euler(0f, 0f, 0f), new Color(0.38f, 0.62f, 0.98f), R7HubId.Bank);
+            CreateSupportedSign(root, "hub_s_bank", new Vector3(-95f, 21.0f, -124f), new Vector3(-95f, 8.6f, -124f), uiFont, Color.white, 7.2f, new Color(0.32f, 0.22f, 0.62f));
         }
 
         void BuildAgroZoneA(Transform root, TMP_FontAsset uiFont)
         {
             var wood = MakeStd(new Color(0.56f, 0.38f, 0.22f), 0.15f);
             var roof = MakeStd(new Color(0.76f, 0.42f, 0.16f), 0.22f);
+            var gold = MakeStd(new Color(0.95f, 0.74f, 0.16f), 0.26f);
             var crate = MakeStd(Color.white, 0.22f, 0f, PortTripTextures.CreateCrateTex());
 
-            Box(root, "AgroA_Pad", new Vector3(-180f, 0.055f, -35f), new Vector3(12f, 0.02f, 12f), MakeEmissive(new Color(0.95f, 0.74f, 0.16f), 0.24f));
-            Box(root, "AgroA_Shed", new Vector3(-202f, 3.2f, -35f), new Vector3(10f, 6.4f, 15f), wood, true);
-            Box(root, "AgroA_Roof", new Vector3(-202f, 6.8f, -35f), new Vector3(11.6f, 1.0f, 16.6f), roof);
-            Box(root, "AgroA_Awning", new Vector3(-191f, 4.2f, -35f), new Vector3(6f, 0.4f, 12f), MakeStd(new Color(0.95f, 0.74f, 0.16f)));
+            var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.AgroA);
+            Box(root, "AgroA_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.95f, 0.74f, 0.16f), 0.26f));
+            // Orchard Gateway Arch framing entrance to Agro-Zone A
+            Box(root, "AgroA_GateN", new Vector3(-186.5f, 4.0f, -26.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
+            Box(root, "AgroA_GateS", new Vector3(-186.5f, 4.0f, -43.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
+            Box(root, "AgroA_GateTop", new Vector3(-186.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 18.6f), gold);
+
+            Box(root, "AgroA_Shed", new Vector3(-203f, 3.2f, -35f), new Vector3(10f, 6.4f, 15f), wood, true);
+            Box(root, "AgroA_Roof", new Vector3(-203f, 6.8f, -35f), new Vector3(11.6f, 1.0f, 16.6f), roof);
+            Box(root, "AgroA_Awning", new Vector3(-196.5f, 4.2f, -35f), new Vector3(4.5f, 0.4f, 12f), gold);
             for (int i = 0; i < 4; i++)
-                Box(root, $"AgroA_Crate_{i}", new Vector3(-194f, 0.7f, -41f + i * 2.5f), new Vector3(1.8f, 1.4f, 1.8f), crate);
+                Box(root, $"AgroA_Crate_{i}", new Vector3(-196.5f, 0.7f, -41f + i * 2.5f), new Vector3(1.8f, 1.4f, 1.8f), crate, true);
 
             for (int r = 0; r < 3; r++)
             for (int c = 0; c < 6; c++)
@@ -476,30 +532,37 @@ namespace Game.PortTrip.Runtime
                 BuildDurianTree(root, tp, 1.0f);
             }
 
-            BuildWorker(root, new Vector3(-191f, 0f, -30f), Quaternion.Euler(0f, 90f, 0f), new Color(0.98f, 0.44f, 0.12f), R7HubId.AgroA);
-            CreateSupportedSign(root, "hub_agro_a", new Vector3(-191f, 10.6f, -35f), new Vector3(-191f, 0f, -35f), uiFont, Color.white, 7.2f, new Color(0.58f, 0.36f, 0.06f));
+            BuildWorker(root, new Vector3(-196f, 0f, -29.5f), Quaternion.Euler(0f, 90f, 0f), new Color(0.98f, 0.44f, 0.12f), R7HubId.AgroA);
+            CreateSupportedSign(root, "hub_s_agro_a", new Vector3(-186.5f, 11.4f, -35f), new Vector3(-186.5f, 8.8f, -35f), uiFont, Color.white, 7.2f, new Color(0.58f, 0.36f, 0.06f));
         }
 
         void BuildAgroZoneB(Transform root, TMP_FontAsset uiFont)
         {
             var wall = MakeStd(new Color(0.86f, 0.80f, 0.66f), 0.18f);
             var roof = MakeStd(new Color(0.62f, 0.24f, 0.16f), 0.24f);
+            var orange = MakeStd(new Color(0.90f, 0.46f, 0.14f), 0.24f);
             var crate = MakeStd(Color.white, 0.22f, 0f, PortTripTextures.CreateCrateTex());
 
-            Box(root, "AgroB_Pad", new Vector3(175f, 0.055f, -35f), new Vector3(12f, 0.02f, 12f), MakeEmissive(new Color(0.90f, 0.48f, 0.14f), 0.24f));
-            Box(root, "AgroB_Terrace", new Vector3(208f, 1.4f, -35f), new Vector3(44f, 2.8f, 70f), MakeStd(new Color(0.32f, 0.52f, 0.30f)));
-            Box(root, "AgroB_Barn", new Vector3(198f, 3.8f, -35f), new Vector3(10f, 7.6f, 16f), wall, true);
-            Box(root, "AgroB_Roof", new Vector3(198f, 8.0f, -35f), new Vector3(11.6f, 1.0f, 17.6f), roof);
-            Box(root, "AgroB_Awning", new Vector3(187f, 4.2f, -35f), new Vector3(6f, 0.4f, 12f), MakeStd(new Color(0.90f, 0.46f, 0.14f)));
+            var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.AgroB);
+            Box(root, "AgroB_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.90f, 0.48f, 0.14f), 0.26f));
+            // Orchard Gateway Arch framing entrance to Agro-Zone B
+            Box(root, "AgroB_GateN", new Vector3(181.5f, 4.0f, -26.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
+            Box(root, "AgroB_GateS", new Vector3(181.5f, 4.0f, -43.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
+            Box(root, "AgroB_GateTop", new Vector3(181.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 18.6f), orange);
+
+            Box(root, "AgroB_Terrace", new Vector3(212f, 1.4f, -35f), new Vector3(44f, 2.8f, 70f), MakeStd(new Color(0.32f, 0.52f, 0.30f)));
+            Box(root, "AgroB_Barn", new Vector3(199f, 3.8f, -35f), new Vector3(10f, 7.6f, 16f), wall, true);
+            Box(root, "AgroB_Roof", new Vector3(199f, 8.0f, -35f), new Vector3(11.6f, 1.0f, 17.6f), roof);
+            Box(root, "AgroB_Awning", new Vector3(192.5f, 4.2f, -35f), new Vector3(4.5f, 0.4f, 12f), orange);
             for (int i = 0; i < 4; i++)
-                Box(root, $"AgroB_Crate_{i}", new Vector3(190f, 0.7f, -41f + i * 2.5f), new Vector3(1.8f, 1.4f, 1.8f), crate);
+                Box(root, $"AgroB_Crate_{i}", new Vector3(192f, 0.7f, -41f + i * 2.5f), new Vector3(1.8f, 1.4f, 1.8f), crate, true);
 
             for (int r = 0; r < 2; r++)
             for (int c = 0; c < 5; c++)
-                BuildDurianTree(root, new Vector3(212f + r * 12f, 2.8f, -64f + c * 15f), 1.08f);
+                BuildDurianTree(root, new Vector3(214f + r * 12f, 2.8f, -64f + c * 15f), 1.08f);
 
-            BuildWorker(root, new Vector3(187f, 0f, -30f), Quaternion.Euler(0f, -90f, 0f), new Color(0.95f, 0.78f, 0.14f), R7HubId.AgroB);
-            CreateSupportedSign(root, "hub_agro_b", new Vector3(187f, 11.2f, -35f), new Vector3(187f, 0f, -35f), uiFont, Color.white, 7.2f, new Color(0.56f, 0.22f, 0.08f));
+            BuildWorker(root, new Vector3(191.5f, 0f, -29.5f), Quaternion.Euler(0f, -90f, 0f), new Color(0.95f, 0.78f, 0.14f), R7HubId.AgroB);
+            CreateSupportedSign(root, "hub_s_agro_b", new Vector3(181.5f, 11.4f, -35f), new Vector3(181.5f, 8.8f, -35f), uiFont, Color.white, 7.2f, new Color(0.56f, 0.22f, 0.08f));
         }
 
         void BuildPackingQcHub(Transform root, TMP_FontAsset uiFont)
@@ -508,27 +571,30 @@ namespace Game.PortTrip.Runtime
             var teal = MakeStd(new Color(0.08f, 0.54f, 0.48f), 0.32f);
             var red = MakeStd(new Color(0.86f, 0.24f, 0.20f), 0.3f);
 
-            Box(root, "Pack_Hall", new Vector3(-32f, 4.2f, -28f), new Vector3(24f, 8.4f, 14f), white, true);
-            Box(root, "Pack_Roof", new Vector3(-32f, 8.8f, -28f), new Vector3(25.6f, 1.1f, 15.6f), teal);
-            // 4-corner open intersection canopy outside the 14m road lanes -> ZERO obstruction from N/S/E/W!
-            Box(root, "Pack_ColSW", new Vector3(-8.8f, 4.2f, -18.8f), new Vector3(1.2f, 8.4f, 1.2f), teal, true);
-            Box(root, "Pack_ColSE", new Vector3(8.8f, 4.2f, -18.8f), new Vector3(1.2f, 8.4f, 1.2f), teal, true);
-            Box(root, "Pack_ColNW", new Vector3(-8.8f, 4.2f, -1.2f), new Vector3(1.2f, 8.4f, 1.2f), teal, true);
-            Box(root, "Pack_ColNE", new Vector3(8.8f, 4.2f, -1.2f), new Vector3(1.2f, 8.4f, 1.2f), teal, true);
-            Box(root, "Pack_BeamS", new Vector3(0f, 8.4f, -18.8f), new Vector3(18.8f, 1.2f, 1.6f), teal);
-            Box(root, "Pack_BeamN", new Vector3(0f, 8.4f, -1.2f), new Vector3(18.8f, 1.2f, 1.6f), teal);
-            Box(root, "Pack_BeamW", new Vector3(-8.8f, 8.4f, -10f), new Vector3(1.6f, 1.2f, 18.8f), teal);
-            Box(root, "Pack_BeamE", new Vector3(8.8f, 8.4f, -10f), new Vector3(1.6f, 1.2f, 18.8f), teal);
-            Box(root, "Pack_Pad", new Vector3(0f, 0.055f, -10f), new Vector3(12f, 0.02f, 12f), MakeEmissive(new Color(0.14f, 0.78f, 0.70f), 0.24f));
+            // Packing Hall shifted slightly south so the separated loading bay (-24.5, -20.5) sits cleanly in front of the docks!
+            Box(root, "Pack_Hall", new Vector3(-32f, 4.2f, -30.0f), new Vector3(24f, 8.4f, 9.2f), white, true);
+            Box(root, "Pack_Roof", new Vector3(-32f, 8.8f, -30.0f), new Vector3(25.6f, 1.1f, 10.6f), teal);
+            // 4-corner open intersection canopy outside the 14m road lanes -> ZERO obstruction!
+            Box(root, "Pack_ColSW", new Vector3(-9.2f, 4.4f, -19.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColSE", new Vector3(9.2f, 4.4f, -19.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColNW", new Vector3(-9.2f, 4.4f, -0.8f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColNE", new Vector3(9.2f, 4.4f, -0.8f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_BeamS", new Vector3(0f, 8.8f, -19.2f), new Vector3(19.6f, 1.2f, 1.5f), teal);
+            Box(root, "Pack_BeamN", new Vector3(0f, 8.8f, -0.8f), new Vector3(19.6f, 1.2f, 1.5f), teal);
+            Box(root, "Pack_BeamW", new Vector3(-9.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 19.6f), teal);
+            Box(root, "Pack_BeamE", new Vector3(9.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 19.6f), teal);
+
+            var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Packing);
+            Box(root, "Pack_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.14f, 0.78f, 0.70f), 0.26f));
 
             var arm = new GameObject("PackBarrierPivot").transform;
             arm.SetParent(root, false);
-            arm.localPosition = new Vector3(-7.8f, 1.35f, -1.2f);
+            arm.localPosition = new Vector3(-16.5f, 1.35f, -20.5f);
             _packArm = arm;
-            Box(arm, "PackArm", new Vector3(7.8f, 0f, 0f), new Vector3(15.2f, 0.32f, 0.32f), red);
+            Box(arm, "PackArm", new Vector3(0f, 0f, -3.5f), new Vector3(0.32f, 0.32f, 7.0f), red);
 
-            BuildWorker(root, new Vector3(-11f, 0f, -1.2f), Quaternion.Euler(0f, 180f, 0f), new Color(0.76f, 0.92f, 0.18f), R7HubId.Packing);
-            CreateSupportedSign(root, "hub_pack", new Vector3(0f, 11.8f, -10f), new Vector3(0f, 8.8f, -10f), uiFont, Color.white, 7.2f, new Color(0.06f, 0.42f, 0.38f));
+            BuildWorker(root, new Vector3(-24f, 0f, -25.8f), Quaternion.Euler(0f, 0f, 0f), new Color(0.76f, 0.92f, 0.18f), R7HubId.Packing);
+            CreateSupportedSign(root, "hub_s_pack", new Vector3(-24.5f, 12.2f, -26f), new Vector3(-24.5f, 8.8f, -26f), uiFont, Color.white, 7.2f, new Color(0.06f, 0.42f, 0.38f));
         }
 
         void BuildCustomsCoHall(Transform root, TMP_FontAsset uiFont)
@@ -541,35 +607,37 @@ namespace Game.PortTrip.Runtime
             _custLightRed = MakeEmissive(new Color(1.0f, 0.18f, 0.16f), 1.4f);
             _custLightGreen = MakeEmissive(new Color(0.16f, 0.95f, 0.42f), 1.4f);
 
-            Box(root, "Cust_Pad", new Vector3(0f, 0.055f, 55f), new Vector3(13f, 0.02f, 12f), MakeEmissive(new Color(0.42f, 0.50f, 0.72f), 0.22f));
-            Box(root, "Cust_Office", new Vector3(26f, 4.0f, 72f), new Vector3(16f, 8f, 14f), cream, true);
-            Box(root, "Cust_Roof", new Vector3(26f, 8.4f, 72f), new Vector3(17.4f, 1.0f, 15.4f), slate);
-            Box(root, "Cust_Trim", new Vector3(26f, 9.1f, 72f), new Vector3(18f, 0.4f, 16f), gold);
+            // Separated pull-in inspection bay in front of Customs Office (east of intersection!)
+            var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Customs);
+            Box(root, "Cust_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.42f, 0.50f, 0.72f), 0.26f));
+            Box(root, "Cust_Office", new Vector3(24f, 4.0f, 78f), new Vector3(18f, 8f, 12f), cream, true);
+            Box(root, "Cust_Roof", new Vector3(24f, 8.4f, 78f), new Vector3(19.4f, 1.0f, 13.4f), slate);
+            Box(root, "Cust_Trim", new Vector3(24f, 9.1f, 78f), new Vector3(20f, 0.4f, 14f), gold);
 
             // 4-corner open intersection customs canopy outside all 14m road lanes!
-            Box(root, "Cust_ColSW", new Vector3(-8.8f, 4.4f, 46.2f), new Vector3(1.4f, 8.8f, 1.4f), slate, true);
-            Box(root, "Cust_ColSE", new Vector3(8.8f, 4.4f, 46.2f), new Vector3(1.4f, 8.8f, 1.4f), slate, true);
-            Box(root, "Cust_ColNW", new Vector3(-8.8f, 4.4f, 63.8f), new Vector3(1.4f, 8.8f, 1.4f), slate, true);
-            Box(root, "Cust_ColNE", new Vector3(8.8f, 4.4f, 63.8f), new Vector3(1.4f, 8.8f, 1.4f), slate, true);
-            Box(root, "Cust_BeamS", new Vector3(0f, 8.8f, 46.2f), new Vector3(19.0f, 1.4f, 2.0f), slate);
-            Box(root, "Cust_BeamN", new Vector3(0f, 8.8f, 63.8f), new Vector3(19.0f, 1.4f, 2.0f), slate);
-            Box(root, "Cust_BeamW", new Vector3(-8.8f, 8.8f, 55f), new Vector3(2.0f, 1.4f, 19.0f), slate);
-            Box(root, "Cust_BeamE", new Vector3(8.8f, 8.8f, 55f), new Vector3(2.0f, 1.4f, 19.0f), slate);
-            Box(root, "Cust_ArchBand", new Vector3(0f, 9.7f, 46.2f), new Vector3(19.6f, 0.45f, 2.4f), gold);
+            Box(root, "Cust_ColSW", new Vector3(-9.2f, 4.4f, 45.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColSE", new Vector3(9.2f, 4.4f, 45.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColNW", new Vector3(-9.2f, 4.4f, 64.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColNE", new Vector3(9.2f, 4.4f, 64.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_BeamS", new Vector3(0f, 8.8f, 45.8f), new Vector3(19.8f, 1.3f, 1.8f), slate);
+            Box(root, "Cust_BeamN", new Vector3(0f, 8.8f, 64.2f), new Vector3(19.8f, 1.3f, 1.8f), slate);
+            Box(root, "Cust_BeamW", new Vector3(-9.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 19.8f), slate);
+            Box(root, "Cust_BeamE", new Vector3(9.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 19.8f), slate);
+            Box(root, "Cust_ArchBand", new Vector3(0f, 9.7f, 45.8f), new Vector3(20.4f, 0.45f, 2.2f), gold);
 
-            // Animated Red/Green inspection signal lamps!
-            Box(root, "Cust_LampBox", new Vector3(-8.8f, 6.2f, 45.0f), new Vector3(1.8f, 3.2f, 0.8f), slate);
-            _custLampR = Sphere(root, "Cust_RedLamp", new Vector3(-8.8f, 7.0f, 44.5f), Vector3.one * 1.1f, _custLightRed).GetComponent<Renderer>();
-            _custLampG = Sphere(root, "Cust_GreenLamp", new Vector3(-8.8f, 5.4f, 44.5f), Vector3.one * 1.1f, MakeStd(new Color(0.15f, 0.25f, 0.18f))).GetComponent<Renderer>();
+            // Red/Green inspection signal lamps on Customs office face
+            Box(root, "Cust_LampBox", new Vector3(14.5f, 5.2f, 69.5f), new Vector3(1.8f, 3.2f, 0.8f), slate);
+            _custLampR = Sphere(root, "Cust_RedLamp", new Vector3(14.5f, 6.0f, 69.0f), Vector3.one * 1.1f, _custLightRed).GetComponent<Renderer>();
+            _custLampG = Sphere(root, "Cust_GreenLamp", new Vector3(14.5f, 4.4f, 69.0f), Vector3.one * 1.1f, MakeStd(new Color(0.15f, 0.25f, 0.18f))).GetComponent<Renderer>();
 
             var arm = new GameObject("CustBarrierPivot").transform;
             arm.SetParent(root, false);
-            arm.localPosition = new Vector3(-7.8f, 1.35f, 63.8f);
+            arm.localPosition = new Vector3(14.5f, 1.35f, 65.5f);
             _custArm = arm;
-            Box(arm, "CustArm", new Vector3(7.8f, 0f, 0f), new Vector3(15.2f, 0.32f, 0.32f), red);
+            Box(arm, "CustArm", new Vector3(0f, 0f, -3.5f), new Vector3(0.32f, 0.32f, 7.0f), red);
 
-            BuildWorker(root, new Vector3(11.5f, 0f, 60f), Quaternion.Euler(0f, 180f, 0f), new Color(0.28f, 0.78f, 0.98f), R7HubId.Customs);
-            CreateSupportedSign(root, "hub_customs", new Vector3(0f, 12.6f, 55f), new Vector3(0f, 8.8f, 55f), uiFont, Color.white, 7.4f, new Color(0.18f, 0.24f, 0.34f));
+            BuildWorker(root, new Vector3(22.5f, 0f, 71.2f), Quaternion.Euler(0f, 180f, 0f), new Color(0.28f, 0.78f, 0.98f), R7HubId.Customs);
+            CreateSupportedSign(root, "hub_s_customs", new Vector3(23f, 12.6f, 74f), new Vector3(23f, 9.2f, 74f), uiFont, Color.white, 7.4f, new Color(0.18f, 0.24f, 0.34f));
         }
 
         void BuildSeaportA(Transform root, TMP_FontAsset uiFont)
@@ -601,7 +669,16 @@ namespace Game.PortTrip.Runtime
                 Box(root, $"Stack_{iz}_{ih}", new Vector3(-214f, 1.3f + ih * 2.6f, 94f + iz * 3.4f), new Vector3(7f, 2.5f, 2.9f), (iz + ih) % 2 == 0 ? cCoral : cGold, true);
 
             BuildWorker(root, new Vector3(-178f, 0f, 123.5f), Quaternion.Euler(0f, 180f, 0f), new Color(0.98f, 0.44f, 0.12f), R7HubId.SeaportA);
-            CreateSupportedSign(root, "hub_port_a", new Vector3(-185f, 12.2f, 115f), new Vector3(-185f, 8.6f, 115f), uiFont, Color.white, 7.6f, new Color(0.08f, 0.46f, 0.30f));
+            // Distinct maritime harbor lighthouse / control tower landmark for Seaport A
+            var lhBlue = MakeStd(new Color(0.10f, 0.44f, 0.72f), 0.35f);
+            var lhWhite = MakeStd(new Color(0.96f, 0.97f, 0.98f), 0.25f);
+            Box(root, "PortA_ControlBase", new Vector3(-164f, 5.5f, 127f), new Vector3(5.4f, 11f, 5.4f), lhWhite, true);
+            Box(root, "PortA_ControlStripe", new Vector3(-164f, 9.2f, 127f), new Vector3(5.8f, 2.0f, 5.8f), lhBlue);
+            Box(root, "PortA_ControlDeck", new Vector3(-164f, 13.0f, 127f), new Vector3(7.4f, 3.2f, 7.4f), glass);
+            Box(root, "PortA_ControlCap", new Vector3(-164f, 15.2f, 127f), new Vector3(8.0f, 1.2f, 8.0f), lhBlue);
+            Sphere(root, "PortA_BeaconLight", new Vector3(-164f, 16.8f, 127f), Vector3.one * 1.4f, MakeEmissive(new Color(0.24f, 0.92f, 1.0f), 1.4f));
+
+            CreateSupportedSign(root, "hub_s_port_a", new Vector3(-185f, 12.2f, 115f), new Vector3(-185f, 8.6f, 115f), uiFont, Color.white, 7.6f, new Color(0.08f, 0.46f, 0.30f));
 
             // Real original .obj/.mtl 3D Reefer Terminal Crane Hub model displayed prominently in the port harbor scene
             if (ReeferCraneObjPrefab != null)
@@ -654,7 +731,12 @@ namespace Game.PortTrip.Runtime
             BuildMiniTruck(root, new Vector3(222f, 0f, 115f), Quaternion.Euler(0f, 90f, 0f), new Color(0.22f, 0.48f, 0.72f));
 
             BuildWorker(root, new Vector3(186f, 0f, 122.5f), Quaternion.Euler(0f, 180f, 0f), new Color(0.98f, 0.44f, 0.12f), R7HubId.LandPortB);
-            CreateSupportedSign(root, "hub_border_b", new Vector3(190f, 14.6f, 115f), new Vector3(190f, 11.4f, 115f), uiFont, Color.white, 7.6f, new Color(0.62f, 0.14f, 0.14f));
+            // Distinct terracotta/gold border watchtower landmark for Land Port B
+            Box(root, "BorderB_Tower", new Vector3(190f, 7.8f, 129f), new Vector3(6.2f, 15.6f, 6.2f), cream, true);
+            Box(root, "BorderB_TowerRoof", new Vector3(190f, 16.4f, 129f), new Vector3(8.6f, 1.8f, 8.6f), red);
+            Box(root, "BorderB_TowerFinial", new Vector3(190f, 18.2f, 129f), new Vector3(4.0f, 1.2f, 4.0f), gold);
+
+            CreateSupportedSign(root, "hub_s_border_b", new Vector3(190f, 14.6f, 115f), new Vector3(190f, 11.4f, 115f), uiFont, Color.white, 7.6f, new Color(0.62f, 0.14f, 0.14f));
         }
 
         void BuildTreesAndJunctionSigns(Transform root, TMP_FontAsset uiFont)
@@ -668,9 +750,9 @@ namespace Game.PortTrip.Runtime
                 BuildPalmTree(root, new Vector3(x, 0f, -88f), trunk, leaf);
                 BuildPalmTree(root, new Vector3(x, 0f, 3f), trunk, leaf);
             }
-            // Supported roadside junction signboards off the main lanes
-            CreateSupportedSign(root, "jct_south", new Vector3(18f, 7.4f, -84f), new Vector3(18f, 0f, -84f), uiFont, new Color(1f, 0.96f, 0.78f), 4.6f, new Color(0.08f, 0.28f, 0.22f));
-            CreateSupportedSign(root, "jct_north", new Vector3(18f, 7.4f, 99f), new Vector3(18f, 0f, 99f), uiFont, new Color(1f, 0.96f, 0.78f), 4.6f, new Color(0.08f, 0.28f, 0.22f));
+            // Supported roadside junction signboards positioned on LEFT side (NEVER behind top-right minimap!)
+            CreateSupportedSign(root, "jct_south", new Vector3(-28f, 7.8f, -86f), new Vector3(-28f, 0f, -86f), uiFont, new Color(1f, 0.96f, 0.78f), 4.6f, new Color(0.08f, 0.28f, 0.22f));
+            CreateSupportedSign(root, "jct_north", new Vector3(-22f, 7.8f, 101f), new Vector3(-22f, 0f, 101f), uiFont, new Color(1f, 0.96f, 0.78f), 4.6f, new Color(0.08f, 0.28f, 0.22f));
         }
 
         void BuildAmbientOuterTraffic(Transform root)
@@ -687,11 +769,9 @@ namespace Game.PortTrip.Runtime
             for (int i = 0; i < _outerLoop.Length; i++)
                 _outerLoopLen += Vector3.Distance(_outerLoop[i], _outerLoop[(i + 1) % _outerLoop.Length]);
 
-            // 2 gentle ambient trucks along outer corridor
-            var t1 = BuildMiniTruck(root, _outerLoop[0], Quaternion.identity, new Color(0.92f, 0.68f, 0.14f)).transform;
-            var t2 = BuildMiniTruck(root, _outerLoop[2], Quaternion.identity, new Color(0.16f, 0.54f, 0.74f)).transform;
-            _ambientTrucks.Add(new AmbientTruck { Tf = t1, Dist = 0f, Speed = 13f, Clockwise = true });
-            _ambientTrucks.Add(new AmbientTruck { Tf = t2, Dist = _outerLoopLen * 0.5f, Speed = 11f, Clockwise = true });
+            // Smart ambient traffic is now built by Town.BuildSmartAmbientTraffic(...)
+            _outerLoop = new[] { Vector3.zero };
+            _outerLoopLen = 1f;
         }
 
         void BuildHubTriggers(Transform root)
@@ -699,12 +779,14 @@ namespace Game.PortTrip.Runtime
             foreach (var n in Graph.Nodes)
             {
                 if (n.Hub == R7HubId.None) continue;
+                var bay = PortTripR7RoadGraph.GetHubBay(n.Hub);
                 var go = new GameObject($"Trigger_{n.Hub}");
                 go.transform.SetParent(root, false);
-                go.transform.position = new Vector3(n.X, 1.8f, n.Z);
+                go.transform.position = new Vector3(bay.CenterX, 1.8f, bay.CenterZ);
                 var bc = go.AddComponent<BoxCollider>();
                 bc.isTrigger = true;
-                bc.size = new Vector3(13.5f, 4.0f, 13.5f);
+                // Trigger matches painted bay footprint + gentle forgiving margin (never leaks into through-lane center!)
+                bc.size = new Vector3(bay.SizeX + 0.8f, 4.0f, bay.SizeZ + 0.8f);
                 var trig = go.AddComponent<PortTripR7Trigger>();
                 trig.Hub = n.Hub;
                 trig.OnTruckEntered = h => OnHubEntered?.Invoke(h);
@@ -781,6 +863,17 @@ namespace Game.PortTrip.Runtime
                     }
                     prev = cur;
                 }
+                // Append final guidance step straight into the separated off-road loading bay
+                Vector3 bayPos = new Vector3(guidance.TargetBayX, 0.14f, guidance.TargetBayZ);
+                Vector3 bDiff = bayPos - prev;
+                if (bDiff.magnitude >= 3f && used < _chevPool.Count)
+                {
+                    var q = _chevPool[used++];
+                    q.SetActive(true);
+                    q.transform.position = prev + bDiff * 0.55f;
+                    q.transform.rotation = Quaternion.LookRotation(bDiff.normalized) * Quaternion.Euler(90f, 0f, 0f);
+                    q.GetComponent<Renderer>().sharedMaterial = mat;
+                }
             }
             for (int i = used; i < _chevPool.Count; i++)
                 if (_chevPool[i].activeSelf) _chevPool[i].SetActive(false);
@@ -828,9 +921,9 @@ namespace Game.PortTrip.Runtime
             if (hub == R7HubId.None) _beaconRoot.gameObject.SetActive(false);
             else
             {
-                var n = Graph.GetNode(PortTripR7RoadGraph.NodeIdForHub(hub));
+                var bay = PortTripR7RoadGraph.GetHubBay(hub);
                 _beaconRoot.gameObject.SetActive(true);
-                _beaconRoot.position = new Vector3(n.X, 0f, n.Z);
+                _beaconRoot.position = new Vector3(bay.CenterX, 0f, bay.CenterZ);
             }
         }
 
@@ -870,6 +963,8 @@ namespace Game.PortTrip.Runtime
 
             AnimTime += dt;
             float t = AnimTime;
+
+            Town.UpdateSystems(dt, t);
 
             if (_waterMat != null) _waterMat.mainTextureOffset = new Vector2(t * 0.02f, t * 0.01f);
             if (_riverMat != null) _riverMat.mainTextureOffset = new Vector2(t * 0.06f, 0f);
@@ -1106,29 +1201,32 @@ namespace Game.PortTrip.Runtime
             var cWhite = MakeStd(Color.white, 0.32f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.92f, 0.95f, 0.98f)));
             var cTeal = MakeStd(Color.white, 0.28f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.08f, 0.58f, 0.48f)));
 
-            // 1. HQ Courtyard: modern annex, banner poles, parked service vans & palms
-            Box(decor, "HQ_AnnexWing", new Vector3(28f, 3.2f, -124f), new Vector3(16f, 6.4f, 10f), white);
-            Box(decor, "HQ_AnnexBand", new Vector3(28f, 6.6f, -124f), new Vector3(16.6f, 0.7f, 10.6f), blue);
+            // 1. HQ Courtyard: modern annex, banner poles, parked service vans & palms (clear of departure bay!)
+            Box(decor, "HQ_AnnexWing", new Vector3(30f, 3.2f, -128f), new Vector3(16f, 6.4f, 10f), white, true);
+            Box(decor, "HQ_AnnexBand", new Vector3(30f, 6.6f, -128f), new Vector3(16.6f, 0.7f, 10.6f), blue);
             for (int i = 0; i < 3; i++)
             {
                 float fx = -16f + i * 3.8f;
-                Cyl(decor, $"HQ_Pole_{i}", new Vector3(fx, 4.5f, -112f), new Vector3(0.22f, 4.5f, 0.22f), slate);
-                Box(decor, $"HQ_Flag_{i}", new Vector3(fx + 1.1f, 8.2f, -112f), new Vector3(2.0f, 1.1f, 0.12f), i == 1 ? orange : blue);
+                Cyl(decor, $"HQ_Pole_{i}", new Vector3(fx, 4.5f, -118.5f), new Vector3(0.22f, 4.5f, 0.22f), slate);
+                Box(decor, $"HQ_Flag_{i}", new Vector3(fx + 1.1f, 8.2f, -118.5f), new Vector3(2.0f, 1.1f, 0.12f), i == 1 ? orange : blue);
             }
-            BuildMiniTruck(decor, new Vector3(22f, 0f, -112f), Quaternion.Euler(0f, 90f, 0f), new Color(0.15f, 0.42f, 0.88f));
-            BuildMiniTruck(decor, new Vector3(-26f, 0f, -114f), Quaternion.Euler(0f, 90f, 0f), new Color(0.95f, 0.96f, 0.98f));
+            BuildMiniTruck(decor, new Vector3(26f, 0f, -115.5f), Quaternion.Euler(0f, 90f, 0f), new Color(0.15f, 0.42f, 0.88f));
+            Town.AddContactShadow(decor, new Vector3(26f, 0f, -115.5f), 2.8f, 5.4f);
+            BuildMiniTruck(decor, new Vector3(-28f, 0f, -115.5f), Quaternion.Euler(0f, 90f, 0f), new Color(0.95f, 0.96f, 0.98f));
+            Town.AddContactShadow(decor, new Vector3(-28f, 0f, -115.5f), 2.8f, 5.4f);
 
             // 2. Cold-Chain & Trade Bank Yard: stacked white reefers & rooftop chillers (off-road!)
             for (int ix = 0; ix < 2; ix++)
             for (int ih = 0; ih < 2; ih++)
-                Box(decor, $"Bank_Reefer_{ix}_{ih}", new Vector3(-130f + ix * 8.2f, 1.35f + ih * 2.7f, -72f), new Vector3(7.2f, 2.5f, 2.8f), (ix + ih) % 2 == 0 ? cWhite : cTeal);
+                Box(decor, $"Bank_Reefer_{ix}_{ih}", new Vector3(-130f + ix * 8.2f, 1.35f + ih * 2.7f, -72f), new Vector3(7.2f, 2.5f, 2.8f), (ix + ih) % 2 == 0 ? cWhite : cTeal, ih == 0);
             BuildMiniTruck(decor, new Vector3(-126f, 0f, -84f), Quaternion.Euler(0f, 0f, 0f), new Color(0.36f, 0.26f, 0.72f));
+            Town.AddContactShadow(decor, new Vector3(-126f, 0f, -84f), 2.8f, 5.4f);
             BuildWorker(decor, new Vector3(-118f, 0f, -78f), Quaternion.Euler(0f, 90f, 0f), new Color(0.28f, 0.80f, 0.92f), R7HubId.Bank);
 
             // 3. Agro-Zone A & B: orchard crate stacks, greenhouse sheds & tractor trailers
             for (int i = 0; i < 4; i++)
-                Box(decor, $"AgroA_Crate_{i}", new Vector3(-196f + i * 2.8f, 0.9f, -64f), new Vector3(2.2f, 1.8f, 2.2f), crateWood);
-            Box(decor, "AgroA_Shed", new Vector3(-194f, 2.4f, -48f), new Vector3(14f, 4.8f, 8f), white);
+                Box(decor, $"AgroA_Crate_{i}", new Vector3(-196f + i * 2.8f, 0.9f, -64f), new Vector3(2.2f, 1.8f, 2.2f), crateWood, true);
+            Box(decor, "AgroA_Shed", new Vector3(-194f, 2.4f, -48f), new Vector3(14f, 4.8f, 8f), white, true);
             Box(decor, "AgroA_ShedRoof", new Vector3(-194f, 5.1f, -48f), new Vector3(15f, 0.7f, 9f), yellow);
             BuildDurianTree(decor, new Vector3(-206f, 0f, -42f), 1.15f);
             BuildDurianTree(decor, new Vector3(-206f, 0f, -58f), 1.0f);
@@ -1136,27 +1234,27 @@ namespace Game.PortTrip.Runtime
             // Agro-Zone B premium greenhouses
             for (int i = 0; i < 2; i++)
             {
-                Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -48f - i * 16f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f));
+                Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -48f - i * 16f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f), true);
                 Box(decor, $"AgroB_GHRoof_{i}", new Vector3(198f, 4.6f, -48f - i * 16f), new Vector3(16.8f, 0.6f, 9.6f), orange);
             }
             for (int i = 0; i < 3; i++)
-                Box(decor, $"AgroB_Crate_{i}", new Vector3(190f + i * 2.8f, 0.9f, -72f), new Vector3(2.2f, 1.8f, 2.2f), orange);
+                Box(decor, $"AgroB_Crate_{i}", new Vector3(190f + i * 2.8f, 0.9f, -72f), new Vector3(2.2f, 1.8f, 2.2f), orange, true);
 
             // 4. Packing & QC Center: moving forklifts + pallet stacks + safety cones
             for (int ix = 0; ix < 3; ix++)
-                Box(decor, $"Pack_Pallet_{ix}", new Vector3(26f + ix * 3.6f, 1.1f, -14f), new Vector3(2.8f, 2.2f, 2.6f), ix == 1 ? cWhite : crateWood);
-            BuildForklift(decor, new Vector3(22f, 0f, -20f), Vector3.right, 6.5f, 0.75f, 0f, yellow, slate);
-            BuildWorker(decor, new Vector3(18f, 0f, -12f), Quaternion.Euler(0f, 180f, 0f), new Color(0.96f, 0.74f, 0.14f), R7HubId.Packing);
+                Box(decor, $"Pack_Pallet_{ix}", new Vector3(26f + ix * 3.6f, 1.1f, -24f), new Vector3(2.8f, 2.2f, 2.6f), ix == 1 ? cWhite : crateWood, true);
+            BuildForklift(decor, new Vector3(22f, 0f, -22f), Vector3.right, 5.5f, 0.75f, 0f, yellow, slate);
+            BuildWorker(decor, new Vector3(18f, 0f, -15f), Quaternion.Euler(0f, 180f, 0f), new Color(0.96f, 0.74f, 0.14f), R7HubId.Packing);
 
             // 5. Customs & C/O Clearance Hall: inspection lane containers + waiting patrol van
             for (int ih = 0; ih < 2; ih++)
-                Box(decor, $"Cust_Stack_{ih}", new Vector3(-30f, 1.35f + ih * 2.65f, 70f), new Vector3(7.2f, 2.45f, 2.8f), ih == 0 ? cBlue : cOrange);
+                Box(decor, $"Cust_Stack_{ih}", new Vector3(-30f, 1.35f + ih * 2.65f, 70f), new Vector3(7.2f, 2.45f, 2.8f), ih == 0 ? cBlue : cOrange, ih == 0);
             BuildMiniTruck(decor, new Vector3(-24f, 0f, 48f), Quaternion.Euler(0f, 0f, 0f), new Color(0.24f, 0.30f, 0.40f));
 
             // 6. Seaport A extra bustling stacks + moving forklift + animated tugboat!
             for (int ix = 0; ix < 3; ix++)
             for (int ih = 0; ih < 2; ih++)
-                Box(decor, $"PortA_EastStack_{ix}_{ih}", new Vector3(-130f + ix * 8.0f, 1.3f + ih * 2.55f, 92f), new Vector3(7.0f, 2.4f, 2.8f), (ix + ih) % 2 == 0 ? cBlue : cOrange);
+                Box(decor, $"PortA_EastStack_{ix}_{ih}", new Vector3(-130f + ix * 8.0f, 1.3f + ih * 2.55f, 92f), new Vector3(7.0f, 2.4f, 2.8f), (ix + ih) % 2 == 0 ? cBlue : cOrange, ih == 0);
             BuildForklift(decor, new Vector3(-156f, 0f, 94f), Vector3.forward, 8f, 0.65f, 1.8f, orange, slate);
 
             var tug = new GameObject("HarborTugBoat").transform;
@@ -1167,7 +1265,7 @@ namespace Game.PortTrip.Runtime
             _tugBoat = tug;
 
             // 7. Land Port B waiting cargo queue + border storage shed
-            Box(decor, "BorderB_Warehouse", new Vector3(152f, 3.0f, 92f), new Vector3(18f, 6.0f, 11f), white);
+            Box(decor, "BorderB_Warehouse", new Vector3(152f, 3.0f, 92f), new Vector3(18f, 6.0f, 11f), white, true);
             Box(decor, "BorderB_WhRoof", new Vector3(152f, 6.3f, 92f), new Vector3(19f, 0.8f, 12f), teal);
             BuildMiniTruck(decor, new Vector3(170f, 0f, 96f), Quaternion.Euler(0f, 90f, 0f), new Color(0.84f, 0.24f, 0.20f));
             BuildMiniTruck(decor, new Vector3(156f, 0f, 102f), Quaternion.Euler(0f, 90f, 0f), new Color(0.14f, 0.44f, 0.78f));
@@ -1266,7 +1364,9 @@ namespace Game.PortTrip.Runtime
             var walls = new[] { mCream, mWhite, mSand, mCoral, mSage, mSky };
             var roofs = new[] { mRoofRed, mRoofBlue, mRoofTeal, mRoofGold, mSlate };
 
-            // Helper local builders
+            int solidCount = 0;
+
+            // Helper local builders (each building gets ONE clean static footprint BoxCollider, ZERO Rigidbodies!)
             void Office(float x, float z, float w, float d, int floors, float yaw, Material wall, Material roof, Material awning)
             {
                 float h = floors * 3.8f + 1.2f;
@@ -1274,9 +1374,11 @@ namespace Game.PortTrip.Runtime
                 g.SetParent(city, false);
                 g.localPosition = new Vector3(x, 0f, z);
                 g.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
                 Box(g, "Cornice", new Vector3(0f, h + 0.45f, 0f), new Vector3(w + 0.9f, 0.9f, d + 0.9f), roof);
                 Box(g, "Pent", new Vector3(-w * 0.18f, h + 1.8f, 0f), new Vector3(w * 0.42f, 1.9f, d * 0.45f), mSlate);
+                // Ground-floor podium band for realistic setback streetwall
+                Box(g, "Podium", new Vector3(0f, 1.7f, 0f), new Vector3(w + 0.6f, 3.4f, d + 0.6f), mCream);
                 // Recessed tinted glass window bands per floor (front & back facades)
                 for (int f = 1; f < floors; f++)
                 {
@@ -1287,7 +1389,7 @@ namespace Game.PortTrip.Runtime
                     Box(g, $"WinR_{f}", new Vector3(w * 0.5f + 0.08f, wy, 0f), new Vector3(0.16f, 1.45f, d * 0.72f), mGlass);
                 }
                 Box(g, "Awning", new Vector3(0f, 3.0f, d * 0.5f + 0.85f), new Vector3(w * 0.72f, 0.45f, 1.7f), awning);
-                Box(g, "Door", new Vector3(0f, 1.35f, d * 0.5f + 0.08f), new Vector3(w * 0.28f, 2.7f, 0.16f), mDoor);
+                Box(g, "Door", new Vector3(0f, 1.35f, d * 0.5f + 0.36f), new Vector3(w * 0.28f, 2.7f, 0.16f), mDoor);
             }
 
             void Townhouse(float x, float z, float w, float d, int floors, float yaw, Material wall, Material roof, Material awning)
@@ -1297,7 +1399,7 @@ namespace Game.PortTrip.Runtime
                 g.SetParent(city, false);
                 g.localPosition = new Vector3(x, 0f, z);
                 g.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
                 // Sloped dual-pitch gable roof look using angled panels
                 Box(g, "RoofL", new Vector3(0f, h + 1.15f, -d * 0.26f), new Vector3(w + 0.8f, 0.42f, d * 0.62f), roof, false, Quaternion.Euler(26f, 0f, 0f));
                 Box(g, "RoofR", new Vector3(0f, h + 1.15f, d * 0.26f), new Vector3(w + 0.8f, 0.42f, d * 0.62f), roof, false, Quaternion.Euler(-26f, 0f, 0f));
@@ -1317,7 +1419,7 @@ namespace Game.PortTrip.Runtime
                 g.SetParent(city, false);
                 g.localPosition = new Vector3(x, 0f, z);
                 g.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                Box(g, "Hall", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "Hall", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
                 Box(g, "Trim", new Vector3(0f, h - 0.5f, 0f), new Vector3(w + 0.3f, 0.85f, d + 0.3f), roof);
                 Box(g, "RoofCap", new Vector3(0f, h + 0.65f, 0f), new Vector3(w * 0.88f, 0.8f, d * 0.88f), roof);
                 // Loading dock roll-up doors
@@ -1338,7 +1440,7 @@ namespace Game.PortTrip.Runtime
                 g.SetParent(city, false);
                 g.localPosition = new Vector3(x, 0f, z);
                 g.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                Box(g, "Hall", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "Hall", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
                 for (int i = -1; i <= 1; i++)
                     Box(g, $"Saw_{i}", new Vector3(i * (w * 0.30f), h + 1.2f, 0f), new Vector3(w * 0.28f, 1.6f, d * 0.94f), roof, false, Quaternion.Euler(0f, 0f, -18f));
                 Cyl(g, "Stack", new Vector3(w * 0.38f, h + 4.0f, -d * 0.30f), new Vector3(1.2f, 4.2f, 1.2f), mSlate);
@@ -1352,7 +1454,7 @@ namespace Game.PortTrip.Runtime
                 g.SetParent(city, false);
                 g.localPosition = new Vector3(x, 0f, z);
                 g.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                Box(g, "Base", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "Base", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
                 Box(g, "RoofL", new Vector3(0f, h + 1.35f, -d * 0.26f), new Vector3(w + 1.0f, 0.45f, d * 0.64f), roof, false, Quaternion.Euler(28f, 0f, 0f));
                 Box(g, "RoofR", new Vector3(0f, h + 1.35f, d * 0.26f), new Vector3(w + 1.0f, 0.45f, d * 0.64f), roof, false, Quaternion.Euler(-28f, 0f, 0f));
                 Box(g, "Gate", new Vector3(0f, 1.7f, d * 0.5f + 0.08f), new Vector3(3.4f, 3.4f, 0.16f), mDoor);
@@ -1365,7 +1467,7 @@ namespace Game.PortTrip.Runtime
             Office(-54f, -72f, 15f, 12f, 4, 0f, mSky, mSlate, mAwningOrange);
             Office(-74f, -72f, 13f, 10f, 3, 90f, mCream, mRoofTeal, mAwningBlue);
             Townhouse(-30f, -52f, 11f, 9f, 3, 90f, mCoral, mRoofRed, mAwningOrange);
-            Townhouse(-30f, -38f, 11f, 9f, 2, 90f, mSand, mRoofGold, mAwningBlue);
+            Townhouse(-30f, -40.5f, 10f, 9f, 2, 90f, mSand, mRoofGold, mAwningBlue);
             Townhouse(-48f, -52f, 12f, 9f, 3, 0f, mSage, mRoofTeal, mAwningOrange);
             Townhouse(-48f, -36f, 12f, 9f, 2, 180f, mCream, mRoofRed, mAwningBlue);
             Townhouse(-68f, -52f, 12f, 9f, 3, 0f, mWhite, mRoofBlue, mAwningOrange);
@@ -1432,7 +1534,8 @@ namespace Game.PortTrip.Runtime
             Warehouse(70f, 98f, 16f, 9f, 5.0f, 180f, mWhite, mRoofBlue);
 
             TotalBuildingCount = count;
-            Debug.Log($"R7_BUILDINGS_PLACED: {count}");
+            TotalSolidBuildingColliders = solidCount;
+            Debug.Log($"R7_BUILDINGS_PLACED: {count} SOLID_COLLIDERS: {solidCount} SIGNALS: {Town.SignalMastCount} STALLS: {Town.MarketStallCount} PEDS: {Town.PedestrianCount}");
         }
 
         void PopulateFarmBlock(Transform root, Vector3 center, int cols, int rows)

@@ -37,11 +37,33 @@ namespace Game.PortTrip.Core
         }
     }
 
+    public struct R7HubBay
+    {
+        public readonly R7HubId Hub;
+        public readonly float CenterX;
+        public readonly float CenterZ;
+        public readonly float SizeX;
+        public readonly float SizeZ;
+        public readonly bool IsOffRoadBay;
+
+        public R7HubBay(R7HubId hub, float cx, float cz, float sx, float sz, bool offRoad)
+        {
+            Hub = hub;
+            CenterX = cx;
+            CenterZ = cz;
+            SizeX = sx;
+            SizeZ = sz;
+            IsOffRoadBay = offRoad;
+        }
+    }
+
     public struct R7GpsGuidance
     {
         public bool Valid;
         public string TargetNodeId;
         public R7HubId TargetHub;
+        public float TargetBayX;
+        public float TargetBayZ;
         public float TotalRoadDistanceMeters;
         public TurnDirection NextTurn;
         public float DistanceToTurnMeters;
@@ -188,6 +210,24 @@ namespace Game.PortTrip.Core
             }
         }
 
+        public static R7HubBay GetHubBay(R7HubId hub)
+        {
+            switch (hub)
+            {
+                case R7HubId.HQ: return new R7HubBay(R7HubId.HQ, 0f, -111.5f, 16f, 7.5f, true);
+                case R7HubId.Bank: return new R7HubBay(R7HubId.Bank, -95f, -111.2f, 18f, 9.0f, true);
+                case R7HubId.AgroA: return new R7HubBay(R7HubId.AgroA, -190.5f, -35f, 9.0f, 16f, true);
+                case R7HubId.AgroB: return new R7HubBay(R7HubId.AgroB, 185.5f, -35f, 9.0f, 16f, true);
+                case R7HubId.Packing: return new R7HubBay(R7HubId.Packing, -24.5f, -20.5f, 16f, 9.0f, true);
+                case R7HubId.Customs: return new R7HubBay(R7HubId.Customs, 23.0f, 65.5f, 18f, 9.0f, true);
+                case R7HubId.SeaportA: return new R7HubBay(R7HubId.SeaportA, -185f, 115f, 14f, 12f, false);
+                case R7HubId.LandPortB: return new R7HubBay(R7HubId.LandPortB, 190f, 115f, 14f, 12f, false);
+                default: return new R7HubBay(R7HubId.HQ, 0f, -111.5f, 16f, 7.5f, true);
+            }
+        }
+
+        public static (float x, float z, float yawDeg) GetDefaultSpawnPose() => (-21.0f, -96.8f, -90.0f);
+
         public (float x, float z, float dist, int edgeIdx, float t) ProjectOntoNearestEdge(float px, float pz)
         {
             float bestDist = float.MaxValue;
@@ -226,6 +266,9 @@ namespace Game.PortTrip.Core
 
             var targetNode = Nodes[targetIdx];
             g.TargetHub = targetNode.Hub;
+            var bay = GetHubBay(targetNode.Hub);
+            g.TargetBayX = bay.CenterX;
+            g.TargetBayZ = bay.CenterZ;
 
             var proj = ProjectOntoNearestEdge(px, pz);
             g.NearestRoadX = proj.x;
@@ -260,7 +303,7 @@ namespace Game.PortTrip.Core
             g.TotalRoadDistanceMeters = useA ? (dToA + distFromA) : (dToB + distFromB);
             g.Valid = g.NodePath.Count > 0;
 
-            float directDist = Dist(px, pz, targetNode.X, targetNode.Z);
+            float directDist = Dist(px, pz, bay.CenterX, bay.CenterZ);
             if (directDist < 12f)
             {
                 g.NextTurn = TurnDirection.Arrive;

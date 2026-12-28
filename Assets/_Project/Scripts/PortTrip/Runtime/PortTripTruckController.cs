@@ -9,14 +9,21 @@ namespace Game.PortTrip.Runtime
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed class PortTripTruckController : MonoBehaviour
     {
-        public float MaxForwardSpeed = 19.5f;   // ~70 km/h regional highway speed (610m route in ~35-55s presentation pace!)
-        public float MaxReverseSpeed = 8.5f;
-        public float Acceleration = 24f;
-        public float BrakeDecel = 30f;
-        public float TurnRateDeg = 112f;
+        public float MaxForwardSpeed = 22.0f;   // ~79.2 km/h harbor highway speed (synced to PhysicsParams)
+        public float MaxReverseSpeed = 6.5f;    // ~23.4 km/h controlled backing
+        public float Acceleration = 9.5f;       // m/s^2 realistic launch with speed taper
+        public float BrakeDecel = 13.5f;        // m/s^2 firm progressive brake
+        public float TurnRateDeg = 112f;        // legacy fallback property
         public float WheelRadius = 0.45f;
 
-        // Playable region bounds (defaults to r5 quay; r6 overrides from PortTripRoadGraph!)
+        public TruckPhysicsParams PhysicsParams { get; } = new TruckPhysicsParams();
+        public TruckPhysicsState PhysicsState;
+        public float CurrentSteerDeg => PhysicsState.SteerAngleDeg;
+        public bool IsBraking { get; private set; }
+        public bool IsReversing { get; private set; }
+        public bool UseKinematicBicycle = true;
+
+        // Playable region bounds (defaults to r5 quay; r6/r7 overrides from RoadGraph!)
         public float BoundsMinX = -63.5f;
         public float BoundsMaxX = 63.5f;
         public float BoundsMinZ = -41.5f;
@@ -34,8 +41,13 @@ namespace Game.PortTrip.Runtime
         string _activeContactWall = "";
         float _lastWallContactTime = -100f;
         Vector3 _lastWallContactPos;
+        float _collisionYieldTimer;
+        Vector3 _deflectVel;
 
         Rigidbody _rb;
+        Transform _visualTiltRoot;
+        Material _tailMat;
+        Color _tailBaseColor;
         readonly List<Transform> _allWheels = new List<Transform>();
         readonly List<Transform> _frontWheelPivots = new List<Transform>();
         GameObject _cargoDurian;
@@ -52,6 +64,7 @@ namespace Game.PortTrip.Runtime
         public bool UseExternalOverride;
         public float OverrideThrottle;
         public float OverrideSteer;
+        public bool OverrideBrake;
 
         Vector3 _spawnPos;
         Quaternion _spawnRot;
@@ -66,14 +79,23 @@ namespace Game.PortTrip.Runtime
         void ConfigureRigidbody()
         {
             _rb.mass = 2400f;
-            _rb.drag = 1.4f;
-            _rb.angularDrag = 4.5f;
+            _rb.drag = 0f;
+            _rb.angularDrag = 0f;
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             _rb.constraints = RigidbodyConstraints.FreezeRotationX
                             | RigidbodyConstraints.FreezeRotationZ
                             | RigidbodyConstraints.FreezePositionY;
-            _rb.centerOfMass = new Vector3(0f, 0.6f, 0f);
+            _rb.centerOfMass = new Vector3(0f, 0.55f, 0f);
+        }
+
+        public void SyncPhysicsParamsFromFields()
+        {
+            PhysicsParams.MaxForwardSpeed = MaxForwardSpeed;
+            PhysicsParams.MaxReverseSpeed = MaxReverseSpeed;
+            PhysicsParams.Acceleration = Acceleration;
+            PhysicsParams.BrakeDecel = BrakeDecel;
+            PhysicsParams.WheelRadiusMeters = WheelRadius;
         }
 
         public void Initialize(Vector3 spawnPos, Quaternion spawnRot, Vector3[] recoveryPoints, Material stdTemplate)
@@ -112,6 +134,10 @@ namespace Game.PortTrip.Runtime
             lightMat.EnableKeyword("_EMISSION");
             lightMat.SetColor("_EmissionColor", new Color(0.95f, 0.85f, 0.4f) * 0.6f);
             var tailMat = MakeMat(new Color(0.90f, 0.20f, 0.18f), 0.6f, 0f);
+            tailMat.EnableKeyword("_EMISSION");
+            _tailBaseColor = new Color(0.35f, 0.04f, 0.04f);
+            tailMat.SetColor("_EmissionColor", _tailBaseColor);
+            _tailMat = tailMat;
             var bedMat = MakeMat(new Color(0.58f, 0.44f, 0.26f), 0.2f, 0f);
             var crateMat = MakeMat(Color.white, 0.22f, 0f, PortTripTextures.CreateCrateTex());
             var sealMat = MakeMat(new Color(0.08f, 0.60f, 0.42f), 0.38f, 0.06f);
@@ -122,45 +148,66 @@ namespace Game.PortTrip.Runtime
             var body = new GameObject("TruckVisual");
             body.transform.SetParent(transform, false);
 
+            // Soft ground contact shadow blob under truck (never lifts/rotates with suspension)
+            var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            shadowGo.name = "TruckContactShadow";
+            Destroy(shadowGo.GetComponent<Collider>());
+            shadowGo.transform.SetParent(body.transform, false);
+            shadowGo.transform.localPosition = new Vector3(0f, 0.08f, -0.05f);
+            shadowGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            shadowGo.transform.localScale = new Vector3(3.1f, 6.2f, 1f);
+            var shMat = new Material(Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent"));
+            shMat.mainTexture = PortTripTextures.CreateContactShadowTex();
+            shMat.color = new Color(0f, 0f, 0f, 0.45f);
+            var shRend = shadowGo.GetComponent<Renderer>();
+            shRend.sharedMaterial = shMat;
+            shRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            shRend.receiveShadows = false;
+
+            // Suspension tilt root wraps cab/bed/cargo (wheels stay anchored flat on asphalt!)
+            _visualTiltRoot = new GameObject("SuspensionBody").transform;
+            _visualTiltRoot.SetParent(body.transform, false);
+            var bp = _visualTiltRoot;
+
             // Chassis frame
-            Part(body.transform, "Chassis", PrimitiveType.Cube, new Vector3(0f, 0.56f, 0f), new Vector3(1.85f, 0.28f, 4.9f), chassisMat);
+            Part(bp, "Chassis", PrimitiveType.Cube, new Vector3(0f, 0.56f, 0f), new Vector3(1.85f, 0.28f, 4.9f), chassisMat);
             // Front bumper
-            Part(body.transform, "BumperF", PrimitiveType.Cube, new Vector3(0f, 0.54f, 2.50f), new Vector3(2.2f, 0.28f, 0.22f), rimMat);
+            Part(bp, "BumperF", PrimitiveType.Cube, new Vector3(0f, 0.54f, 2.50f), new Vector3(2.2f, 0.28f, 0.22f), rimMat);
             // Rear bumper
-            Part(body.transform, "BumperR", PrimitiveType.Cube, new Vector3(0f, 0.52f, -2.50f), new Vector3(2.15f, 0.24f, 0.18f), chassisMat);
+            Part(bp, "BumperR", PrimitiveType.Cube, new Vector3(0f, 0.52f, -2.50f), new Vector3(2.15f, 0.24f, 0.18f), chassisMat);
 
             // Cab main box + emerald stripe + roof visor
-            var cab = Part(body.transform, "Cab", PrimitiveType.Cube, new Vector3(0f, 1.48f, 1.48f), new Vector3(2.12f, 1.56f, 1.68f), cabMat);
+            var cab = Part(bp, "Cab", PrimitiveType.Cube, new Vector3(0f, 1.48f, 1.48f), new Vector3(2.12f, 1.56f, 1.68f), cabMat);
             _cabRenderer = cab.GetComponent<Renderer>();
-            Part(body.transform, "CabStripe", PrimitiveType.Cube, new Vector3(0f, 1.05f, 1.48f), new Vector3(2.16f, 0.24f, 1.72f), trimMat);
-            Part(body.transform, "CabRoofCap", PrimitiveType.Cube, new Vector3(0f, 2.34f, 1.42f), new Vector3(1.94f, 0.22f, 1.32f), new ColorMatRef { Mat = trimMat }.Mat);
+            Part(bp, "CabStripe", PrimitiveType.Cube, new Vector3(0f, 1.05f, 1.48f), new Vector3(2.16f, 0.24f, 1.72f), trimMat);
+            Part(bp, "CabRoofCap", PrimitiveType.Cube, new Vector3(0f, 2.34f, 1.42f), new Vector3(1.94f, 0.22f, 1.32f), new ColorMatRef { Mat = trimMat }.Mat);
             // Windshield & side windows
-            Part(body.transform, "Windshield", PrimitiveType.Cube, new Vector3(0f, 1.68f, 2.33f), new Vector3(1.78f, 0.66f, 0.06f), glassMat);
-            Part(body.transform, "SideWinL", PrimitiveType.Cube, new Vector3(-1.07f, 1.68f, 1.64f), new Vector3(0.06f, 0.56f, 0.96f), glassMat);
-            Part(body.transform, "SideWinR", PrimitiveType.Cube, new Vector3(1.07f, 1.68f, 1.64f), new Vector3(0.06f, 0.56f, 0.96f), glassMat);
+            Part(bp, "Windshield", PrimitiveType.Cube, new Vector3(0f, 1.68f, 2.33f), new Vector3(1.78f, 0.66f, 0.06f), glassMat);
+            Part(bp, "SideWinL", PrimitiveType.Cube, new Vector3(-1.07f, 1.68f, 1.64f), new Vector3(0.06f, 0.56f, 0.96f), glassMat);
+            Part(bp, "SideWinR", PrimitiveType.Cube, new Vector3(1.07f, 1.68f, 1.64f), new Vector3(0.06f, 0.56f, 0.96f), glassMat);
             // Headlights & Taillights
-            Part(body.transform, "HeadlightL", PrimitiveType.Cube, new Vector3(-0.74f, 0.86f, 2.35f), new Vector3(0.36f, 0.22f, 0.08f), lightMat);
-            Part(body.transform, "HeadlightR", PrimitiveType.Cube, new Vector3(0.74f, 0.86f, 2.35f), new Vector3(0.36f, 0.22f, 0.08f), lightMat);
-            Part(body.transform, "TaillightL", PrimitiveType.Cube, new Vector3(-0.82f, 0.72f, -2.52f), new Vector3(0.34f, 0.16f, 0.08f), tailMat);
-            Part(body.transform, "TaillightR", PrimitiveType.Cube, new Vector3(0.82f, 0.72f, -2.52f), new Vector3(0.34f, 0.16f, 0.08f), tailMat);
+            Part(bp, "HeadlightL", PrimitiveType.Cube, new Vector3(-0.74f, 0.86f, 2.35f), new Vector3(0.36f, 0.22f, 0.08f), lightMat);
+            Part(bp, "HeadlightR", PrimitiveType.Cube, new Vector3(0.74f, 0.86f, 2.35f), new Vector3(0.36f, 0.22f, 0.08f), lightMat);
+            Part(bp, "TaillightL", PrimitiveType.Cube, new Vector3(-0.82f, 0.72f, -2.52f), new Vector3(0.34f, 0.16f, 0.08f), tailMat);
+            Part(bp, "TaillightR", PrimitiveType.Cube, new Vector3(0.82f, 0.72f, -2.52f), new Vector3(0.34f, 0.16f, 0.08f), tailMat);
             // Side mirrors
-            Part(body.transform, "MirrorL", PrimitiveType.Cube, new Vector3(-1.24f, 1.66f, 2.04f), new Vector3(0.14f, 0.34f, 0.18f), chassisMat);
-            Part(body.transform, "MirrorR", PrimitiveType.Cube, new Vector3(1.24f, 1.66f, 2.04f), new Vector3(0.14f, 0.34f, 0.18f), chassisMat);
+            Part(bp, "MirrorL", PrimitiveType.Cube, new Vector3(-1.24f, 1.66f, 2.04f), new Vector3(0.14f, 0.34f, 0.18f), chassisMat);
+            Part(bp, "MirrorR", PrimitiveType.Cube, new Vector3(1.24f, 1.66f, 2.04f), new Vector3(0.14f, 0.34f, 0.18f), chassisMat);
             // Grill
-            Part(body.transform, "Grill", PrimitiveType.Cube, new Vector3(0f, 0.92f, 2.34f), new Vector3(0.95f, 0.34f, 0.06f), chassisMat);
+            Part(bp, "Grill", PrimitiveType.Cube, new Vector3(0f, 0.92f, 2.34f), new Vector3(0.95f, 0.34f, 0.06f), chassisMat);
             // Exhaust stack behind cab
-            Part(body.transform, "Exhaust", PrimitiveType.Cylinder, new Vector3(-0.96f, 1.85f, 0.56f), new Vector3(0.14f, 0.7f, 0.14f), rimMat);
+            Part(bp, "Exhaust", PrimitiveType.Cylinder, new Vector3(-0.96f, 1.85f, 0.56f), new Vector3(0.14f, 0.7f, 0.14f), rimMat);
 
             // Flatbed with low side rails
-            Part(body.transform, "BedFloor", PrimitiveType.Cube, new Vector3(0f, 0.76f, -0.96f), new Vector3(2.18f, 0.16f, 3.05f), bedMat);
-            Part(body.transform, "BedRailL", PrimitiveType.Cube, new Vector3(-1.05f, 1.02f, -0.96f), new Vector3(0.08f, 0.42f, 3.02f), trimMat);
-            Part(body.transform, "BedRailR", PrimitiveType.Cube, new Vector3(1.05f, 1.02f, -0.96f), new Vector3(0.08f, 0.42f, 3.02f), trimMat);
-            Part(body.transform, "BedRailBack", PrimitiveType.Cube, new Vector3(0f, 1.02f, -2.44f), new Vector3(2.16f, 0.42f, 0.08f), trimMat);
-            Part(body.transform, "BedRailFront", PrimitiveType.Cube, new Vector3(0f, 1.24f, 0.54f), new Vector3(2.16f, 0.84f, 0.08f), trimMat);
+            Part(bp, "BedFloor", PrimitiveType.Cube, new Vector3(0f, 0.76f, -0.96f), new Vector3(2.18f, 0.16f, 3.05f), bedMat);
+            Part(bp, "BedRailL", PrimitiveType.Cube, new Vector3(-1.05f, 1.02f, -0.96f), new Vector3(0.08f, 0.42f, 3.02f), trimMat);
+            Part(bp, "BedRailR", PrimitiveType.Cube, new Vector3(1.05f, 1.02f, -0.96f), new Vector3(0.08f, 0.42f, 3.02f), trimMat);
+            Part(bp, "BedRailBack", PrimitiveType.Cube, new Vector3(0f, 1.02f, -2.44f), new Vector3(2.16f, 0.42f, 0.08f), trimMat);
+            Part(bp, "BedRailFront", PrimitiveType.Cube, new Vector3(0f, 1.24f, 0.54f), new Vector3(2.16f, 0.84f, 0.08f), trimMat);
 
             // Dynamic Cargo Stage 1: Loaded golden durian crates
             _cargoDurian = new GameObject("Cargo_DurianCrates");
-            _cargoDurian.transform.SetParent(body.transform, false);
+            _cargoDurian.transform.SetParent(bp, false);
             for (int row = 0; row < 2; row++)
             for (int layer = 0; layer < 2; layer++)
             for (int side = -1; side <= 1; side += 2)
@@ -181,7 +228,7 @@ namespace Game.PortTrip.Runtime
 
             // Dynamic Cargo Stage 2: Quarantine-sealed export canopy / container with bright seal stripe
             _cargoSealed = new GameObject("Cargo_QuarantineSealed");
-            _cargoSealed.transform.SetParent(body.transform, false);
+            _cargoSealed.transform.SetParent(bp, false);
             Part(_cargoSealed.transform, "SealBox", PrimitiveType.Cube, new Vector3(0f, 1.72f, -0.96f), new Vector3(2.04f, 1.72f, 2.86f), sealMat);
             Part(_cargoSealed.transform, "SealStrap1", PrimitiveType.Cube, new Vector3(0f, 1.74f, -0.22f), new Vector3(2.10f, 1.76f, 0.18f), strapMat);
             Part(_cargoSealed.transform, "SealStrap2", PrimitiveType.Cube, new Vector3(0f, 1.74f, -1.68f), new Vector3(2.10f, 1.76f, 0.18f), strapMat);
@@ -261,10 +308,17 @@ namespace Game.PortTrip.Runtime
             UseExternalOverride = false;
             OverrideThrottle = 0f;
             OverrideSteer = 0f;
+            OverrideBrake = false;
             _flashTimer = 0f;
+            _collisionYieldTimer = 0f;
+            _deflectVel = Vector3.zero;
             _activeContactWall = "";
             _lastWallContactTime = -100f;
+            PhysicsState = new TruckPhysicsState();
+            IsBraking = false;
+            IsReversing = false;
             if (_cabRenderer != null) _cabRenderer.material.color = _cabBaseColor;
+            if (_visualTiltRoot != null) _visualTiltRoot.localRotation = Quaternion.identity;
 
             Teleport(_spawnPos, _spawnRot);
             CurrentSpeed = 0f;
@@ -275,6 +329,17 @@ namespace Game.PortTrip.Runtime
 
         public void Teleport(Vector3 position, Quaternion rotation)
         {
+            PhysicsState.ForwardSpeed = 0f;
+            PhysicsState.GearDirection = 0;
+            PhysicsState.ShiftGateTimer = 0f;
+            PhysicsState.SteerAngleDeg = 0f;
+            PhysicsState.VisualPitchDeg = 0f;
+            PhysicsState.VisualRollDeg = 0f;
+            _collisionYieldTimer = 0f;
+            _deflectVel = Vector3.zero;
+            CurrentSpeed = 0f;
+            ForwardSpeed = 0f;
+
             if (_rb != null)
             {
                 var origInterp = _rb.interpolation;
@@ -305,10 +370,8 @@ namespace Game.PortTrip.Runtime
                 if (d < bestDist) { bestDist = d; best = p; }
             }
             best.y = _spawnPos.y;
-            _rb.position = best;
-            transform.position = best;
-            _rb.velocity = Vector3.zero;
-            _rb.angularVelocity = Vector3.zero;
+            Teleport(best, transform.rotation);
+            _activeContactWall = "";
             OnUnstuckUsed?.Invoke();
         }
 
@@ -326,18 +389,37 @@ namespace Game.PortTrip.Runtime
                     _cabRenderer.material.color = _flashTimer > 0f ? new Color(0.98f, 0.30f, 0.22f) : _cabBaseColor;
             }
 
-            // Animate wheel rotation proportional to actual velocity!
+            if (_tailMat != null)
+            {
+                Color targetEm = IsBraking ? new Color(1.0f, 0.14f, 0.10f) * 1.6f
+                               : (IsReversing ? new Color(1.0f, 0.88f, 0.65f) * 0.9f : _tailBaseColor);
+                _tailMat.SetColor("_EmissionColor", targetEm);
+            }
+
+            if (_visualTiltRoot != null)
+                _visualTiltRoot.localRotation = Quaternion.Euler(PhysicsState.VisualPitchDeg, 0f, PhysicsState.VisualRollDeg);
+
+            // Animate wheel rotation & steering angle synchronized 1:1 with bicycle physics!
             if (_allWheels.Count > 0)
             {
-                float dt = IsPaused ? 0f : Time.deltaTime;
-                float circumference = Mathf.Max(0.1f, 2f * Mathf.PI * WheelRadius);
-                float degPerMeter = 360f / circumference;
-                _wheelAngle += ForwardSpeed * dt * degPerMeter;
-                var spinRot = Quaternion.Euler(_wheelAngle, 0f, 0f);
-                foreach (var w in _allWheels) w.localRotation = spinRot;
-
-                var pivotRot = Quaternion.Euler(0f, _steerVisual * 26f, 0f);
-                foreach (var p in _frontWheelPivots) p.localRotation = pivotRot;
+                if (UseKinematicBicycle)
+                {
+                    var spinRot = Quaternion.Euler(PhysicsState.WheelSpinDeg, 0f, 0f);
+                    foreach (var w in _allWheels) w.localRotation = spinRot;
+                    var pivotRot = Quaternion.Euler(0f, PhysicsState.SteerAngleDeg, 0f);
+                    foreach (var p in _frontWheelPivots) p.localRotation = pivotRot;
+                }
+                else
+                {
+                    float dt = IsPaused ? 0f : Time.deltaTime;
+                    float circumference = Mathf.Max(0.1f, 2f * Mathf.PI * WheelRadius);
+                    float degPerMeter = 360f / circumference;
+                    _wheelAngle += ForwardSpeed * dt * degPerMeter;
+                    var spinRot = Quaternion.Euler(_wheelAngle, 0f, 0f);
+                    foreach (var w in _allWheels) w.localRotation = spinRot;
+                    var pivotRot = Quaternion.Euler(0f, _steerVisual * 26f, 0f);
+                    foreach (var p in _frontWheelPivots) p.localRotation = pivotRot;
+                }
             }
         }
 
@@ -358,6 +440,7 @@ namespace Game.PortTrip.Runtime
             {
                 throttle = Mathf.Clamp(OverrideThrottle, -1f, 1f);
                 steer = Mathf.Clamp(OverrideSteer, -1f, 1f);
+                brake = OverrideBrake;
             }
             else
             {
@@ -374,47 +457,53 @@ namespace Game.PortTrip.Runtime
                 steer = Mathf.Clamp(steer + TouchState.Steer, -1f, 1f);
             }
 
-            _steerVisual = Mathf.MoveTowards(_steerVisual, steer, Time.fixedDeltaTime * 8f);
+            SyncPhysicsParamsFromFields();
+            float fdt = Time.fixedDeltaTime;
 
-            float fwdVel = Vector3.Dot(_rb.velocity, transform.forward);
+            // Respect brief post-collision bounce deflection so physics impacts never get wiped immediately!
+            if (_collisionYieldTimer > 0f)
+            {
+                _collisionYieldTimer -= fdt;
+                _rb.velocity = new Vector3(_deflectVel.x, 0f, _deflectVel.z);
+                _deflectVel = Vector3.MoveTowards(_deflectVel, Vector3.zero, 8f * fdt);
+                ForwardSpeed = PhysicsState.ForwardSpeed;
+                CurrentSpeed = new Vector2(_rb.velocity.x, _rb.velocity.z).magnitude;
+            }
+            else if (UseKinematicBicycle)
+            {
+                var outStep = PortTripTruckPhysics.Step(ref PhysicsState, throttle, steer, brake, fdt, PhysicsParams);
+                IsBraking = outStep.IsBraking;
+                IsReversing = outStep.IsReversing;
 
-            if (brake)
-            {
-                fwdVel = Mathf.MoveTowards(fwdVel, 0f, BrakeDecel * Time.fixedDeltaTime);
-            }
-            else if (throttle > 0.05f)
-            {
-                if (fwdVel < 0f) fwdVel = Mathf.MoveTowards(fwdVel, 0f, BrakeDecel * Time.fixedDeltaTime);
-                else fwdVel = Mathf.MoveTowards(fwdVel, MaxForwardSpeed * throttle, Acceleration * Time.fixedDeltaTime);
-            }
-            else if (throttle < -0.05f)
-            {
-                if (fwdVel > 0.5f) fwdVel = Mathf.MoveTowards(fwdVel, 0f, BrakeDecel * Time.fixedDeltaTime);
-                else fwdVel = Mathf.MoveTowards(fwdVel, MaxReverseSpeed * throttle, Acceleration * 0.9f * Time.fixedDeltaTime);
+                if (Mathf.Abs(outStep.YawDeltaRad) > 1e-6f)
+                {
+                    float yawDeg = outStep.YawDeltaRad * Mathf.Rad2Deg;
+                    _rb.MoveRotation(_rb.rotation * Quaternion.Euler(0f, yawDeg, 0f));
+                }
+
+                // Velocity aligned with updated heading using midpoint rotation angle for accuracy at 30/50/60Hz
+                Vector3 fwd = transform.forward;
+                Vector3 desiredVel = fwd * outStep.ForwardSpeed;
+                _rb.velocity = new Vector3(desiredVel.x, 0f, desiredVel.z);
+
+                ForwardSpeed = outStep.ForwardSpeed;
+                CurrentSpeed = outStep.AbsSpeed;
+                _steerVisual = PhysicsState.SteerAngleDeg / Mathf.Max(1f, PhysicsParams.MaxSteerDegLowSpeed);
             }
             else
             {
-                fwdVel = Mathf.MoveTowards(fwdVel, 0f, 9.5f * Time.fixedDeltaTime);
+                _steerVisual = Mathf.MoveTowards(_steerVisual, steer, fdt * 8f);
+                float fwdVel = Vector3.Dot(_rb.velocity, transform.forward);
+                if (brake) fwdVel = Mathf.MoveTowards(fwdVel, 0f, BrakeDecel * fdt);
+                else if (throttle > 0.05f) fwdVel = Mathf.MoveTowards(fwdVel, MaxForwardSpeed * throttle, Acceleration * fdt);
+                else if (throttle < -0.05f) fwdVel = Mathf.MoveTowards(fwdVel, MaxReverseSpeed * throttle, Acceleration * 0.9f * fdt);
+                else fwdVel = Mathf.MoveTowards(fwdVel, 0f, 3.5f * fdt);
+                _rb.velocity = transform.forward * fwdVel;
+                ForwardSpeed = fwdVel;
+                CurrentSpeed = Mathf.Abs(fwdVel);
             }
 
-            // Friendly responsive steering (works both forward AND reverse, even gently pivoting at low speed!)
-            float speedFactor = Mathf.Clamp01(Mathf.Abs(fwdVel) / 2.2f);
-            float dirSign = fwdVel >= -0.05f ? 1f : -1f;
-            if (Mathf.Abs(steer) > 0.01f && Mathf.Abs(fwdVel) > 0.15f)
-            {
-                float yaw = steer * dirSign * TurnRateDeg * Mathf.Lerp(0.55f, 1.0f, speedFactor) * Time.fixedDeltaTime;
-                _rb.MoveRotation(_rb.rotation * Quaternion.Euler(0f, yaw, 0f));
-            }
-
-            // Preserve lateral damping so the truck feels solid & easy to drive without icy drifting
-            Vector3 desiredVel = transform.forward * fwdVel;
-            Vector3 vel = new Vector3(desiredVel.x, 0f, desiredVel.z);
-            _rb.velocity = vel;
-
-            ForwardSpeed = fwdVel;
-            CurrentSpeed = Mathf.Abs(fwdVel);
-
-            // Safety clamp inside active map bounds (r5 quay or r6 region configured via PortTripRoadGraph)
+            // Safety clamp inside active map bounds
             Vector3 pos = _rb.position;
             pos.y = _spawnPos.y;
             if (pos.x < BoundsMinX || pos.x > BoundsMaxX || pos.z < BoundsMinZ || pos.z > BoundsMaxZ)
@@ -423,9 +512,10 @@ namespace Game.PortTrip.Runtime
                 pos.z = Mathf.Clamp(pos.z, BoundsMinZ, BoundsMaxZ);
                 _rb.position = pos;
                 transform.position = pos;
+                PhysicsState.ForwardSpeed *= 0.2f;
             }
 
-            // Only re-arm collision counter once truck genuinely backs away (> 2.0m & > 0.45s without contact)!
+            // Re-arm collision counter once truck genuinely separates (> 2.0m & > 0.45s without contact)
             if (!string.IsNullOrEmpty(_activeContactWall))
             {
                 float sepDist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(_lastWallContactPos.x, _lastWallContactPos.z));
@@ -443,24 +533,49 @@ namespace Game.PortTrip.Runtime
             if (IsPaused) return;
             if (collision.collider == null || collision.collider.isTrigger) return;
             string hitName = collision.collider.gameObject.name;
-            if (hitName.Contains("Ground") || hitName.Contains("Road") || hitName.Contains("QuayFloor")) return;
+            if (hitName.Contains("Ground") || hitName.Contains("LandSouth") || hitName.Contains("LandNorth")
+                || hitName.Contains("Road") || hitName.Contains("QuayFloor") || hitName.Contains("Deck")) return;
+
+            // Ignore horizontal floor normals (contacts pointing mostly UP)
+            if (collision.contactCount > 0 && collision.GetContact(0).normal.y > 0.65f) return;
 
             bool sameWallStillHeld = (_activeContactWall == hitName);
             _activeContactWall = hitName;
             _lastWallContactTime = Time.unscaledTime;
             _lastWallContactPos = _rb.position;
 
-            // Gentle stop/bounce ONLY on fresh impact so holding W into the wall never bounces into spam re-hits!
-            if (!sameWallStillHeld && collision.contactCount > 0)
+            if (collision.contactCount > 0)
             {
                 Vector3 n = collision.GetContact(0).normal;
                 n.y = 0f;
                 if (n.sqrMagnitude > 0.01f)
                 {
                     n.Normalize();
-                    _rb.velocity = n * 1.4f;
+                    Vector3 curVel = _rb.velocity;
+                    Vector3 fwd = transform.forward;
+                    PortTripTruckPhysics.ComputeCollisionDeflection(
+                        curVel.x, curVel.z, fwd.x, fwd.z, n.x, n.z, PhysicsParams,
+                        out float ovx, out float ovz, out float newFwd, out bool headOrRear);
+
+                    if (!sameWallStillHeld)
+                    {
+                        _deflectVel = new Vector3(ovx, 0f, ovz);
+                        _rb.velocity = _deflectVel;
+                        _collisionYieldTimer = headOrRear ? 0.14f : 0.06f;
+                        PhysicsState.ForwardSpeed = newFwd;
+                        OnPhysicalCollision?.Invoke(hitName);
+                    }
+                    else
+                    {
+                        // Continuous wall lean: remove inward component so truck slides cleanly without tunneling
+                        float vn = curVel.x * n.x + curVel.z * n.z;
+                        if (vn < 0f)
+                        {
+                            _rb.velocity = new Vector3(curVel.x - vn * n.x, 0f, curVel.z - vn * n.z);
+                            PhysicsState.ForwardSpeed = Vector3.Dot(_rb.velocity, fwd);
+                        }
+                    }
                 }
-                OnPhysicalCollision?.Invoke(hitName);
             }
         }
 
@@ -469,12 +584,32 @@ namespace Game.PortTrip.Runtime
             if (IsPaused) return;
             if (collision.collider == null || collision.collider.isTrigger) return;
             string hitName = collision.collider.gameObject.name;
-            if (hitName.Contains("Ground") || hitName.Contains("Road") || hitName.Contains("QuayFloor")) return;
+            if (hitName.Contains("Ground") || hitName.Contains("LandSouth") || hitName.Contains("LandNorth")
+                || hitName.Contains("Road") || hitName.Contains("QuayFloor") || hitName.Contains("Deck")) return;
+            if (collision.contactCount > 0 && collision.GetContact(0).normal.y > 0.65f) return;
 
-            // Refresh active wall contact timestamp so leaning continuously NEVER re-arms collision!
             _activeContactWall = hitName;
             _lastWallContactTime = Time.unscaledTime;
             _lastWallContactPos = _rb.position;
+
+            // Keep scraping smoothly without sticking or burying into walls
+            if (collision.contactCount > 0)
+            {
+                Vector3 n = collision.GetContact(0).normal;
+                n.y = 0f;
+                if (n.sqrMagnitude > 0.01f)
+                {
+                    n.Normalize();
+                    Vector3 curVel = _rb.velocity;
+                    float vn = curVel.x * n.x + curVel.z * n.z;
+                    if (vn < 0f)
+                    {
+                        Vector3 slide = new Vector3(curVel.x - vn * n.x, 0f, curVel.z - vn * n.z);
+                        _rb.velocity = slide;
+                        PhysicsState.ForwardSpeed = Vector3.Dot(slide, transform.forward);
+                    }
+                }
+            }
         }
 
         void OnApplicationFocus(bool hasFocus)

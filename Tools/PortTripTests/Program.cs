@@ -42,6 +42,9 @@ internal static class Program
         TestMultiTouchNoStick();
         TestHistoryCodecRoundtripAndCorrupt();
         TestLocalizationCoverage();
+        TestTruckPhysicsKinematicsAndFpsParity();
+        TestTrafficSignalsNoConflictAndStopZones();
+        TestHubBaysSeparatedFromIntersections();
 
         Console.WriteLine($"PORT_TRIP_TESTS: passed={_passed}, failed={_failed}");
         if (_failed == 0)
@@ -296,5 +299,103 @@ internal static class Program
         PortTripLoc.Current = LangCode.VI;
         AssertTrue(PortTripLoc.T("title").Contains("Mùa Vàng"), "Loc.VI");
         PortTripLoc.Current = LangCode.ZH;
+    }
+
+    static void TestTruckPhysicsKinematicsAndFpsParity()
+    {
+        var p = new TruckPhysicsParams();
+
+        // 1. Stationary truck NEVER pivots in place even with full steering
+        var s0 = new TruckPhysicsState();
+        var o0 = PortTripTruckPhysics.Step(ref s0, 0f, 1f, false, 1f / 60f, p);
+        AssertEq(0f, o0.YawDeltaRad, "Phys.NoPivotAtZeroSpeed");
+        AssertTrue(Math.Abs(o0.SteerAngleDeg) > 0.1f, "Phys.WheelsTurnWhileStopped");
+
+        // 2. Reverse requires braking to 0 first + shift gate
+        var sRev = new TruckPhysicsState { ForwardSpeed = 10f, GearDirection = 1 };
+        var oRev1 = PortTripTruckPhysics.Step(ref sRev, -1f, 0f, false, 0.02f, p);
+        AssertTrue(oRev1.IsBraking && oRev1.ForwardSpeed > 9.0f && oRev1.ForwardSpeed < 10.0f, "Phys.BrakesBeforeReverse");
+        for (int i = 0; i < 60; i++) PortTripTruckPhysics.Step(ref sRev, -1f, 0f, false, 0.02f, p);
+        AssertTrue(sRev.ForwardSpeed < -0.5f && sRev.GearDirection == -1, "Phys.EngagesReverseAfterStop");
+
+        // 3. Reverse steering flips yaw sign physically (right steer backs rear right -> nose left -> negative yaw)
+        var sRevTurn = new TruckPhysicsState { ForwardSpeed = -4.0f, SteerAngleDeg = 20f, GearDirection = -1 };
+        var oRevTurn = PortTripTruckPhysics.Step(ref sRevTurn, -1f, 1f, false, 0.02f, p);
+        AssertTrue(oRevTurn.YawDeltaRad < 0f, "Phys.ReverseSteerSignCorrect");
+
+        // 4. Auto-centering steering returns toward 0 on release
+        var sCtr = new TruckPhysicsState { ForwardSpeed = 12f, SteerAngleDeg = 18f, GearDirection = 1 };
+        PortTripTruckPhysics.Step(ref sCtr, 1f, 0f, false, 0.05f, p);
+        AssertTrue(sCtr.SteerAngleDeg < 18f && sCtr.SteerAngleDeg >= 0f, "Phys.SteerAutoCenters");
+
+        // 5. Speed-sensitive turning radius grows with speed (stable highway!)
+        float rLow = PortTripTruckPhysics.ComputeTurnRadius(3f, PortTripTruckPhysics.ComputeMaxSteerDeg(3f, p), p.WheelbaseMeters);
+        float rHigh = PortTripTruckPhysics.ComputeTurnRadius(22f, PortTripTruckPhysics.ComputeMaxSteerDeg(22f, p), p.WheelbaseMeters);
+        AssertTrue(rLow >= 4.2f && rLow <= 7.0f, "Phys.LowSpeedRadiusRealistic");
+        AssertTrue(rHigh >= 13.0f && rHigh > rLow * 2.0f, "Phys.HighSpeedRadiusStable");
+
+        // 6. FPS 30 vs 60 parity for braking & acceleration
+        var brk30 = PortTripTruckPhysics.SimulateBrakeFrom(22f, 1f / 30f, p);
+        var brk60 = PortTripTruckPhysics.SimulateBrakeFrom(22f, 1f / 60f, p);
+        AssertTrue(Math.Abs(brk30.distance - brk60.distance) < 0.8f, "Phys.BrakeFps30vs60Parity");
+        AssertTrue(brk60.distance > 14f && brk60.distance < 22f, "Phys.BrakeFromMaxReasonable");
+
+        var cst = PortTripTruckPhysics.SimulateCoastFrom(13.89f, 0.5f, 1f / 60f, p);
+        AssertTrue(cst.distance > 25f && cst.time > 3.5f, "Phys.CoastHasRealInertia");
+
+        // 7. Grazing side collision slides smoothly vs head-on bounces
+        PortTripTruckPhysics.ComputeCollisionDeflection(10f, -2f, 1f, 0f, 0f, 1f, p,
+            out float svx, out float svz, out _, out bool sideHead);
+        AssertTrue(!sideHead && svx > 6f && svz > 0f, "Phys.SideScrapePreservesSlide");
+
+        PortTripTruckPhysics.ComputeCollisionDeflection(10f, 0f, 1f, 0f, -1f, 0f, p,
+            out float hvx, out _, out _, out bool noseHead);
+        AssertTrue(noseHead && hvx < 0f, "Phys.HeadOnBouncesBack");
+    }
+
+    static void TestTrafficSignalsNoConflictAndStopZones()
+    {
+        var ctrl = new PortTripSignalController();
+        AssertTrue(ctrl.Intersections.Count == 4, "Sig.FourIntersections");
+
+        // Sweep 600 steps (120 seconds across full cycles) verifying ZERO green/yellow conflicts!
+        bool sawNsGreen = false, sawEwGreen = false, sawYellow = false, sawAllRed = false;
+        for (int i = 0; i < 600; i++)
+        {
+            ctrl.Update(0.2f);
+            AssertTrue(!ctrl.HasAnyConflict(), "Sig.NoConflictAtStep_" + i);
+            for (int k = 0; k < ctrl.States.Length; k++)
+            {
+                var st = ctrl.States[k];
+                if (st.NsLight == SignalLight.Green) sawNsGreen = true;
+                if (st.EwLight == SignalLight.Green) sawEwGreen = true;
+                if (st.NsLight == SignalLight.Yellow || st.EwLight == SignalLight.Yellow) sawYellow = true;
+                if (st.IsAllRed) sawAllRed = true;
+            }
+        }
+        AssertTrue(sawNsGreen && sawEwGreen && sawYellow && sawAllRed, "Sig.AllPhasesVisited");
+
+        // Verify stop bar logic when HQ (0, -100) has EW Red
+        ctrl.Reset(); // at t=0, HQ offset=0 -> NS Green, EW Red
+        bool mustStopEw = ctrl.ShouldAmbientVehicleStop(-18f, -103.2f, 1f, 0f, 10f);
+        bool mustGoNs = ctrl.ShouldAmbientVehicleStop(3.2f, -118f, 0f, 1f, 10f);
+        AssertTrue(mustStopEw, "Sig.StopsOnRedEw");
+        AssertTrue(!mustGoNs, "Sig.ProceedsOnGreenNs");
+    }
+
+    static void TestHubBaysSeparatedFromIntersections()
+    {
+        var graph = new PortTripR7RoadGraph();
+        var sp = PortTripR7RoadGraph.GetDefaultSpawnPose();
+        AssertTrue(Math.Abs(sp.x) > 12f, "Bay.SpawnNotInsideHqIntersection");
+
+        R7HubId[] offRoad = { R7HubId.HQ, R7HubId.Bank, R7HubId.Packing, R7HubId.Customs, R7HubId.AgroA, R7HubId.AgroB };
+        foreach (var h in offRoad)
+        {
+            var bay = PortTripR7RoadGraph.GetHubBay(h);
+            AssertTrue(bay.IsOffRoadBay, $"Bay.{h}.MarkedOffRoad");
+            var proj = graph.ProjectOntoNearestEdge(bay.CenterX, bay.CenterZ);
+            AssertTrue(proj.dist >= 8.5f, $"Bay.{h}.SeparatedFromCenterline");
+        }
     }
 }

@@ -154,6 +154,7 @@ namespace Game.PortTrip.Runtime
 
         R7HubId _insideHub = R7HubId.None;
         R7HubId _dismissedHub = R7HubId.None;
+        bool _openedThisEntry;
         float _stopDwell, _toastTimer, _gpsTimer, _deliverTimer;
         string _toastKey;
         bool _pausedByUser, _touchVisible, _deliverySaved, _noFocusPauseFlag, _lastKnownFullscreen;
@@ -202,7 +203,8 @@ namespace Game.PortTrip.Runtime
             Truck.BoundsMaxX = PortTripR7RoadGraph.MapMaxX - 6f;
             Truck.BoundsMinZ = PortTripR7RoadGraph.MapMinZ + 6f;
             Truck.BoundsMaxZ = PortTripR7RoadGraph.MapMaxZ - 6f;
-            Truck.MaxForwardSpeed = 21.0f;
+            Truck.MaxForwardSpeed = 22.0f;
+            Truck.SyncPhysicsParamsFromFields();
             Truck.Initialize(World.TruckSpawnPos, World.TruckSpawnRot, World.RoadRecoveryPoints, StandardMaterialTemplate);
             Truck.OnPhysicalCollision += _ =>
             {
@@ -893,7 +895,7 @@ namespace Game.PortTrip.Runtime
             CustomsEventResolved = false; RouteEventResolved = false;
             CustomsChoice = 0; RouteChoice = 0;
             SlaElapsedSeconds = 0.0; SlaDeadlineSeconds = PortTripR7Economy.GetSlaDeadlineSeconds(CurrentMarket);
-            CollisionCount = 0; _insideHub = R7HubId.None; _dismissedHub = R7HubId.None; _stopDwell = 0f;
+            CollisionCount = 0; _insideHub = R7HubId.None; _dismissedHub = R7HubId.None; _openedThisEntry = false; _stopDwell = 0f;
             if (_hudOdObj != null) _hudOdObj.SetActive(false);
         }
 
@@ -978,7 +980,7 @@ namespace Game.PortTrip.Runtime
             _negModal.SetActive(false);
             Stage = R7Stage.DriveToBank;
             Truck.ResetTruck();
-            Truck.Teleport(World.TruckSpawnPos, Quaternion.Euler(0f, -90f, 0f)); // Facing West toward Bank Hub!
+            Truck.Teleport(World.TruckSpawnPos, World.TruckSpawnRot); // Right-hand westbound lane just west of HQ!
             Truck.IsPaused = false; Truck.SetCargoStage(CargoStage.Empty);
             CamCtrl.OrbitMode = false; CamCtrl.PanoramaMode = false; CamCtrl.SnapToTarget();
             World.SetActiveTarget(R7HubId.Bank);
@@ -1193,13 +1195,14 @@ namespace Game.PortTrip.Runtime
         {
             _insideHub = hub;
             _stopDwell = 0f;
-            if (hub == ActiveTargetHub && Truck.CurrentSpeed > 2.8f)
+            _openedThisEntry = false;
+            if (hub == ActiveTargetHub && Truck.CurrentSpeed > 1.25f)
                 ShowToastKey("toast_brake", PortTripUiTheme.Gold, 2.2f);
         }
 
         void HandleHubExit(R7HubId hub)
         {
-            if (_insideHub == hub) { _insideHub = R7HubId.None; _stopDwell = 0f; }
+            if (_insideHub == hub) { _insideHub = R7HubId.None; _stopDwell = 0f; _openedThisEntry = false; }
             if (_dismissedHub == hub) _dismissedHub = R7HubId.None;
             if (_btnReopen != null) _btnReopen.gameObject.SetActive(false);
         }
@@ -1207,6 +1210,7 @@ namespace Game.PortTrip.Runtime
         public void OpenActiveHubModal(R7HubId hub)
         {
             HideToast();
+            _openedThisEntry = true;
             if (_btnReopen != null) _btnReopen.gameObject.SetActive(false);
 
             if (hub == R7HubId.Bank && Stage == R7Stage.DriveToBank)
@@ -1769,12 +1773,12 @@ namespace Game.PortTrip.Runtime
 
                 CheckTriggerEnRouteEvent();
 
-                if (_insideHub != R7HubId.None && _insideHub == ActiveTargetHub && _insideHub != _dismissedHub)
+                if (_insideHub != R7HubId.None && _insideHub == ActiveTargetHub && _insideHub != _dismissedHub && !_openedThisEntry)
                 {
-                    if (Truck.CurrentSpeed <= 2.8f)
+                    if (Truck.CurrentSpeed <= 1.25f)
                     {
                         _stopDwell += Time.deltaTime;
-                        if (_stopDwell >= 0.20f) { _stopDwell = 0f; OpenActiveHubModal(_insideHub); }
+                        if (_stopDwell >= 0.28f) { _stopDwell = 0f; OpenActiveHubModal(_insideHub); }
                     }
                     else _stopDwell = 0f;
                 }

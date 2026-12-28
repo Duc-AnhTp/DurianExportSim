@@ -156,5 +156,63 @@ namespace Game.PortTrip.Runtime
             tex.Apply();
             return tex;
         }
+
+        public static Texture2D CreateContactShadowTex()
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            Vector2 c = new Vector2((s - 1) * 0.5f, (s - 1) * 0.5f);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float nx = (x - c.x) / (s * 0.48f);
+                float ny = (y - c.y) / (s * 0.48f);
+                float d = Mathf.Sqrt(nx * nx + ny * ny);
+                float a = Mathf.Clamp01(1f - d);
+                a = a * a; // smooth radial falloff
+                tex.SetPixel(x, y, new Color(0f, 0f, 0f, a));
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        public static Texture2D CreateSidewalkTex()
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
+            var baseCol = new Color(0.80f, 0.77f, 0.71f);
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                bool joint = (x % 16 == 0) || (y % 16 == 0);
+                float g = (((x * 374761393) ^ (y * 668265263)) & 15) / 15f * 0.03f - 0.015f;
+                float shade = joint ? -0.07f : g;
+                tex.SetPixel(x, y, new Color(
+                    Mathf.Clamp01(baseCol.r + shade),
+                    Mathf.Clamp01(baseCol.g + shade),
+                    Mathf.Clamp01(baseCol.b + shade)));
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        public static Texture2D CreateAwningTex(Color c1, Color c2)
+        {
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                bool stripe = ((x / 8) % 2) == 0;
+                float hem = y < 6 ? -0.10f : 0f;
+                Color c = stripe ? c1 : c2;
+                tex.SetPixel(x, y, new Color(
+                    Mathf.Clamp01(c.r + hem),
+                    Mathf.Clamp01(c.g + hem),
+                    Mathf.Clamp01(c.b + hem)));
+            }
+            tex.Apply();
+            return tex;
+        }
     }
 }

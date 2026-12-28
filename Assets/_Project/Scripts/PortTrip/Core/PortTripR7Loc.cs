@@ -65,8 +65,10 @@ namespace Game.PortTrip.Core
             ["hub_s_port_a"] = ("海运港A", "Port A"),
             ["hub_s_border_b"] = ("陆路口岸B", "Port B"),
 
-            ["jct_south"] = ("← 银行/产区A  |  ↑ 质检/海关  |  → 产区B", "← Bank/Zone A  |  ↑ Pack/Customs  |  → Zone B"),
-            ["jct_north"] = ("← 国际海运港 A   |   跨境陆路口岸 B →", "← Seaport A   |   Land Port B →"),
+            ["jct_south"] = ("← 银行/产区A · ↑ 市场/质检 · → 产区B", "← Bank/A · ↑ Market/QC · → B"),
+            ["jct_north"] = ("← 海运港A   |   陆路口岸B →", "← Seaport A   |   Land Port B →"),
+            ["market_sign"] = ("鲜果市场", "Fruit Market"),
+            ["sign_red_tip"] = ("红灯请停线等待", "Red Light · Wait at Line"),
 
             // Demands & Grades
             ["dem_std"] = ("仅收标准果", "Standard Only"),

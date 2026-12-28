@@ -22,10 +22,14 @@ namespace Game.PortTrip.Runtime
         public float LeadDistance = 9.5f;
 
         // Chase heading-up 3D framing (truck lower-center, wide road ahead!)
-        public float ChaseDistance = 26f;
-        public float ChaseHeight = 16.5f;
-        public float ChaseLookAhead = 13f;
-        public float YawSmoothTime = 0.20f;
+        public float ChaseDistance = 24.5f;
+        public float ChaseHeight = 14.5f;
+        public float ChaseLookAhead = 14.0f;
+        public float YawSmoothTime = 0.22f;
+        public bool EnableAntiOcclusion = true;
+        public float MinOcclusionDistance = 9.5f;
+        public bool IsOccluded { get; private set; }
+        public float CurrentCameraDistance { get; private set; }
 
         Vector3 _velocity;
         float _orbitAngle = 215f;
@@ -34,6 +38,8 @@ namespace Game.PortTrip.Runtime
         bool _yawInitialized;
         float _shakeTime;
         float _shakeAmp;
+        float _occlusionFrac = 1f;
+        readonly RaycastHit[] _occHits = new RaycastHit[12];
 
         public float CurrentCameraYaw => _currentYaw;
 
@@ -138,13 +144,54 @@ namespace Game.PortTrip.Runtime
                 Vector3 headingFwd = yawRot * Vector3.forward;
                 float speedBoost = 0f;
                 if (Truck != null && Truck.ForwardSpeed > 0.5f)
-                    speedBoost = Mathf.Clamp01(Truck.ForwardSpeed / Mathf.Max(1f, Truck.MaxForwardSpeed)) * 4.5f;
+                    speedBoost = Mathf.Clamp01(Truck.ForwardSpeed / Mathf.Max(1f, Truck.MaxForwardSpeed)) * 4.0f;
 
-                Vector3 desiredPos = ClampCamera(Target.position - headingFwd * (ChaseDistance + speedBoost * 0.4f) + Vector3.up * ChaseHeight);
+                float fullDist = ChaseDistance + speedBoost * 0.35f;
+                Vector3 desiredPos = ClampCamera(Target.position - headingFwd * fullDist + Vector3.up * ChaseHeight);
+                Vector3 lookAnchor = Target.position + Vector3.up * 2.2f;
                 Vector3 lookPoint = Target.position + headingFwd * (ChaseLookAhead + speedBoost) + Vector3.up * 1.4f;
 
-                transform.position = Vector3.SmoothDamp(transform.position, desiredPos, ref _velocity, 0.14f, Mathf.Infinity, clampedDt) + shakeOffset;
+                // Soft anti-occlusion: if a building/arch sits between truck and camera, pull closer & slightly higher
+                float targetFrac = 1f;
+                IsOccluded = false;
+                if (EnableAntiOcclusion)
+                {
+                    Vector3 toCam = desiredPos - lookAnchor;
+                    float dist = toCam.magnitude;
+                    if (dist > MinOcclusionDistance + 0.5f)
+                    {
+                        Vector3 dir = toCam / dist;
+                        int hits = Physics.SphereCastNonAlloc(lookAnchor, 0.85f, dir, _occHits, dist - 0.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                        float closest = dist;
+                        for (int i = 0; i < hits; i++)
+                        {
+                            var col = _occHits[i].collider;
+                            if (col == null) continue;
+                            if (col.transform == Target || col.transform.IsChildOf(Target)) continue;
+                            string nm = col.gameObject.name;
+                            if (nm.Contains("LandSouth") || nm.Contains("LandNorth") || nm.Contains("Ground") || nm.Contains("Deck") || nm.Contains("Road")) continue;
+                            if (_occHits[i].distance < closest && _occHits[i].distance > 1.5f)
+                                closest = _occHits[i].distance;
+                        }
+                        if (closest < dist)
+                        {
+                            IsOccluded = true;
+                            float clampedDist = Mathf.Max(MinOcclusionDistance, closest - 1.0f);
+                            targetFrac = Mathf.Clamp01(clampedDist / dist);
+                        }
+                    }
+                }
+                // Fast pull-in when occluded, relaxed recovery when clear so camera never pumps
+                float fracSpeed = targetFrac < _occlusionFrac ? 9f : 2.8f;
+                _occlusionFrac = Mathf.Lerp(_occlusionFrac, targetFrac, Mathf.Clamp01(clampedDt * fracSpeed));
+
+                Vector3 finalDesired = Vector3.Lerp(lookAnchor + Vector3.up * (ChaseHeight * 0.45f), desiredPos, _occlusionFrac);
+                finalDesired.y = Mathf.Max(finalDesired.y, Target.position.y + 8.5f);
+                finalDesired = ClampCamera(finalDesired);
+
+                transform.position = Vector3.SmoothDamp(transform.position, finalDesired, ref _velocity, 0.14f, Mathf.Infinity, clampedDt) + shakeOffset;
                 transform.LookAt(lookPoint);
+                CurrentCameraDistance = Vector3.Distance(transform.position, Target.position);
                 return;
             }
 
