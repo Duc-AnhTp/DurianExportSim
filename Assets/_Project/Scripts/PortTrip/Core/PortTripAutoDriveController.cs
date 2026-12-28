@@ -295,14 +295,24 @@ namespace Game.PortTrip.Core
                 return cmd;
             }
 
-            // Advance waypoints passed by tractor
+            // Advance waypoints passed by tractor (plus overshoot-backtracking guard for bay entry points)
             while (_wpIndex < _waypoints.Count - 1)
             {
                 var wp = _waypoints[_wpIndex];
                 float dx = wp.x - px, dz = wp.z - pz;
                 float dist = (float)Math.Sqrt(dx * dx + dz * dz);
                 float passRadius = wp.isBayExit ? 5.8f : (wp.isBayEntry ? 5.2f : (_wpIndex == 1 ? 4.8f : 7.8f));
-                if (dist <= passRadius) _wpIndex++;
+                bool passed = dist <= passRadius;
+                if (!passed && wp.isBayEntry && dist <= 12.0f)
+                {
+                    var nxt = _waypoints[_wpIndex + 1];
+                    float ndx = nxt.x - px, ndz = nxt.z - pz;
+                    float distNext = (float)Math.Sqrt(ndx * ndx + ndz * ndz);
+                    float fwdDotWp = fwdX * dx + fwdZ * dz;
+                    if (fwdDotWp < -0.5f && distNext < dist + 0.5f)
+                        passed = true;
+                }
+                if (passed) _wpIndex++;
                 else break;
             }
 
@@ -430,8 +440,27 @@ namespace Game.PortTrip.Core
             // 2. Curvature slowdown considering tractor + 20ft trailer swept path (Q5)
             float desiredSpeed = p.MaxForwardSpeed;
 
-            // Current heading error slowdown
+            // Current heading error slowdown + closed-form turning-circle anti-orbit cap
+            float absAng = Math.Abs(angDeg);
             desiredSpeed = Math.Min(desiredSpeed, PortTripTruckPhysics.ComputeSafeCornerSpeed(angDeg, p));
+            if (absAng > 18f && distToAim > 0.5f && distToAim < 40f)
+            {
+                bool inYard = target.isBayEntry || target.isBayCenter;
+                if (absAng > 89f)
+                {
+                    desiredSpeed = Math.Min(desiredSpeed, inYard ? 2.4f : 3.2f);
+                }
+                else
+                {
+                    float sinTheta = (float)Math.Sin(absAng * Math.PI / 180.0);
+                    float rReq = distToAim / Math.Max(0.25f, 2f * sinTheta);
+                    float aLat = Math.Max(2.0f, p.MaxLatAccelG * 9.81f);
+                    float margin = inYard ? 0.60f : 0.72f;
+                    float vArc = (float)Math.Sqrt(margin * aLat * rReq);
+                    float vFloor = inYard ? 2.0f : 2.2f;
+                    desiredSpeed = Math.Min(desiredSpeed, Math.Max(vFloor, vArc));
+                }
+            }
 
             // Lookahead turn slowdown before reaching upcoming corner node
             if (_wpIndex < _waypoints.Count - 1)
@@ -483,11 +512,12 @@ namespace Game.PortTrip.Core
                 Status = AutoDriveStatus.Driving;
             }
 
-            // Longitudinal throttle/brake tracking
+            // Longitudinal throttle/brake tracking (tighter deadband during bay approach/turns)
             float spdErr = desiredSpeed - currentForwardSpeed;
+            float brakeBand = (target.isBayEntry || target.isBayCenter || absAng > 45f) ? -0.6f : -1.2f;
             bool brake = false;
             float throttle = 0f;
-            if (spdErr < -1.2f)
+            if (spdErr < brakeBand)
             {
                 brake = true;
                 throttle = 0f;
@@ -502,9 +532,9 @@ namespace Game.PortTrip.Core
             }
 
             // If sharply misaligned in tight bay turn, slow down enough to tighten turn radius and prevent yard orbiting
-            if (Math.Abs(angDeg) > 65f && !brake)
+            if (absAng > 65f && !brake)
             {
-                float sharpCap = (target.isBayEntry || target.isBayCenter) ? 2.5f : 4.8f;
+                float sharpCap = (target.isBayEntry || target.isBayCenter) ? 2.4f : 4.2f;
                 throttle = Math.Min(throttle, 0.30f);
                 if (currentForwardSpeed > sharpCap) { brake = true; throttle = 0f; }
             }

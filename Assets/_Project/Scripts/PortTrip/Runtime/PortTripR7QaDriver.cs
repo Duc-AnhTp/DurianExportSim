@@ -506,7 +506,7 @@ namespace Game.PortTrip.Runtime
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(3);
             if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
-            yield return DriveWithRealAutoDrive(app, () => app.IsAgroOpen, 2, "AD_D2_ToAgroA_x2");
+            yield return DriveWithRealAutoDrive(app, () => app.IsAgroOpen, 2, "AD_D2_ToAgroA_x2", simulatedStutterMs: 80, toggleMidScale: true);
             yield return CaptureIf(app.IsAgroOpen, "18_r7_agro_shortfall_zh_1280x720.png");
             GameObject.Find("BtnAgroBuy")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(3);
@@ -743,19 +743,21 @@ namespace Game.PortTrip.Runtime
 
         static Vector3 WorldSpawnPosSafe(PortTripR7App app) => app.World.TruckSpawnPos;
 
-        IEnumerator DriveWithRealAutoDrive(PortTripR7App app, Func<bool> targetOpen, int timeScale, string legName)
+        IEnumerator DriveWithRealAutoDrive(PortTripR7App app, Func<bool> targetOpen, int timeScale, string legName, int simulatedStutterMs = 0, bool toggleMidScale = false)
         {
             if (!app.AutoDrive.Enabled) app.ToggleAutoDrive();
             app.SetAutoDriveTimeScale(timeScale);
             float simStart = (float)app.SlaElapsedSeconds;
             float wall = 0f;
             float maxSim = 48f;
-            float maxWall = timeScale >= 2 ? 32f : 56f;
+            float maxWall = timeScale >= 2 ? (toggleMidScale ? 44f : 32f) : 56f;
             float minSpeed = 99f;
             bool opened = false;
             float redWait = app.AutoDrive.SignalWaitAccumSeconds;
             float nextTrace = 0f;
             int legHits = 0;
+            int frames = 0;
+            bool toggled1 = false, toggled2 = false;
             Action<string> hitHandler = name =>
             {
                 legHits++;
@@ -768,8 +770,12 @@ namespace Game.PortTrip.Runtime
             {
                 if (targetOpen()) { opened = true; break; }
                 if (app.IsBlockedOpen) break;
+                if (simulatedStutterMs > 0) System.Threading.Thread.Sleep(simulatedStutterMs);
+                frames++;
                 wall += Time.unscaledDeltaTime;
                 float ls = (float)app.SlaElapsedSeconds - simStart;
+                if (toggleMidScale && !toggled1 && ls >= 7.0f) { toggled1 = true; app.SetAutoDriveTimeScale(timeScale == 2 ? 1 : 2); }
+                if (toggleMidScale && !toggled2 && ls >= 12.0f) { toggled2 = true; app.SetAutoDriveTimeScale(timeScale); }
                 if (ls >= nextTrace)
                 {
                     nextTrace = ls + 2.0f;
@@ -784,7 +790,9 @@ namespace Game.PortTrip.Runtime
             app.Truck.OnPhysicalCollision -= hitHandler;
             float legSim = (float)app.SlaElapsedSeconds - simStart;
             float legRed = app.AutoDrive.SignalWaitAccumSeconds - redWait;
-            string mLine = $"METRIC: {legName} arrived={opened} hits={legHits} sim={legSim:F1}s wall={wall:F1}s redWait={legRed:F1}s scale=x{timeScale} pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}";
+            float avgFps = wall > 0.1f ? frames / wall : 0f;
+            string extra = simulatedStutterMs > 0 ? $" avgFps={avgFps:F1} stutter={simulatedStutterMs}ms toggle={toggleMidScale}" : "";
+            string mLine = $"METRIC: {legName} arrived={opened} hits={legHits} sim={legSim:F1}s wall={wall:F1}s redWait={legRed:F1}s scale=x{timeScale} pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}{extra}";
             _logs.Add(mLine);
             Debug.Log(mLine);
             File.WriteAllLines(Path.Combine(_outDir, "r7qa_report.txt"), _logs, Encoding.UTF8);

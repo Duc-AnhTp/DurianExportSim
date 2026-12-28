@@ -190,7 +190,7 @@ namespace Game.PortTrip.Runtime
         bool _openedThisEntry;
         float _stopDwell, _toastTimer, _gpsTimer, _deliverTimer;
         string _toastKey;
-        bool _pausedByUser, _touchVisible, _deliverySaved, _noFocusPauseFlag, _lastKnownFullscreen;
+        bool _pausedByUser, _touchVisible, _deliverySaved, _noFocusPauseFlag, _lastKnownFullscreen, _pendingBlockedModal;
         int _lastActionFrame = -10;
 
         void Awake()
@@ -243,6 +243,7 @@ namespace Game.PortTrip.Runtime
             Truck.SyncPhysicsParamsFromFields();
             Truck.Initialize(World.TruckSpawnPos, World.TruckSpawnRot, World.RoadRecoveryPoints, StandardMaterialTemplate);
             Truck.OnManualInputDuringAutoDrive += HandleManualTakeover;
+            Truck.FixedUpdateAutoDriveHook = StepAutoDriveFixed;
             Truck.OnPhysicalCollision += _ =>
             {
                 CollisionCount++;
@@ -2345,30 +2346,10 @@ namespace Game.PortTrip.Runtime
                     _hudTimer.text = SignedContract != null ? $"{SlaElapsedSeconds:0.0}s / {SlaDeadlineSeconds:0}s" : PortTripR7Loc.T("hud_sla_wait");
                 if (_hudSpeed != null) _hudSpeed.text = $"{Truck.CurrentSpeed * 3.6f:0} km/h";
 
-                // Step AutoDrive using identical physics, signals, and bay rules (Q11–Q18)
-                if (AutoDrive.Enabled && ActiveTargetHub != R7HubId.None)
+                if (_pendingBlockedModal)
                 {
-                    var adCmd = AutoDrive.Evaluate(
-                        World.Graph, World.Town.Signals,
-                        Truck.transform.position.x, Truck.transform.position.z,
-                        Truck.transform.eulerAngles.y,
-                        Truck.ForwardSpeed,
-                        Truck.TrailerWorldCenter.x, Truck.TrailerWorldCenter.z, Truck.TrailerYawDeg,
-                        Truck.PhysicsParams,
-                        Time.deltaTime);
-
-                    if (adCmd.Status == AutoDriveStatus.BlockedNoRoute)
-                    {
-                        OpenBlockedModal();
-                    }
-                    else
-                    {
-                        Truck.UseExternalOverride = true;
-                        Truck.ExternalOverrideIsAutoDrive = true;
-                        Truck.OverrideThrottle = adCmd.Throttle;
-                        Truck.OverrideSteer = adCmd.Steer;
-                        Truck.OverrideBrake = adCmd.Brake;
-                    }
+                    _pendingBlockedModal = false;
+                    OpenBlockedModal();
                 }
 
                 // Update dynamic HUD status strip (jackknife warning / AutoDrive status)
@@ -2535,6 +2516,47 @@ namespace Game.PortTrip.Runtime
                 rt.offsetMax = new Vector2(320f, -88f);
             }
         }
+        void StepAutoDriveFixed(float fdt)
+        {
+            if (IsStartOpen || IsSummaryOpen || IsDeliverBannerOpen || AnyFreezeModalOpen) return;
+            if (!AutoDrive.Enabled || ActiveTargetHub == R7HubId.None || World == null || Truck == null) return;
+
+            // Step AutoDrive every physics substep using authoritative Rigidbody pose (prevents low-FPS x2 orbiting!)
+            Vector3 physPos = Truck.PhysicsPosition;
+            float physYaw = Truck.PhysicsRotation.eulerAngles.y;
+            var trPose = PortTripTruckPhysics.ComputeTrailerPose(
+                physPos.x, physPos.z, physYaw,
+                Truck.PhysicsState.ArticulationAngleDeg,
+                Truck.PhysicsParams);
+
+            var adCmd = AutoDrive.Evaluate(
+                World.Graph, World.Town.Signals,
+                physPos.x, physPos.z,
+                physYaw,
+                Truck.PhysicsState.ForwardSpeed,
+                trPose.CenterX, trPose.CenterZ, trPose.YawDeg,
+                Truck.PhysicsParams,
+                fdt);
+
+            if (adCmd.Status == AutoDriveStatus.BlockedNoRoute)
+            {
+                _pendingBlockedModal = true;
+                Truck.UseExternalOverride = true;
+                Truck.ExternalOverrideIsAutoDrive = true;
+                Truck.OverrideThrottle = 0f;
+                Truck.OverrideSteer = 0f;
+                Truck.OverrideBrake = true;
+            }
+            else
+            {
+                Truck.UseExternalOverride = true;
+                Truck.ExternalOverrideIsAutoDrive = true;
+                Truck.OverrideThrottle = adCmd.Throttle;
+                Truck.OverrideSteer = adCmd.Steer;
+                Truck.OverrideBrake = adCmd.Brake;
+            }
+        }
+
         void HideToast() { _toastTimer = 0f; _toastKey = null; if (_toastObj != null) _toastObj.SetActive(false); }
         void ShowToastKey(string key, Color col, float dur) { if (AnyFreezeModalOpen) return; ApplyToastPlacement(); _toastKey = key; _toastText.text = PortTripR7Loc.T(key); _toastObj.GetComponent<Image>().color = col; _toastObj.SetActive(true); _toastTimer = dur; }
         static void SelectControl(Selectable s) { if (s != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(s.gameObject); }

@@ -53,6 +53,7 @@ internal static class Program
         TestBlockedEdgeRerouteAndNoRouteStop();
         TestAssistBadgePersistenceAndLegacyCompat();
         TestWallGapAndMarketStallClearance();
+        TestAutoDriveLowFpsAndAntiOrbit();
 
         Console.WriteLine($"PORT_TRIP_TESTS: passed={_passed}, failed={_failed}");
         if (_failed == 0)
@@ -649,5 +650,107 @@ internal static class Program
         // Contextual hint keys
         AssertEq("guide_hint_pack", PortTripR7Guide.ContextualHintKey(R7Stage.DriveToPacking, R7HubId.Packing, R7Grade.Standard), "Guide.HintPacking");
         AssertEq("guide_hint_portb", PortTripR7Guide.ContextualHintKey(R7Stage.DriveToDest, R7HubId.LandPortB, R7Grade.Premium), "Guide.HintPortB");
+    }
+
+    static (bool arrived, float time, float x, float z, float yaw) SimAutoDriveLegFixed(
+        float x0, float z0, float yaw0, float psi0, float v0,
+        R7HubId target, int initialTimeScale, bool toggleMid, int renderFps, float maxTimeSec = 45f)
+    {
+        var graph = new PortTripR7RoadGraph();
+        var phys = new TruckPhysicsParams();
+        var state = new TruckPhysicsState { ArticulationAngleDeg = psi0, ForwardSpeed = v0 };
+        var ad = new PortTripAutoDriveController { DemoX4Allowed = true };
+        var bay = PortTripR7RoadGraph.GetHubBay(target);
+
+        float x = x0, z = z0, yawDeg = yaw0;
+        int ts = initialTimeScale;
+        ad.SetEnabled(true);
+        ad.SetTimeScale(ts);
+        float r0 = yawDeg * (float)Math.PI / 180f;
+        ad.PlanRoute(graph, x, z, (float)Math.Sin(r0), (float)Math.Cos(r0), target);
+
+        float fdt = 0.02f;
+        float wallDt = 1f / Math.Max(1, renderFps);
+        float acc = 0f, t = 0f, dwell = 0f;
+        bool toggled1 = false, toggled2 = false;
+        while (t < maxTimeSec)
+        {
+            if (toggleMid && !toggled1 && t >= 7.0f) { toggled1 = true; ts = ts == 2 ? 1 : 2; ad.SetTimeScale(ts); }
+            if (toggleMid && !toggled2 && t >= 14.0f) { toggled2 = true; ts = ts == 2 ? 1 : 2; ad.SetTimeScale(ts); }
+
+            acc += Math.Min(wallDt, 0.333333f) * ts;
+            while (acc >= fdt && t < maxTimeSec)
+            {
+                acc -= fdt;
+                var tr = PortTripTruckPhysics.ComputeTrailerPose(x, z, yawDeg, state.ArticulationAngleDeg, phys);
+                var cmd = ad.Evaluate(graph, null, x, z, yawDeg, state.ForwardSpeed,
+                                      tr.CenterX, tr.CenterZ, tr.YawDeg, phys, fdt);
+                var o = PortTripTruckPhysics.Step(ref state, cmd.Throttle, cmd.Steer, cmd.Brake, fdt, phys);
+                float midRad = (yawDeg + o.YawDeltaRad * 0.5f * 180f / (float)Math.PI) * (float)Math.PI / 180f;
+                x += (float)Math.Sin(midRad) * o.ForwardSpeed * fdt;
+                z += (float)Math.Cos(midRad) * o.ForwardSpeed * fdt;
+                yawDeg = PortTripTruckPhysics.NormalizeAngleDeg(yawDeg + o.YawDeltaRad * 180f / (float)Math.PI);
+                t += fdt;
+
+                var trNow = PortTripTruckPhysics.ComputeTrailerPose(x, z, yawDeg, state.ArticulationAngleDeg, phys);
+                if (PortTripTruckPhysics.IsTrailerInBay(trNow.CenterX, trNow.CenterZ, trNow.YawDeg, bay, phys) && Math.Abs(state.ForwardSpeed) <= 0.35f)
+                {
+                    dwell += fdt;
+                    if (dwell >= 0.28f) return (true, t, x, z, yawDeg);
+                }
+                else dwell = 0f;
+            }
+        }
+        return (false, t, x, z, yawDeg);
+    }
+
+    static void TestAutoDriveLowFpsAndAntiOrbit()
+    {
+        // 1. Bank -> AgroA across normal & extreme low FPS at x1, x2, x4 (all FixedUpdate-stepped -> deterministic parity!)
+        var refX1 = SimAutoDriveLegFixed(-91.3f, -110.6f, 241f, 14.5f, 0f, R7HubId.AgroA, 1, false, 60);
+        AssertTrue(refX1.arrived && refX1.time <= 26f, "AD87.BankToAgroA.x1_60fps");
+        foreach (int fps in new[] { 60, 30, 15, 10, 6, 3 })
+            foreach (int ts in new[] { 1, 2, 4 })
+            {
+                var r = SimAutoDriveLegFixed(-91.3f, -110.6f, 241f, 14.5f, 0f, R7HubId.AgroA, ts, false, fps);
+                AssertTrue(r.arrived && r.time <= 26f, $"AD87.BankToAgroA.x{ts}_{fps}fps");
+                AssertTrue(Math.Abs(r.x - refX1.x) < 0.05f && Math.Abs(r.z - refX1.z) < 0.05f, $"AD87.BankToAgroA.Parity.x{ts}_{fps}fps");
+            }
+
+        // 2. Dynamic mid-leg time-scale switches x1<->x2 at 12 FPS
+        var sw12 = SimAutoDriveLegFixed(-91.3f, -110.6f, 241f, 14.5f, 0f, R7HubId.AgroA, 1, true, 12);
+        var sw21 = SimAutoDriveLegFixed(-91.3f, -110.6f, 241f, 14.5f, 0f, R7HubId.AgroA, 2, true, 12);
+        AssertTrue(sw12.arrived && sw12.time <= 26f, "AD87.BankToAgroA.Toggle1to2to1");
+        AssertTrue(sw21.arrived && sw21.time <= 26f, "AD87.BankToAgroA.Toggle2to1to2");
+
+        // 3. Full hub-to-hub coverage at 12 FPS x2
+        var legs = new (string name, float x, float z, float yaw, R7HubId target)[]
+        {
+            ("HQ_to_Bank", -21.0f, -96.8f, 270f, R7HubId.Bank),
+            ("Bank_to_AgroA", -91.3f, -110.6f, 241f, R7HubId.AgroA),
+            ("Bank_to_AgroB", -91.3f, -110.6f, 241f, R7HubId.AgroB),
+            ("AgroA_to_Pack", -187.9f, -36.1f, 328f, R7HubId.Packing),
+            ("AgroB_to_Pack", 183.0f, -36.1f, 32f, R7HubId.Packing),
+            ("Pack_to_Customs", -23.9f, -18.4f, 130f, R7HubId.Customs),
+            ("Customs_to_PortA", 22.8f, 63.1f, 54f, R7HubId.SeaportA),
+            ("Customs_to_BorderB", 22.8f, 63.1f, 54f, R7HubId.LandPortB),
+        };
+        foreach (var l in legs)
+        {
+            var r = SimAutoDriveLegFixed(l.x, l.z, l.yaw, 0f, 0f, l.target, 2, false, 12, 65f);
+            AssertTrue(r.arrived, $"AD87.Leg.{l.name}_12fps_x2");
+        }
+
+        // 4. Adverse high-speed mid-yard handoff poses near AgroA (turning-circle anti-orbit stress!)
+        int orbitCount = 0;
+        for (float px = -188f; px <= -176f; px += 4f)
+            for (float pz = -46f; pz <= -24f; pz += 11f)
+                for (float yaw = 0f; yaw < 360f; yaw += 45f)
+                    foreach (float v0 in new[] { 8f, 16f })
+                    {
+                        var r = SimAutoDriveLegFixed(px, pz, yaw, 0f, v0, R7HubId.AgroA, 2, false, 12, 45f);
+                        if (!r.arrived) orbitCount++;
+                    }
+        AssertEq(0, orbitCount, "AD87.AgroAYardAntiOrbitSweep");
     }
 }

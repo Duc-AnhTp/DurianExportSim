@@ -107,6 +107,11 @@ namespace Game.PortTrip.Runtime
         public float OverrideThrottle;
         public float OverrideSteer;
         public bool OverrideBrake;
+        public Action<float> FixedUpdateAutoDriveHook;
+
+        // Authoritative physics pose (avoids stale interpolated transform reads during multi-step FixedUpdate)
+        public Vector3 PhysicsPosition => _rb != null ? _rb.position : transform.position;
+        public Quaternion PhysicsRotation => _rb != null ? _rb.rotation : transform.rotation;
 
         Vector3 _spawnPos;
         Quaternion _spawnRot;
@@ -611,14 +616,14 @@ namespace Game.PortTrip.Runtime
             if (_roadRecoveryPoints == null || _roadRecoveryPoints.Length == 0) return;
             Vector3 best = _roadRecoveryPoints[0];
             float bestDist = float.MaxValue;
-            Vector3 pos = transform.position;
+            Vector3 pos = PhysicsPosition;
             foreach (var p in _roadRecoveryPoints)
             {
                 float d = (p - pos).sqrMagnitude;
                 if (d < bestDist) { bestDist = d; best = p; }
             }
             best.y = _spawnPos.y;
-            Teleport(best, transform.rotation);
+            Teleport(best, PhysicsRotation);
             _activeContactWall = "";
             OnUnstuckUsed?.Invoke();
         }
@@ -717,6 +722,9 @@ namespace Game.PortTrip.Runtime
             float steer = 0f;
             bool brake = false;
 
+            float fdt = Time.fixedDeltaTime;
+            bool manualYielded = false;
+
             if (UseExternalOverride)
             {
                 // Q17: If player presses real manual controls during AutoDrive, yield immediately at x1 preserving velocity!
@@ -724,25 +732,30 @@ namespace Game.PortTrip.Runtime
                 {
                     UseExternalOverride = false;
                     ExternalOverrideIsAutoDrive = false;
+                    manualYielded = true;
                     throttle = mt;
                     steer = ms;
                     brake = mb;
                     OnManualInputDuringAutoDrive?.Invoke();
                 }
-                else
+            }
+
+            if (!manualYielded)
+            {
+                FixedUpdateAutoDriveHook?.Invoke(fdt);
+                if (UseExternalOverride)
                 {
                     throttle = Mathf.Clamp(OverrideThrottle, -1f, 1f);
                     steer = Mathf.Clamp(OverrideSteer, -1f, 1f);
                     brake = OverrideBrake;
                 }
-            }
-            else
-            {
-                HasManualDrivingInput(out throttle, out steer, out brake);
+                else
+                {
+                    HasManualDrivingInput(out throttle, out steer, out brake);
+                }
             }
 
             SyncPhysicsParamsFromFields();
-            float fdt = Time.fixedDeltaTime;
 
             if (_collisionYieldTimer > 0f)
             {
@@ -815,9 +828,11 @@ namespace Game.PortTrip.Runtime
 
         public void SyncTrailerTransformNow()
         {
+            Vector3 pPos = PhysicsPosition;
+            float pYaw = PhysicsRotation.eulerAngles.y;
             var pose = PortTripTruckPhysics.ComputeTrailerPose(
-                transform.position.x, transform.position.z,
-                transform.eulerAngles.y,
+                pPos.x, pPos.z,
+                pYaw,
                 PhysicsState.ArticulationAngleDeg,
                 PhysicsParams);
 
@@ -889,7 +904,7 @@ namespace Game.PortTrip.Runtime
                 if (vDotPush < 0f)
                 {
                     _rb.velocity -= pushDir * vDotPush;
-                    PhysicsState.ForwardSpeed = Vector3.Dot(_rb.velocity, transform.forward) * 0.6f;
+                    PhysicsState.ForwardSpeed = Vector3.Dot(_rb.velocity, PhysicsRotation * Vector3.forward) * 0.6f;
                 }
                 // Gently relieve articulation if rear pressed sideways into wall
                 SyncTrailerTransformNow();
@@ -936,7 +951,7 @@ namespace Game.PortTrip.Runtime
                 {
                     n.Normalize();
                     Vector3 curVel = _rb.velocity;
-                    Vector3 fwd = transform.forward;
+                    Vector3 fwd = PhysicsRotation * Vector3.forward;
                     PortTripTruckPhysics.ComputeCollisionDeflection(
                         curVel.x, curVel.z, fwd.x, fwd.z, n.x, n.z, PhysicsParams,
                         out float ovx, out float ovz, out float newFwd, out bool headOrRear);
@@ -990,7 +1005,7 @@ namespace Game.PortTrip.Runtime
                     {
                         Vector3 slide = new Vector3(curVel.x - vn * n.x, 0f, curVel.z - vn * n.z);
                         _rb.velocity = slide;
-                        PhysicsState.ForwardSpeed = Vector3.Dot(slide, transform.forward);
+                        PhysicsState.ForwardSpeed = Vector3.Dot(slide, PhysicsRotation * Vector3.forward);
                     }
                 }
             }
