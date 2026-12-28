@@ -14,6 +14,7 @@ namespace Game.PortTrip.Runtime
         public TMP_FontAsset PrimaryBundledFont;
         public Material StandardMaterialTemplate;
         public Material TransparentMaterialTemplate;
+        public Sprite SchoolLogoSprite;
 
         public PortTripState TripState { get; } = new PortTripState();
         public PortTripWorldBuilder World { get; private set; }
@@ -49,6 +50,8 @@ namespace Game.PortTrip.Runtime
 
         // Start screen refs
         TextMeshProUGUI _startTitle, _startSub, _startUnit, _startRoute, _startCtrlHint, _scenarioLabel;
+        TextMeshProUGUI _startStudentName, _startStudentId;
+        TextMeshProUGUI _sumStudentLine;
         TextMeshProUGUI _cardATitle, _cardABadge, _cardAMetrics, _cardAHistNote;
         TextMeshProUGUI _cardBTitle, _cardBBadge, _cardBMetrics, _cardBHistNote;
         Button _btnModeAuto, _btnD30, _btnD60, _btnSignA, _btnSignB, _btnStartHist, _btnStartExit, _btnZhGlobal, _btnViGlobal;
@@ -184,15 +187,36 @@ namespace Game.PortTrip.Runtime
             var card = PortTripUiTheme.Card(_startOverlay.transform, "StartLedger", PortTripUiTheme.CreamPaper, PortTripUiTheme.BorderWarm, 3f);
             PortTripUiTheme.Rect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-565f, -315f), new Vector2(565f, 305f));
 
-            // Header
-            _startTitle = PortTripUiTheme.Label(card.transform, _font, "", 30f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, false);
-            PortTripUiTheme.Rect(_startTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -60), new Vector2(-20, -14));
+            // School / Student Identity Badge (top-left inside StartLedger, royal blue matching logo!)
+            Color logoBlue = PortTripUiTheme.Hex("#0A4F8A");
+            Color logoNavy = PortTripUiTheme.Hex("#0B355C");
+            Color logoIvory = PortTripUiTheme.Hex("#FCFCFA");
+            var idBadge = PortTripUiTheme.Card(card.transform, "StartIdentityBadge", logoIvory, logoBlue, 2.2f);
+            PortTripUiTheme.Rect(idBadge, new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -110), new Vector2(314, -10));
 
-            _startSub = PortTripUiTheme.Label(card.transform, _font, "", 16.5f, FontStyles.Normal, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, false);
-            PortTripUiTheme.Rect(_startSub.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -88), new Vector2(-20, -58));
+            var logoGo = new GameObject("StartSchoolLogo", typeof(RectTransform), typeof(Image));
+            logoGo.transform.SetParent(idBadge.transform, false);
+            PortTripUiTheme.Rect(logoGo, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, -44), new Vector2(96, 44));
+            var logoImg = logoGo.GetComponent<Image>();
+            logoImg.sprite = SchoolLogoSprite;
+            logoImg.preserveAspect = true;
+            logoImg.raycastTarget = false;
+            logoImg.color = Color.white;
 
-            _startUnit = PortTripUiTheme.Label(card.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.GoldDark, TextAlignmentOptions.Center, false);
-            PortTripUiTheme.Rect(_startUnit.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -114), new Vector2(-24, -88));
+            _startStudentName = PortTripUiTheme.Label(idBadge.transform, _font, "", 16.5f, FontStyles.Bold, logoNavy, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_startStudentName.gameObject, new Vector2(0, 0.48f), new Vector2(1, 1), new Vector2(104, 0), new Vector2(-10, -10));
+            _startStudentId = PortTripUiTheme.Label(idBadge.transform, _font, "", 15.5f, FontStyles.Bold, logoBlue, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_startStudentId.gameObject, new Vector2(0, 0), new Vector2(1, 0.52f), new Vector2(104, 10), new Vector2(-10, 0));
+
+            // Header (shifted right to balance cleanly beside Identity Badge!)
+            _startTitle = PortTripUiTheme.Label(card.transform, _font, "", 28f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_startTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(326, -54), new Vector2(-24, -10));
+
+            _startSub = PortTripUiTheme.Label(card.transform, _font, "", 15.5f, FontStyles.Normal, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_startSub.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(326, -82), new Vector2(-24, -52));
+
+            _startUnit = PortTripUiTheme.Label(card.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.GoldDark, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_startUnit.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(326, -110), new Vector2(-24, -84));
 
             // Payment Mode Bar: Default Uncertain (70/30 roll at signing), Demo 30 days, Demo 60 days!
             var scenBar = PortTripUiTheme.Card(card.transform, "ScenarioBar", PortTripUiTheme.CreamCard, PortTripUiTheme.BorderSoft, 1.5f);
@@ -416,21 +440,40 @@ namespace Game.PortTrip.Runtime
             _sumBadgeB = PortTripUiTheme.Label(table.transform, _font, "", 11f, FontStyles.Bold, PortTripUiTheme.Emerald, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Rect(_sumBadgeB.gameObject, new Vector2(0.80f, 1), new Vector2(1.00f, 1), new Vector2(0, -48), new Vector2(-6, -26));
 
-            _sumBodyMetric = PortTripUiTheme.Label(table.transform, _font, "", 14.5f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.TopLeft, false);
-            _sumBodyMetric.lineSpacing = 36f;
-            PortTripUiTheme.Rect(_sumBodyMetric.gameObject, new Vector2(0, 0), new Vector2(0.41f, 1), new Vector2(12, 42), new Vector2(-2, -56));
-            _sumBodyA30 = PortTripUiTheme.Label(table.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.HighlightA, TextAlignmentOptions.Top, false);
-            _sumBodyA30.lineSpacing = 36f;
-            PortTripUiTheme.Rect(_sumBodyA30.gameObject, new Vector2(0.38f, 0), new Vector2(0.59f, 1), new Vector2(0, 42), new Vector2(0, -56));
-            _sumBodyA60 = PortTripUiTheme.Label(table.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.HighlightA60, TextAlignmentOptions.Top, false);
-            _sumBodyA60.lineSpacing = 36f;
-            PortTripUiTheme.Rect(_sumBodyA60.gameObject, new Vector2(0.59f, 0), new Vector2(0.80f, 1), new Vector2(0, 42), new Vector2(0, -56));
-            _sumBodyB = PortTripUiTheme.Label(table.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.HighlightB, TextAlignmentOptions.Top, false);
-            _sumBodyB.lineSpacing = 36f;
-            PortTripUiTheme.Rect(_sumBodyB.gameObject, new Vector2(0.80f, 0), new Vector2(1.00f, 1), new Vector2(0, 42), new Vector2(-6, -56));
+            _sumBodyMetric = PortTripUiTheme.Label(table.transform, _font, "", 14f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.TopLeft, false);
+            _sumBodyMetric.lineSpacing = 22f;
+            PortTripUiTheme.Rect(_sumBodyMetric.gameObject, new Vector2(0, 0), new Vector2(0.41f, 1), new Vector2(12, 118), new Vector2(-2, -54));
+            _sumBodyA30 = PortTripUiTheme.Label(table.transform, _font, "", 14.5f, FontStyles.Bold, PortTripUiTheme.HighlightA, TextAlignmentOptions.Top, false);
+            _sumBodyA30.lineSpacing = 22f;
+            PortTripUiTheme.Rect(_sumBodyA30.gameObject, new Vector2(0.38f, 0), new Vector2(0.59f, 1), new Vector2(0, 118), new Vector2(0, -54));
+            _sumBodyA60 = PortTripUiTheme.Label(table.transform, _font, "", 14.5f, FontStyles.Bold, PortTripUiTheme.HighlightA60, TextAlignmentOptions.Top, false);
+            _sumBodyA60.lineSpacing = 22f;
+            PortTripUiTheme.Rect(_sumBodyA60.gameObject, new Vector2(0.59f, 0), new Vector2(0.80f, 1), new Vector2(0, 118), new Vector2(0, -54));
+            _sumBodyB = PortTripUiTheme.Label(table.transform, _font, "", 14.5f, FontStyles.Bold, PortTripUiTheme.HighlightB, TextAlignmentOptions.Top, false);
+            _sumBodyB.lineSpacing = 22f;
+            PortTripUiTheme.Rect(_sumBodyB.gameObject, new Vector2(0.80f, 0), new Vector2(1.00f, 1), new Vector2(0, 118), new Vector2(-6, -54));
+
+            // Compact Student Identity Strip inside open space below Final Profit & above Accounting Footnote!
+            Color sLogoBlue = PortTripUiTheme.Hex("#0A4F8A");
+            Color sLogoNavy = PortTripUiTheme.Hex("#0B355C");
+            Color sLogoIvory = PortTripUiTheme.Hex("#FCFCFA");
+            var sumIdStrip = PortTripUiTheme.Card(table.transform, "SummaryIdentityStrip", sLogoIvory, sLogoBlue, 1.8f);
+            PortTripUiTheme.Rect(sumIdStrip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 46), new Vector2(-12, 116));
+
+            var sLogoGo = new GameObject("SummarySchoolLogo", typeof(RectTransform), typeof(Image));
+            sLogoGo.transform.SetParent(sumIdStrip.transform, false);
+            PortTripUiTheme.Rect(sLogoGo, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, -29), new Vector2(68, 29));
+            var sLogoImg = sLogoGo.GetComponent<Image>();
+            sLogoImg.sprite = SchoolLogoSprite;
+            sLogoImg.preserveAspect = true;
+            sLogoImg.raycastTarget = false;
+            sLogoImg.color = Color.white;
+
+            _sumStudentLine = PortTripUiTheme.Label(sumIdStrip.transform, _font, "", 17f, FontStyles.Bold, sLogoNavy, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_sumStudentLine.gameObject, new Vector2(0, 0), new Vector2(1, 1), new Vector2(80, 0), new Vector2(-12, 0));
 
             _sumAcctNote = PortTripUiTheme.Label(table.transform, _font, "", 12f, FontStyles.Italic, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, true);
-            PortTripUiTheme.Rect(_sumAcctNote.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 4), new Vector2(-12, 44));
+            PortTripUiTheme.Rect(_sumAcctNote.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 4), new Vector2(-12, 42));
 
             // Right Half: Cash Flow Day 0 / 30 / 60 Chart
             var chartCard = PortTripUiTheme.Card(card.transform, "ChartCard", PortTripUiTheme.CreamCard, PortTripUiTheme.BorderSoft, 1.5f);
@@ -877,6 +920,9 @@ namespace Game.PortTrip.Runtime
             _startTitle.text = PortTripLoc.T("title");
             _startSub.text = PortTripLoc.T("subtitle");
             _startUnit.text = PortTripLoc.T("unit_note");
+            if (_startStudentName != null) _startStudentName.text = PortTripLoc.T("student_name_line");
+            if (_startStudentId != null) _startStudentId.text = PortTripLoc.T("student_id_line");
+            if (_sumStudentLine != null) _sumStudentLine.text = PortTripLoc.T("student_summary_line");
             _startRoute.text = PortTripLoc.T("route_preview");
             _startCtrlHint.text = PortTripLoc.T("controls_hint");
             _scenarioLabel.text = PortTripLoc.T("scenario_label");

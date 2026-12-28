@@ -148,6 +148,11 @@ namespace Game.PortTrip.Core
             ["hist_late"] = ("超时−5", "Trễ −5"),
             ["hist_ontime"] = ("准时", "Đúng hạn"),
             ["hist_btn_view"] = ("查看对比", "Xem lại"),
+
+            // Thông tin sinh viên (hiển thị duy nhất 1 lần mỗi màn Start & Tổng kết, KHÔNG ghi vào log/mã phiên)
+            ["student_name_line"] = ("学生：阮陈金银", "Sinh viên: 阮陈金银"),
+            ["student_id_line"] = ("学号：24249004", "MSSV: 24249004"),
+            ["student_summary_line"] = ("学生：阮陈金银   |   学号：24249004", "Sinh viên: 阮陈金银   |   MSSV: 24249004"),
         };
 
         public static string T(string key)

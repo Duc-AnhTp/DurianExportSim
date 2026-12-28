@@ -85,18 +85,23 @@ namespace Game.PortTrip.Runtime
             // 1) Chạy toàn bộ pure C# unit tests bên trong signed Unity Mono runtime (an toàn WDAC!)
             RunCoreUnitTests();
 
-            // 2) Screenshot Start Screen (ZH default — UncertainPlay mode!, 1280x720)
+            // 2) Screenshot Start Screen (ZH default — UncertainPlay mode!, 1280x720) + check Student Identity ONCE!
             Screen.SetResolution(1280, 720, false);
             yield return WaitFrames(8);
             AssertEq(LangCode.ZH, PortTripLoc.Current, "Start.DefaultLangZH");
             AssertEq(PaymentMode.UncertainPlay, app.SelectedMode, "Start.DefaultModeIsUncertain");
             Assert(app.IsStartOpen, "Start.OverlayVisible");
+            Assert(app.SchoolLogoSprite != null, "Start.LogoLoaded");
+            AssertEq(1, CountActiveOccurrences("阮陈金银"), "Start.StudentNameOnceZH");
+            AssertEq(1, CountActiveOccurrences("24249004"), "Start.StudentIdOnceZH");
             yield return Capture("01_start_auto_zh_1280x720.png");
 
-            // Switch to VI in default UncertainPlay mode & verify NO single revealed day/result!
+            // Switch to VI in default UncertainPlay mode & verify NO single revealed day/result + Identity ONCE!
             app.SetLanguage(LangCode.VI);
             yield return WaitFrames(5);
             AssertEq(LangCode.VI, PortTripLoc.Current, "Start.SwitchedVI");
+            AssertEq(1, CountActiveOccurrences("阮陈金银"), "Start.StudentNameOnceVI");
+            AssertEq(1, CountActiveOccurrences("24249004"), "Start.StudentIdOnceVI");
             yield return Capture("02_start_auto_vi_1280x720.png");
 
             // Verify Demo 60 mode toggle on Start screen
@@ -119,9 +124,10 @@ namespace Game.PortTrip.Runtime
             AssertEq(lockedInitial, app.TripState.Scenario, "Uncertain.RestartKeepsLockedScenario");
             AssertEq(PaymentMode.UncertainPlay, app.TripState.Mode, "Uncertain.RestartKeepsMode");
             app.SetLanguage(LangCode.ZH);
-            // Check HUD does NOT leak resolved day before delivery!
+            // Check HUD does NOT leak resolved day OR student PII during driving!
             var hudTexts = string.Join(" ", System.Array.ConvertAll(FindObjectsOfType<TMPro.TextMeshProUGUI>(), t => t.gameObject.activeInHierarchy ? t.text : ""));
             Assert(!hudTexts.Contains("60天") && !hudTexts.Contains("Ngày 60") && !hudTexts.Contains("D60"), "Uncertain.HudDoesNotLeakResolvedDay");
+            Assert(!hudTexts.Contains("阮陈金银") && !hudTexts.Contains("24249004"), "Drive.NoIdentityInHud");
 
             // 3) Double-click / double-Enter sign guard test on Start screen
             app.ShowStartScreen();
@@ -268,11 +274,19 @@ namespace Game.PortTrip.Runtime
             yield return WaitFrames(8);
             Assert(app.IsSummaryOpen, "Summary.OpenedOnPortDelivery");
             Assert(!string.IsNullOrEmpty(app.LastSessionCode), "History.SessionCodeGenerated");
+            AssertEq(1, CountActiveOccurrences("阮陈金银"), "Summary.StudentNameOnceZH");
+            AssertEq(1, CountActiveOccurrences("24249004"), "Summary.StudentIdOnceZH");
             yield return Capture("11_summary_a30_zh_1280x720.png");
 
             app.SetLanguage(LangCode.VI);
             yield return WaitFrames(4);
+            AssertEq(1, CountActiveOccurrences("阮陈金银"), "Summary.StudentNameOnceVI");
+            AssertEq(1, CountActiveOccurrences("24249004"), "Summary.StudentIdOnceVI");
             yield return Capture("12_summary_a30_vi_1280x720.png");
+
+            // Confirm NO student name / MSSV ever leaks into saved history JSON!
+            string rawHist = File.Exists(PortTripHistoryService.FilePath) ? File.ReadAllText(PortTripHistoryService.FilePath, Encoding.UTF8) : "";
+            Assert(!rawHist.Contains("阮陈金银") && !rawHist.Contains("24249004"), "History.NoStudentPiiSaved");
 
             // Verify History file exists and contains THIS newly saved session code!
             var hist = PortTripHistoryService.Load();
@@ -283,14 +297,18 @@ namespace Game.PortTrip.Runtime
             yield return Capture("13_history_vi_1280x720.png");
             app.CloseHistory();
 
-            // 10) Also capture 1920x1080 projector resolution (Start + Driving + Summary A-Day60)!
+            // 10) Also capture 1920x1080 projector resolution (Start ZH/VI + Driving + Summary A-Day60 ZH/VI)!
             Screen.SetResolution(1920, 1080, false);
             yield return WaitFrames(10);
             app.SetLanguage(LangCode.ZH);
-            app.SelectScenario(PaymentScenario.LateDay60);
+            app.SelectPaymentMode(PaymentMode.UncertainPlay);
             app.ShowStartScreen();
             yield return WaitFrames(6);
-            yield return Capture("14_start_zh_1920x1080.png");
+            yield return Capture("14_start_auto_zh_1920x1080.png");
+            app.SetLanguage(LangCode.VI);
+            yield return WaitFrames(4);
+            yield return Capture("14b_start_auto_vi_1920x1080.png");
+            app.SetLanguage(LangCode.ZH);
 
             app.StartTrip(ContractId.A);
             app.Truck.Teleport(new Vector3(10f, 0f, 28f), Quaternion.Euler(0f, 90f, 0f));
@@ -300,11 +318,15 @@ namespace Game.PortTrip.Runtime
             yield return WaitFrames(8);
             yield return Capture("15_driving_1920x1080.png");
 
-            // Simulate late A60 summary (90)
+            // Simulate late A60 summary (90) ZH & VI at 1920x1080
+            app.StartTripWithScenario(ContractId.A, PaymentMode.UncertainPlay, PaymentScenario.LateDay60);
             app.TripState.Tick(92.5);
             app.CompleteTripInternal(saveHistory: false);
             yield return WaitFrames(6);
             yield return Capture("16_summary_a60_late_zh_1920x1080.png");
+            app.SetLanguage(LangCode.VI);
+            yield return WaitFrames(4);
+            yield return Capture("16b_summary_a60_late_vi_1920x1080.png");
 
             // 11) CONTINUOUS ZERO-TELEPORT FULL-ROUTE DRIVE TEST via TouchState (no OS polling clash, real 3D physics!)
             Screen.SetResolution(1280, 720, false);
@@ -403,6 +425,22 @@ namespace Game.PortTrip.Runtime
             InputSystem.Update();
             InputSystem.settings.backgroundBehavior = origBg;
             yield return new WaitForFixedUpdate();
+        }
+
+        static int CountActiveOccurrences(string needle)
+        {
+            int count = 0;
+            foreach (var tmp in FindObjectsOfType<TMPro.TextMeshProUGUI>())
+            {
+                if (!tmp.gameObject.activeInHierarchy || string.IsNullOrEmpty(tmp.text)) continue;
+                int idx = 0;
+                while ((idx = tmp.text.IndexOf(needle, idx, StringComparison.Ordinal)) >= 0)
+                {
+                    count++;
+                    idx += needle.Length;
+                }
+            }
+            return count;
         }
 
         static IEnumerator WaitFrames(int n)
