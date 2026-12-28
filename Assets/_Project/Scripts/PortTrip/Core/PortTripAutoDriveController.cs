@@ -42,8 +42,8 @@ namespace Game.PortTrip.Core
         public float SignalWaitAccumSeconds { get; private set; }
         public int RouteNodeCount => _waypoints.Count;
 
-        readonly List<(float x, float z, bool isBayEntry, bool isBayCenter)> _waypoints =
-            new List<(float, float, bool, bool)>();
+        readonly List<(float x, float z, bool isBayExit, bool isBayEntry, bool isBayCenter)> _waypoints =
+            new List<(float, float, bool, bool, bool)>();
         int _wpIndex;
         bool _forceStopUntilDecision;
         string _lastBlockedSig = "";
@@ -151,10 +151,25 @@ namespace Game.PortTrip.Core
 
             ReroutedFlag = graph.BlockedEdges.Count > 0;
 
-            for (int i = 0; i < g.NodePath.Count; i++)
+            // If starting off-road inside a loading bay (e.g., Bank/Agro/Pack/Customs), FIRST exit straight onto the road
+            // (reversing out cleanly if the road lies behind the cab — NEVER driving forward into the bay building!)
+            if (g.OffRoadDistanceMeters > 6.5f)
+            {
+                _waypoints.Add((g.NearestRoadX, g.NearestRoadZ, true, false, false));
+            }
+
+            // Skip redundant first node if it's already behind us while moving past it toward the next node
+            int startNodeIdx = 0;
+            if (g.NodePath.Count >= 2 && g.OffRoadDistanceMeters > 6.5f)
+            {
+                var n0 = graph.Nodes[g.NodePath[0]];
+                float d0 = (float)Math.Sqrt((n0.X - g.NearestRoadX) * (n0.X - g.NearestRoadX) + (n0.Z - g.NearestRoadZ) * (n0.Z - g.NearestRoadZ));
+                if (d0 < 2.5f) startNodeIdx = 1;
+            }
+            for (int i = startNodeIdx; i < g.NodePath.Count; i++)
             {
                 var n = graph.Nodes[g.NodePath[i]];
-                _waypoints.Add((n.X, n.Z, false, false));
+                _waypoints.Add((n.X, n.Z, false, false, false));
             }
 
             // Append smooth entry approach point aligned with the bay axis so the 20ft trailer pulls cleanly in
@@ -162,21 +177,42 @@ namespace Game.PortTrip.Core
             if (bay.IsOffRoadBay && g.NodePath.Count > 0)
             {
                 var hubNode = graph.Nodes[g.NodePath[g.NodePath.Count - 1]];
-                // Approach straight along bay corridor offset so cab + trailer align squarely in the bay
                 float dx = bay.CenterX - hubNode.X;
                 float dz = bay.CenterZ - hubNode.Z;
-                if (Math.Abs(dx) > Math.Abs(dz))
+                if (bay.SizeZ > bay.SizeX)
                 {
-                    // Bay is offset east/west of node (e.g. AgroA, AgroB)
-                    _waypoints.Add((bay.CenterX, bay.CenterZ, true, true));
+                    // North-South bay offset east/west of road (AgroA, AgroB): enter along road slightly north/south first
+                    float approachSign = pz <= bay.CenterZ ? -1f : 1f;
+                    _waypoints.Add((hubNode.X, bay.CenterZ + approachSign * 8.0f, false, true, false));
+                    _waypoints.Add((bay.CenterX, bay.CenterZ, false, true, true));
                 }
                 else
                 {
-                    // Bay is offset north/south of node (e.g. HQ, Bank, Packing, Customs)
-                    // Insert an entry node along the road directly aligned with bay X if needed
-                    if (Math.Abs(hubNode.X - bay.CenterX) > 2.0f)
-                        _waypoints.Add((bay.CenterX, hubNode.Z, true, false));
-                    _waypoints.Add((bay.CenterX, bay.CenterZ, true, true));
+                    // Bay is offset north/south of road (HQ, Bank, Packing, Customs):
+                    // If approaching along the road from the SAME side as the bay (e.g., W_M -> PACK bay at x=-24.5),
+                    // replace the hubNode overshoot with a direct pull-in at the bay's entrance!
+                    if (g.NodePath.Count >= 2 && Math.Abs(hubNode.X - bay.CenterX) > 2.0f)
+                    {
+                        var prevN = graph.Nodes[g.NodePath[g.NodePath.Count - 2]];
+                        if (Math.Abs(prevN.Z - hubNode.Z) < 2.0f && Math.Sign(prevN.X - hubNode.X) == Math.Sign(bay.CenterX - hubNode.X))
+                        {
+                            // Drop hubNode overshoot at the end of _waypoints
+                            if (_waypoints.Count > 0) _waypoints.RemoveAt(_waypoints.Count - 1);
+                            float enterOffset = Math.Sign(prevN.X - bay.CenterX) * 11.0f;
+                            _waypoints.Add((bay.CenterX + enterOffset, hubNode.Z, false, true, false));
+                            _waypoints.Add((bay.CenterX, bay.CenterZ, false, true, true));
+                        }
+                        else
+                        {
+                            float enterOffset = Math.Sign(hubNode.X - bay.CenterX) * 10.0f;
+                            _waypoints.Add((bay.CenterX + enterOffset, hubNode.Z, false, true, false));
+                            _waypoints.Add((bay.CenterX, bay.CenterZ, false, true, true));
+                        }
+                    }
+                    else
+                    {
+                        _waypoints.Add((bay.CenterX, bay.CenterZ, false, true, true));
+                    }
                 }
             }
 
@@ -245,13 +281,36 @@ namespace Game.PortTrip.Core
                 var wp = _waypoints[_wpIndex];
                 float dx = wp.x - px, dz = wp.z - pz;
                 float dist = (float)Math.Sqrt(dx * dx + dz * dz);
-                float passRadius = wp.isBayEntry ? 4.8f : 7.8f;
+                float passRadius = wp.isBayExit ? 5.2f : (wp.isBayEntry ? 5.0f : 7.8f);
                 if (dist <= passRadius) _wpIndex++;
                 else break;
             }
 
             var target = _waypoints[_wpIndex];
             float tx = target.x, tz = target.z;
+
+            // Real semi-truck maneuver: if exiting an off-road loading bay and the road lies BEHIND the cab,
+            // smoothly REVERSE straight out onto the road (never plow forward into the dock building!)
+            if (target.isBayExit)
+            {
+                float ex = tx - px, ez = tz - pz;
+                float eDot = fwdX * ex + fwdZ * ez;
+                if (eDot < -0.15f)
+                {
+                    float eCross = fwdZ * ex - fwdX * ez;
+                    float eDist = (float)Math.Sqrt(ex * ex + ez * ez);
+                    // Gentle backing steer keeping trailer articulation controlled (zero jackknife!)
+                    float revAng = (float)(Math.Atan2(-eCross, -eDot) * 180.0 / Math.PI);
+                    float revSteer = Clamp(-revAng / 35f, -0.55f, 0.55f);
+                    cmd.Throttle = eDist < 3.5f ? -0.45f : -0.80f;
+                    cmd.Steer = revSteer;
+                    cmd.Brake = false;
+                    cmd.TargetSpeedMps = -4.5f;
+                    cmd.Status = AutoDriveStatus.ApproachBay;
+                    cmd.ReroutedAroundBlock = ReroutedFlag;
+                    return cmd;
+                }
+            }
 
             // Keep slight right-hand lane discipline on straight road segments before turning into bay
             if (!target.isBayCenter && !target.isBayEntry && _wpIndex > 0)
@@ -286,18 +345,23 @@ namespace Game.PortTrip.Core
                     if (bLen > 0.1f)
                     {
                         // Determine dominant entry axis so truck parks squarely aligned with bay
-                        if (bay.SizeX >= bay.SizeZ)
-                        {
-                            float sign = bx >= 0f ? 1f : -1f;
-                            tx = bay.CenterX + sign * rigPullOffset * 0.85f;
-                            tz = bay.CenterZ;
-                        }
-                        else
-                        {
-                            float sign = bz >= 0f ? 1f : -1f;
-                            tx = bay.CenterX;
-                            tz = bay.CenterZ + sign * rigPullOffset * 0.85f;
-                        }
+                // Aim along the bay's long axis WITHOUT drifting past the bay into the dock building!
+                if (bay.SizeX >= bay.SizeZ)
+                {
+                    float sign = bx >= 0f ? 1f : -1f;
+                    // For short south-offset bays like Packing (-24.5,-20.8) with Pack_Hall at z=-25.4,
+                    // turn tightly onto the bay's Z line early so tractor clears the building wall cleanly!
+                    float aimX = Clamp(bay.CenterX + sign * rigPullOffset * 0.72f, bay.CenterX - bay.SizeX * 0.45f, bay.CenterX + bay.SizeX * 0.45f);
+                    tx = aimX;
+                    tz = bay.CenterZ;
+                }
+                else
+                {
+                    float sign = bz >= 0f ? 1f : -1f;
+                    float aimZ = Clamp(bay.CenterZ + sign * rigPullOffset * 0.72f, bay.CenterZ - bay.SizeZ * 0.45f, bay.CenterZ + bay.SizeZ * 0.45f);
+                    tx = bay.CenterX;
+                    tz = aimZ;
+                }
                     }
                 }
             }
