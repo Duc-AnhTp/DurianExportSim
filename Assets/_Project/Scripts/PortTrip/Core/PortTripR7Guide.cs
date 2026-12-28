@@ -118,10 +118,13 @@ namespace Game.PortTrip.Core
             string signedBuyerCode,
             bool packingDone,
             bool customsDone,
-            bool agroLotBought)
+            bool agroLotBought,
+            R7Grade? signedGrade = null)
         {
             bool chooseB = hasSignedContract && signedBuyerCode == "B";
             bool chooseA = hasSignedContract && !chooseB;
+            bool useAgroB = hasSignedContract && (signedGrade == R7Grade.Premium || (!signedGrade.HasValue && chooseB));
+            string agroLabelKey = !hasSignedContract ? "guide_agro_ab" : (useAgroB ? "hub_s_agro_b" : "hub_s_agro_a");
 
             GuideNodeStatus hq = GuideNodeStatus.Pending;
             GuideNodeStatus bank = GuideNodeStatus.Pending;
@@ -191,7 +194,7 @@ namespace Game.PortTrip.Core
             {
                 new GuideNodeState { Id = GuideNodeId.HQ, Status = hq, LabelKey = "hub_s_hq", ShortReasonKey = "guide_st_hq" },
                 new GuideNodeState { Id = GuideNodeId.Bank, Status = bank, LabelKey = "hub_s_bank", ShortReasonKey = "guide_st_bank" },
-                new GuideNodeState { Id = GuideNodeId.Agro, Status = agro, LabelKey = chooseB ? "hub_s_agro_b" : "hub_s_agro_a", ShortReasonKey = "guide_st_agro" },
+                new GuideNodeState { Id = GuideNodeId.Agro, Status = agro, LabelKey = agroLabelKey, ShortReasonKey = "guide_st_agro" },
                 new GuideNodeState { Id = GuideNodeId.Packing, Status = pack, LabelKey = "hub_s_pack", ShortReasonKey = "guide_st_pack" },
                 new GuideNodeState { Id = GuideNodeId.Customs, Status = cust, LabelKey = "hub_s_customs", ShortReasonKey = "guide_st_cust" },
                 new GuideNodeState { Id = GuideNodeId.PortA, Status = portA, LabelKey = "hub_s_port_a", ShortReasonKey = "guide_st_porta" },

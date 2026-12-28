@@ -126,6 +126,7 @@ namespace Game.PortTrip.Runtime
         bool _guideFirstRunChecked;
         bool _guideFirstRunOpen;
         bool _guidePrevPausedByUser;
+        int _guideClosedFrame = -10;
         GameObject _guidePrevFocus;
 
         // Global bar
@@ -1101,6 +1102,7 @@ namespace Game.PortTrip.Runtime
         {
             if (_guideOverlay == null || !IsGuideOpen) return;
             _guideOverlay.SetActive(false);
+            _guideClosedFrame = Time.frameCount;
 
             if (_guideFirstRunOpen || !PortTripR7Guide.GetSeen(PlayerPrefs.GetInt))
             {
@@ -1162,7 +1164,7 @@ namespace Game.PortTrip.Runtime
 
             _guideOvRole.text = PortTripR7Loc.T("guide_ov_role");
             _guideOvStep1.text = PortTripR7Loc.T("guide_ov_step1");
-            _guideOvCloseNote.text = PortTripR7Loc.T("guide_ov_close_note");
+            _guideOvCloseNote.text = PortTripR7Loc.T((IsStartOpen || _guideFirstRunOpen) ? "guide_ov_close_note" : "guide_ov_close_trip");
             _guideRouteTitle.text = PortTripR7Loc.T("guide_route_title");
             _guideLgDone.text = PortTripR7Loc.T("guide_lg_done");
             _guideLgNext.text = PortTripR7Loc.T("guide_lg_next");
@@ -1188,7 +1190,7 @@ namespace Game.PortTrip.Runtime
                 Canvas.ForceUpdateCanvases();
                 var states = PortTripR7Guide.EvaluateRouteProgress(
                     Stage, ActiveTargetHub, SignedContract != null, SignedBuyerCode,
-                    PackingDone, CustomsDone, AgroLotBought);
+                    PackingDone, CustomsDone, AgroLotBought, SignedContract?.Grade);
                 _guideRouteDiagram.SetData(states, _font);
                 _guideRouteDiagram.SyncIconsDirty();
             }
@@ -2447,7 +2449,7 @@ namespace Game.PortTrip.Runtime
             }
 
             var kb = Keyboard.current;
-            if (kb != null)
+            if (kb != null && Time.frameCount != _guideClosedFrame)
             {
                 bool typingNick = _nickInput != null && _nickInput.isFocused;
 #if !UNITY_WEBGL || UNITY_EDITOR

@@ -583,15 +583,23 @@ internal static class Program
 
     static void TestGuideRouteProgressAndPrefsIsolation()
     {
-        // Before signing: HQ is Next, neither Port A nor Border B dimmed
+        // Before signing: HQ is Next, neither Port A nor Border B dimmed, Agro shows A/B
         var pre = PortTripR7Guide.EvaluateRouteProgress(R7Stage.StartMenu, R7HubId.None, false, "A", false, false, false);
         AssertEq(8, pre.Count, "Guide.EightNodes");
+        AssertEq("guide_agro_ab", pre[2].LabelKey, "Guide.PreSignAgroAB");
         AssertEq(GuideNodeStatus.Next, pre[0].Status, "Guide.PreSignHqNext");
         AssertEq(GuideNodeStatus.Pending, pre[5].Status, "Guide.PreSignPortAPending");
         AssertEq(GuideNodeStatus.Pending, pre[6].Status, "Guide.PreSignBorderBPending");
 
+        // Buyer A + Premium distinguishes Agro choice (Zone B) from Buyer destination (Port A)!
+        var aPrem = PortTripR7Guide.EvaluateRouteProgress(R7Stage.DriveToAgro, R7HubId.AgroB, true, "A", false, false, false, R7Grade.Premium);
+        AssertEq("hub_s_agro_b", aPrem[2].LabelKey, "Guide.BuyerAPremiumUsesZoneB");
+        AssertEq(GuideNodeStatus.Pending, aPrem[5].Status, "Guide.BuyerAPremiumKeepsPortA");
+        AssertEq(GuideNodeStatus.Dimmed, aPrem[6].Status, "Guide.BuyerAPremiumDimsBorderB");
+
         // Signed Buyer A driving to dest: Port A Next, Border B Dimmed, HQ..Customs Done
-        var aDest = PortTripR7Guide.EvaluateRouteProgress(R7Stage.DriveToDest, R7HubId.SeaportA, true, "A", true, true, true);
+        var aDest = PortTripR7Guide.EvaluateRouteProgress(R7Stage.DriveToDest, R7HubId.SeaportA, true, "A", true, true, true, R7Grade.Standard);
+        AssertEq("hub_s_agro_a", aDest[2].LabelKey, "Guide.BuyerAStdUsesZoneA");
         AssertEq(GuideNodeStatus.Done, aDest[0].Status, "Guide.ADestHqDone");
         AssertEq(GuideNodeStatus.Done, aDest[4].Status, "Guide.ADestCustomsDone");
         AssertEq(GuideNodeStatus.Next, aDest[5].Status, "Guide.ADestPortANext");
