@@ -1211,9 +1211,10 @@ namespace Game.PortTrip.Runtime
         void BuildToast(Transform root)
         {
             _toastObj = PortTripUiTheme.Card(root, "ToastBanner", PortTripUiTheme.CreamPaper, PortTripUiTheme.Gold, 2.5f);
-            PortTripUiTheme.Rect(_toastObj, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-360, -140), new Vector2(360, -88));
-            _toastText = PortTripUiTheme.Label(_toastObj.transform, _font, "", 15.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, true);
-            PortTripUiTheme.Stretch(_toastText.gameObject, 8f);
+            PortTripUiTheme.Rect(_toastObj, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-280, -188), new Vector2(280, -144));
+            _toastText = PortTripUiTheme.Label(_toastObj.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, true);
+            _toastText.enableAutoSizing = true; _toastText.fontSizeMin = 10.5f; _toastText.fontSizeMax = 15.5f;
+            PortTripUiTheme.Stretch(_toastText.gameObject, 6f);
             _toastObj.SetActive(false);
         }
 
@@ -2515,8 +2516,24 @@ namespace Game.PortTrip.Runtime
             if (_guideOverlay != null) _guideOverlay.SetActive(false);
         }
 
+        void ApplyToastPlacement()
+        {
+            if (_toastObj == null) return;
+            var rt = _toastObj.GetComponent<RectTransform>();
+            if (!IsStartOpen && !IsSummaryOpen)
+            {
+                // Keep driving toasts cleanly below HudContextHint, HudStatusPill, and OverdraftBadge (and clear of MinimapCorner) across all resolutions.
+                rt.offsetMin = new Vector2(-280f, -188f);
+                rt.offsetMax = new Vector2(280f, -144f);
+            }
+            else
+            {
+                rt.offsetMin = new Vector2(-320f, -140f);
+                rt.offsetMax = new Vector2(320f, -88f);
+            }
+        }
         void HideToast() { _toastTimer = 0f; _toastKey = null; if (_toastObj != null) _toastObj.SetActive(false); }
-        void ShowToastKey(string key, Color col, float dur) { if (AnyFreezeModalOpen) return; _toastKey = key; _toastText.text = PortTripR7Loc.T(key); _toastObj.GetComponent<Image>().color = col; _toastObj.SetActive(true); _toastTimer = dur; }
+        void ShowToastKey(string key, Color col, float dur) { if (AnyFreezeModalOpen) return; ApplyToastPlacement(); _toastKey = key; _toastText.text = PortTripR7Loc.T(key); _toastObj.GetComponent<Image>().color = col; _toastObj.SetActive(true); _toastTimer = dur; }
         static void SelectControl(Selectable s) { if (s != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(s.gameObject); }
         void OnApplicationFocus(bool hasFocus) { if (!hasFocus && Truck != null) { Truck.TouchState.ClearAll(); if (!_noFocusPauseFlag && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) SetPaused(true); } }
     }

@@ -200,6 +200,43 @@ namespace Game.PortTrip.Runtime
             app.SubmitNegotiationOffer();
             yield return WaitFrames(4);
             Assert(app.Stage == R7Stage.DriveToBank, "Drive1.SignedRoutesToBank");
+            // Verify signed toast does NOT overlap HudContextHint, HudStatusPill, OverdraftBadge, or MinimapCorner at 1280x720 and 1024x600.
+            var toastObjQa = GameObject.Find("ToastBanner");
+            var hintObjQa = GameObject.Find("HudContextHint");
+            var hudRootQa = GameObject.Find("HudOverlayR7")?.transform;
+            var statusObjQa = hudRootQa?.Find("HudStatusPill")?.gameObject;
+            var odObjQa = hudRootQa?.Find("OverdraftBadge")?.gameObject;
+            Assert(statusObjQa != null && odObjQa != null, "Guide.ToastPeersFound");
+            var miniObjQa = GameObject.Find("MinimapCorner");
+            static Rect ScreenRect(GameObject go)
+            {
+                var rt = go.GetComponent<RectTransform>();
+                var c = new Vector3[4];
+                rt.GetWorldCorners(c);
+                return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+            }
+            bool CheckToastClear(string label)
+            {
+                if (toastObjQa == null || !toastObjQa.activeInHierarchy) return false;
+                Rect tr = ScreenRect(toastObjQa);
+                bool ok = true;
+                if (hintObjQa != null && tr.Overlaps(ScreenRect(hintObjQa))) { Debug.LogError($"TOAST_OVERLAP_{label}_HINT: toast={tr} hint={ScreenRect(hintObjQa)}"); ok = false; }
+                if (statusObjQa != null && tr.Overlaps(ScreenRect(statusObjQa))) { Debug.LogError($"TOAST_OVERLAP_{label}_STATUS: toast={tr} status={ScreenRect(statusObjQa)}"); ok = false; }
+                if (odObjQa != null && tr.Overlaps(ScreenRect(odObjQa))) { Debug.LogError($"TOAST_OVERLAP_{label}_OD: toast={tr} od={ScreenRect(odObjQa)}"); ok = false; }
+                if (miniObjQa != null && tr.Overlaps(ScreenRect(miniObjQa))) { Debug.LogError($"TOAST_OVERLAP_{label}_MINI: toast={tr} mini={ScreenRect(miniObjQa)}"); ok = false; }
+                return ok;
+            }
+            app.SetLanguage(LangCode.EN);
+            yield return WaitFrames(2);
+            Assert(CheckToastClear("1280"), "Guide.ToastNoOverlap1280");
+            yield return CaptureIf(toastObjQa != null && toastObjQa.activeInHierarchy, "guide_12_signed_toast_en_1280x720.png");
+            app.SetLanguage(LangCode.ZH);
+            Screen.SetResolution(1024, 600, false);
+            yield return WaitFrames(4);
+            Assert(CheckToastClear("1024"), "Guide.ToastNoOverlap1024");
+            yield return CaptureIf(toastObjQa != null && toastObjQa.activeInHierarchy, "guide_13_signed_toast_zh_1024x600.png");
+            Screen.SetResolution(1280, 720, false);
+            yield return WaitFrames(3);
             Assert(app.World.Graph.ComputeShortestRoadDistance("PORT_A", "BORDER_B") >= 350f, "Graph.PortToBorder375m");
 
             // Verify Map M freezes BOTH SLA timer AND 3D animations!

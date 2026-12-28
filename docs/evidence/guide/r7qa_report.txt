@@ -1,0 +1,292 @@
+﻿R7QA_SUMMARY: passed=122 failed=0
+PASS: AppFound
+PASS: Cloud.QaIsolatedOffline
+PASS: Econ.CoGrantsZeroTariff
+PASS: Econ.Mfn12PctExact
+PASS: Econ.SlaPenaltyOnce
+PASS: Econ.CoExactSum
+PASS: Econ.MfnExactSum
+PASS: Econ.Loan10dExact
+PASS: Econ.Loan30dExact
+PASS: Econ.Loan60dDoubleExact
+PASS: Phys.NoPivotAtZeroSpeed
+PASS: Phys.BrakesBeforeReverse
+PASS: Phys.EngagesReverseAfterStop
+PASS: Phys.ReverseSteerSignCorrect
+PASS: Phys.SteerAutoCenters
+PASS: Phys.TurnRadiusSpeedScaled
+PASS: Phys.BrakeFps30vs60Parity
+PASS: Phys.CoastHasRealInertia
+METRIC: Phys_Brake25_30fps=20.77m/1.73s 60fps=21.00m/1.73s
+METRIC: Phys_Coast50kmh=34.67m/5.07s Accel0to88=65.26m/4.12s
+METRIC: Phys_TurnRadius low3ms=5.47m high25ms=70.79m
+PASS: Phys.SideScrapePreservesSlide
+PASS: Phys.HeadOnBouncesBack
+PASS: Sig.ZeroConflictsAllPhases
+PASS: World.BuildingsBuilt
+PASS: World.SolidBuildingCollidersBuilt
+PASS: World.TrafficSignalMastsBuilt
+PASS: World.MarketStallsBuilt
+PASS: World.PedestriansBuilt
+PASS: World.SmartAmbientVehiclesBuilt
+PASS: Bay.HQ.Separated
+PASS: Bay.Bank.Separated
+PASS: Bay.Packing.Separated
+PASS: Bay.Customs.Separated
+PASS: Bay.AgroA.Separated
+PASS: Bay.AgroB.Separated
+METRIC: World_Buildings=60 SolidColliders=60 Signals=16 Stalls=10 Peds=18 Vehicles=5
+PASS: World.NorthGapColliderExists
+PASS: Bay.CabOnlyNeverTriggers
+PASS: Bay.TrailerInTriggers
+PASS: AD.LiveGraphReroutesBlockedBridge
+PASS: Font.ZeroMissingGlyphs
+PASS: Loc.ZeroViInLiveUi
+PASS: Guide.FirstRunAutoOpened
+PASS: Guide.DefaultLanguageZh
+PASS: Guide.FirstRunNoAutoSignOrTimer
+PASS: Guide.FirstRunShowsSkip
+SHOT: guide_01_firstrun_overview_zh_1280x720.png
+PASS: Font.ZeroMissingGlyphs
+PASS: Loc.ZeroViInLiveUi
+SHOT: guide_02_overview_en_1280x720.png
+PASS: Guide.TabControlsActive
+SHOT: guide_03_controls_en_1280x720.png
+PASS: Guide.TabBusinessActive
+PASS: Guide.FixedUsdExamplePresent
+SHOT: guide_04_business_en_1280x720.png
+SHOT: guide_05_business_zh_1280x720.png
+PASS: Guide.SkipMarksSeenNoSign
+PASS: Guide.DoesNotAutoOpenSecondTime
+PASS: Guide.ReopenHidesSkip
+SHOT: guide_06_narrow_en_1024x600.png
+SHOT: guide_07_wide_zh_1920x1080.png
+PASS: Guide.CloseReturnsToStart
+PASS: Start.NameOnceZH
+SHOT: 01_r7_start_zh_1280x720.png
+PASS: Start.NameOnceEN
+SHOT: 02_r7_start_en_1280x720.png
+SHOT: 03_r7_start_en_1920x1080.png
+SHOT: 04_r7_start_zh_1920x1080.png
+PASS: Neg.OpensAndFreezes
+PASS: Neg.Round1CounterOfferIssued
+SHOT: 05_r7_neg_counter_zh_1280x720.png
+SHOT: 06_r7_neg_counter_en_1280x720.png
+PASS: Neg.BuyerALockedSwitchesToB
+PASS: Neg.BothLockedTriggersBroker
+SHOT: 07_r7_neg_broker_en_1280x720.png
+PASS: Drive1.SignedRoutesToBank
+PASS: Guide.ToastPeersFound
+PASS: Guide.ToastNoOverlap1280
+SHOT: guide_12_signed_toast_en_1280x720.png
+PASS: Guide.ToastNoOverlap1024
+SHOT: guide_13_signed_toast_zh_1024x600.png
+PASS: Graph.PortToBorder375m
+PASS: Freeze.MapOpens
+PASS: Freeze.SlaFrozenOnMap
+PASS: Freeze.3DAnimFrozenOnMap
+PASS: Freeze.AmbientTruckFrozen
+SHOT: 08_r7_map_7hubs_zh_1280x720.png
+SHOT: 09_r7_map_7hubs_en_1280x720.png
+PASS: Guide.HintVisibleDefault
+SHOT: guide_10_hud_hint_en_1280x720.png
+SHOT: guide_11_hud_hint_zh_1280x720.png
+PASS: Guide.PreFreezeAutoX2
+PASS: Guide.FreezesDuringAutoX2
+PASS: Guide.SlaFrozenDuringGuide
+PASS: Guide.TruckFrozenDuringGuide
+SHOT: guide_08_progress_a_zh_1280x720.png
+PASS: Guide.BlocksMapToggleLeak
+PASS: Guide.BlocksAutoDriveToggleLeak
+PASS: Guide.FreezeAndRestoreX2
+PASS: Guide.OpenFromPause
+PASS: Guide.CloseFromPauseStaysPaused
+PASS: Guide.HintToggledOff
+PASS: Guide.HintToggledBackOn
+SHOT: after-v8-driving-chase.png
+SHOT: after-v8-market-street.png
+SHOT: after-v8-driving-turn.png
+SHOT: after-v8-aerial-overview.png
+PASS: World.NorthGapBlocksTractorAndTrailer
+SHOT: after-autodrive-north-wall-closed.png
+SHOT: after-autodrive-empty-box-whiteblue.png
+SHOT: after-autodrive-on-x2.png
+PASS: AD.ActiveAndX2
+PASS: AD.TakeoverStickyAssistAndX1
+PASS: AD.TakeoverPreservesVelocity
+AD_TRACE: AD_D1_ToBank_x1 t=0.0s pos=(-21.0,-96.8) yaw=270 psi=0.0 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D1_ToBank_x1 t=2.0s pos=(-33.8,-97.3) yaw=267 psi=-0.5 spd=7.7 st=ApproachBay thr=0.32 str=-0.01 brk=False
+AD_TRACE: AD_D1_ToBank_x1 t=4.0s pos=(-49.4,-98.1) yaw=267 psi=-0.1 spd=7.8 st=ApproachBay thr=0.08 str=-0.01 brk=False
+AD_TRACE: AD_D1_ToBank_x1 t=6.0s pos=(-65.0,-98.9) yaw=267 psi=-0.1 spd=7.7 st=ApproachBay thr=0.32 str=-0.01 brk=False
+AD_TRACE: AD_D1_ToBank_x1 t=8.0s pos=(-70.0,-99.2) yaw=267 psi=-0.1 spd=0.0 st=WaitingSignal thr=0.00 str=0.00 brk=True
+AD_TRACE: AD_D1_ToBank_x1 t=10.0s pos=(-70.0,-99.2) yaw=267 psi=-0.1 spd=0.0 st=WaitingSignal thr=0.00 str=0.00 brk=True
+AD_TRACE: AD_D1_ToBank_x1 t=12.0s pos=(-70.0,-99.2) yaw=267 psi=-0.1 spd=0.0 st=WaitingSignal thr=0.00 str=0.00 brk=True
+AD_TRACE: AD_D1_ToBank_x1 t=14.0s pos=(-79.9,-99.9) yaw=255 psi=-14.0 spd=7.8 st=ApproachBay thr=0.08 str=-1.00 brk=False
+AD_TRACE: AD_D1_ToBank_x1 t=16.1s pos=(-90.5,-110.1) yaw=241 psi=17.4 spd=4.9 st=BrakingToPark thr=0.00 str=0.00 brk=True
+METRIC: AD_D1_ToBank_x1 arrived=True hits=0 sim=16.6s wall=16.6s redWait=6.0s scale=x1 pos=(-91.3,-110.6) yaw=241 psi=14.5
+PASS: AD_D1_ToBank_x1.ArrivedContinuous
+PASS: AD_D1_ToBank_x1.ZeroCollisions
+PASS: Drive1.BankAutoOpenedOnStop
+SHOT: 10_r7_bank_en_1280x720.png
+SHOT: after-autodrive-next-stop-en.png
+PASS: Drive1.BankConfigured
+AD_TRACE: AD_D1_ToAgroA_x1 t=0.0s pos=(-91.3,-110.6) yaw=241 psi=14.5 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=2.0s pos=(-87.1,-108.7) yaw=248 psi=54.7 spd=2.7 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=4.0s pos=(-95.2,-104.5) yaw=344 psi=59.2 spd=5.2 st=Driving thr=0.08 str=1.00 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=6.0s pos=(-108.0,-94.8) yaw=281 psi=-12.0 spd=15.8 st=Driving thr=1.00 str=-0.49 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=8.0s pos=(-146.8,-93.5) yaw=267 psi=-1.3 spd=17.1 st=Driving thr=0.08 str=-0.16 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=10.0s pos=(-171.9,-96.5) yaw=253 psi=-8.6 spd=5.6 st=Driving thr=0.08 str=-0.23 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=12.0s pos=(-177.6,-96.8) yaw=296 psi=36.7 spd=3.8 st=ApproachBay thr=1.00 str=1.00 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=14.0s pos=(-181.7,-83.5) yaw=2 psi=14.2 spd=7.7 st=ApproachBay thr=0.32 str=0.05 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=16.1s pos=(-181.0,-67.9) yaw=3 psi=0.6 spd=7.7 st=ApproachBay thr=0.31 str=0.01 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=18.1s pos=(-180.3,-52.3) yaw=354 psi=-10.4 spd=7.8 st=ApproachBay thr=0.08 str=-0.70 brk=False
+AD_TRACE: AD_D1_ToAgroA_x1 t=20.1s pos=(-186.5,-38.5) yaw=329 psi=-5.0 spd=6.9 st=ApproachBay thr=0.00 str=-0.03 brk=True
+METRIC: AD_D1_ToAgroA_x1 arrived=True hits=0 sim=21.0s wall=21.0s redWait=0.0s scale=x1 pos=(-187.9,-36.1) yaw=328 psi=-3.1
+PASS: AD_D1_ToAgroA_x1.ArrivedContinuous
+PASS: AD_D1_ToAgroA_x1.ZeroCollisions
+PASS: Drive1.AgroAAutoOpened
+SHOT: 11_r7_agro_ready_en_1280x720.png
+PASS: Cargo.SkipPreservesStateAndCost
+PASS: Drive1.AgroABought
+AD_TRACE: AD_D1_ToPack_x1 t=0.0s pos=(-187.9,-36.1) yaw=328 psi=-3.1 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=2.0s pos=(-184.3,-41.1) yaw=313 psi=-43.2 spd=0.2 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=4.0s pos=(-184.8,-33.1) yaw=33 psi=38.5 spd=6.5 st=Driving thr=1.00 str=-0.62 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=6.0s pos=(-179.5,-14.9) yaw=359 psi=-11.3 spd=7.7 st=Driving thr=0.08 str=-0.19 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=8.0s pos=(-167.7,-5.4) yaw=81 psi=16.4 spd=15.3 st=Driving thr=0.73 str=0.54 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=10.0s pos=(-127.8,-6.3) yaw=96 psi=1.2 spd=22.1 st=Driving thr=0.89 str=0.16 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=12.0s pos=(-89.1,-11.2) yaw=94 psi=-2.4 spd=9.6 st=ApproachBay thr=0.00 str=-0.19 brk=True
+AD_TRACE: AD_D1_ToPack_x1 t=14.0s pos=(-73.1,-11.1) yaw=89 psi=-0.7 spd=7.9 st=ApproachBay thr=0.08 str=-0.01 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=16.1s pos=(-57.5,-10.7) yaw=88 psi=-0.1 spd=7.7 st=ApproachBay thr=0.32 str=-0.01 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=18.1s pos=(-41.9,-10.2) yaw=88 psi=-0.2 spd=7.7 st=ApproachBay thr=0.31 str=-0.01 brk=False
+AD_TRACE: AD_D1_ToPack_x1 t=20.1s pos=(-27.2,-15.8) yaw=128 psi=10.0 spd=5.9 st=ApproachBay thr=0.00 str=0.08 brk=True
+METRIC: AD_D1_ToPack_x1 arrived=True hits=0 sim=21.3s wall=21.3s redWait=0.0s scale=x1 pos=(-23.9,-18.5) yaw=129 psi=5.6
+PASS: AD_D1_ToPack_x1.ArrivedContinuous
+PASS: AD_D1_ToPack_x1.ZeroCollisions
+PASS: Drive1.PackAutoOpened
+SHOT: 12_r7_pack_en_1280x720.png
+SHOT: after-autodrive-sealed-driving.png
+PASS: Drive1.PackDone
+AD_TRACE: AD_D1_ToCustoms_x1 t=0.0s pos=(-23.9,-18.5) yaw=129 psi=5.6 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D1_ToCustoms_x1 t=2.0s pos=(-29.2,-12.8) yaw=149 psi=72.0 spd=-1.7 st=Driving thr=0.30 str=-1.00 brk=False
+AD_TRACE: AD_D1_ToCustoms_x1 t=4.0s pos=(-19.0,-16.0) yaw=89 psi=-11.7 spd=13.1 st=Driving thr=0.99 str=-0.35 brk=False
+AD_TRACE: AD_D1_ToCustoms_x1 t=6.0s pos=(-0.8,-10.0) yaw=39 psi=-25.0 spd=11.1 st=Driving thr=0.44 str=-1.00 brk=False
+AD_TRACE: AD_D1_ToCustoms_x1 t=8.0s pos=(5.7,21.4) yaw=1 psi=-2.5 spd=17.3 st=Driving thr=0.08 str=-0.27 brk=False
+AD_TRACE: AD_D1_ToCustoms_x1 t=10.0s pos=(5.4,36.6) yaw=356 psi=-2.5 spd=0.0 st=WaitingSignal thr=0.00 str=-0.07 brk=True
+AD_TRACE: AD_D1_ToCustoms_x1 t=12.0s pos=(5.4,36.6) yaw=356 psi=-2.5 spd=0.0 st=WaitingSignal thr=0.00 str=-0.07 brk=True
+AD_TRACE: AD_D1_ToCustoms_x1 t=14.0s pos=(5.4,36.6) yaw=356 psi=-2.5 spd=0.0 st=WaitingSignal thr=0.00 str=-0.07 brk=True
+AD_TRACE: AD_D1_ToCustoms_x1 t=16.1s pos=(4.3,43.6) yaw=347 psi=-7.1 spd=8.9 st=Driving thr=0.00 str=-0.28 brk=True
+AD_TRACE: AD_D1_ToCustoms_x1 t=18.1s pos=(2.9,52.1) yaw=20 psi=32.4 spd=6.9 st=ApproachBay thr=0.49 str=1.00 brk=False
+AD_TRACE: AD_D1_ToCustoms_x1 t=20.1s pos=(16.4,59.0) yaw=61 psi=-6.0 spd=7.4 st=ApproachBay thr=0.08 str=-0.21 brk=False
+METRIC: AD_D1_ToCustoms_x1 arrived=True hits=0 sim=21.7s wall=21.7s redWait=6.5s scale=x1 pos=(22.8,63.1) yaw=55 psi=-4.5
+PASS: AD_D1_ToCustoms_x1.ArrivedContinuous
+PASS: AD_D1_ToCustoms_x1.ZeroCollisions
+PASS: Drive1.CustomsAutoOpened
+SHOT: 13_r7_customs_co_en_1280x720.png
+PASS: Drive1.RedChannelEventTriggered
+SHOT: 14_r7_event_red_en_1280x720.png
+AD_TRACE: AD_D1_ToPortA_x1 t=0.0s pos=(22.8,63.1) yaw=55 psi=-4.5 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=2.0s pos=(17.6,58.5) yaw=37 psi=-60.4 spd=0.0 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=4.0s pos=(24.7,60.3) yaw=115 psi=38.5 spd=4.6 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=6.0s pos=(27.6,52.2) yaw=207 psi=59.1 spd=4.6 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=8.0s pos=(9.7,49.5) yaw=287 psi=14.4 spd=9.3 st=Driving thr=0.00 str=0.48 brk=True
+AD_TRACE: AD_D1_ToPortA_x1 t=10.0s pos=(-2.9,63.9) yaw=350 psi=15.8 spd=15.2 st=Driving thr=0.77 str=0.63 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=12.0s pos=(-2.2,96.8) yaw=10 psi=2.7 spd=14.8 st=Driving thr=0.00 str=0.17 brk=True
+AD_TRACE: AD_D1_ToPortA_x1 t=14.0s pos=(-2.1,112.7) yaw=318 psi=-38.7 spd=8.6 st=Driving thr=1.00 str=-1.00 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=16.1s pos=(-32.2,120.2) yaw=273 psi=-2.3 spd=21.1 st=Driving thr=1.00 str=-0.23 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=18.1s pos=(-76.4,119.7) yaw=266 psi=-0.8 spd=21.7 st=Driving thr=0.08 str=-0.13 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=20.1s pos=(-116.7,115.4) yaw=267 psi=0.9 spd=22.1 st=ApproachBay thr=0.88 str=0.12 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=22.1s pos=(-155.4,114.4) yaw=270 psi=0.5 spd=15.7 st=ApproachBay thr=0.58 str=0.03 brk=False
+AD_TRACE: AD_D1_ToPortA_x1 t=24.1s pos=(-180.3,114.8) yaw=271 psi=0.2 spd=8.1 st=ApproachBay thr=0.00 str=0.01 brk=True
+METRIC: AD_D1_ToPortA_x1 arrived=True hits=0 sim=25.0s wall=25.0s redWait=0.0s scale=x1 pos=(-183.4,114.9) yaw=271 psi=0.2
+PASS: AD_D1_ToPortA_x1.ArrivedContinuous
+PASS: AD_D1_ToPortA_x1.ZeroCollisions
+METRIC: Drive1_SeaportA_x1 signToErpSLA=107.9s setupLeak=0.06s limit95=95s onTime95=False limit76=76s onTime76=False
+SHOT: 15_r7_seaport_a_panorama_1280x720.png
+PASS: Drive1.SummaryOpened
+PASS: Drive1.StickyAssistBadgePreserved
+PASS: Drive1.ZeroTariffVerified
+PASS: Drive1.ErpMathExact
+SHOT: 16_r7_erp_co0_en_1280x720.png
+SHOT: 17_r7_erp_co0_zh_1280x720.png
+AD_TRACE: AD_D2_ToBank_x2 t=0.0s pos=(-21.0,-96.8) yaw=270 psi=0.0 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D2_ToBank_x2 t=2.0s pos=(-33.7,-97.3) yaw=267 psi=-0.5 spd=7.7 st=ApproachBay thr=0.32 str=-0.01 brk=False
+AD_TRACE: AD_D2_ToBank_x2 t=4.0s pos=(-49.4,-98.1) yaw=267 psi=0.0 spd=7.7 st=ApproachBay thr=0.31 str=-0.01 brk=False
+AD_TRACE: AD_D2_ToBank_x2 t=6.0s pos=(-65.0,-98.9) yaw=267 psi=-0.1 spd=7.8 st=ApproachBay thr=0.08 str=-0.01 brk=False
+AD_TRACE: AD_D2_ToBank_x2 t=8.1s pos=(-70.0,-99.2) yaw=267 psi=-0.1 spd=0.0 st=WaitingSignal thr=0.00 str=0.00 brk=True
+AD_TRACE: AD_D2_ToBank_x2 t=10.1s pos=(-70.0,-99.2) yaw=267 psi=-0.1 spd=0.0 st=WaitingSignal thr=0.00 str=0.00 brk=True
+AD_TRACE: AD_D2_ToBank_x2 t=12.1s pos=(-70.0,-99.2) yaw=267 psi=-0.1 spd=0.0 st=WaitingSignal thr=0.00 str=0.00 brk=True
+AD_TRACE: AD_D2_ToBank_x2 t=14.1s pos=(-80.2,-100.0) yaw=251 psi=-17.6 spd=7.8 st=ApproachBay thr=0.08 str=-1.00 brk=False
+AD_TRACE: AD_D2_ToBank_x2 t=16.1s pos=(-90.6,-110.3) yaw=240 psi=16.3 spd=4.4 st=BrakingToPark thr=0.00 str=0.00 brk=True
+METRIC: AD_D2_ToBank_x2 arrived=True hits=0 sim=16.6s wall=8.3s redWait=6.0s scale=x2 pos=(-91.2,-110.6) yaw=240 psi=14.2
+PASS: AD_D2_ToBank_x2.ArrivedContinuous
+PASS: AD_D2_ToBank_x2.ZeroCollisions
+SHOT: guide_09_progress_b_en_1280x720.png
+AD_TRACE: AD_D2_ToAgroA_x2 t=0.0s pos=(-91.2,-110.6) yaw=240 psi=14.2 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=2.0s pos=(-86.8,-108.6) yaw=247 psi=55.2 spd=2.5 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=4.0s pos=(-95.1,-104.3) yaw=345 psi=58.7 spd=5.4 st=Driving thr=0.08 str=1.00 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=6.0s pos=(-109.7,-94.6) yaw=280 psi=-10.0 spd=16.5 st=Driving thr=1.00 str=-0.46 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=8.1s pos=(-148.9,-93.5) yaw=267 psi=-1.5 spd=16.8 st=Driving thr=0.08 str=-0.16 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=10.1s pos=(-172.5,-96.6) yaw=251 psi=-9.3 spd=5.2 st=Driving thr=0.08 str=-0.20 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=12.1s pos=(-178.0,-96.5) yaw=301 psi=39.1 spd=5.0 st=ApproachBay thr=0.87 str=1.00 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=14.1s pos=(-181.7,-82.4) yaw=2 psi=11.9 spd=7.8 st=ApproachBay thr=0.08 str=0.04 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=16.1s pos=(-181.0,-66.8) yaw=3 psi=0.5 spd=7.8 st=ApproachBay thr=0.08 str=0.01 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=18.1s pos=(-180.5,-51.1) yaw=349 psi=-14.9 spd=7.9 st=ApproachBay thr=0.08 str=-0.55 brk=False
+AD_TRACE: AD_D2_ToAgroA_x2 t=20.1s pos=(-187.0,-37.7) yaw=329 psi=-4.4 spd=5.3 st=ApproachBay thr=0.08 str=-0.03 brk=False
+METRIC: AD_D2_ToAgroA_x2 arrived=True hits=0 sim=20.9s wall=10.4s redWait=0.0s scale=x2 pos=(-187.9,-36.2) yaw=328 psi=-3.2
+PASS: AD_D2_ToAgroA_x2.ArrivedContinuous
+PASS: AD_D2_ToAgroA_x2.ZeroCollisions
+SHOT: 18_r7_agro_shortfall_zh_1280x720.png
+PASS: Drive2.EmergencyOverdraftTriggered
+AD_TRACE: AD_D2_ToPack_x2 t=0.0s pos=(-187.9,-36.2) yaw=328 psi=-3.2 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=2.0s pos=(-184.3,-41.1) yaw=313 psi=-42.1 spd=0.5 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=4.0s pos=(-184.8,-33.0) yaw=38 psi=42.5 spd=5.9 st=Driving thr=1.00 str=-0.78 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=6.0s pos=(-179.1,-15.2) yaw=356 psi=-13.7 spd=7.7 st=Driving thr=0.08 str=-0.23 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=8.1s pos=(-168.8,-5.4) yaw=80 psi=19.6 spd=14.6 st=Driving thr=0.89 str=0.58 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=10.1s pos=(-129.2,-6.1) yaw=96 psi=1.1 spd=22.1 st=Driving thr=0.88 str=0.16 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=12.1s pos=(-90.0,-11.2) yaw=94 psi=-2.3 spd=10.1 st=ApproachBay thr=0.00 str=-0.20 brk=True
+AD_TRACE: AD_D2_ToPack_x2 t=14.1s pos=(-73.9,-11.1) yaw=89 psi=-0.7 spd=7.9 st=ApproachBay thr=0.08 str=-0.01 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=16.2s pos=(-58.1,-10.7) yaw=88 psi=-0.1 spd=7.7 st=ApproachBay thr=0.31 str=-0.01 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=18.2s pos=(-42.4,-10.3) yaw=88 psi=-0.2 spd=7.8 st=ApproachBay thr=0.08 str=-0.01 brk=False
+AD_TRACE: AD_D2_ToPack_x2 t=20.2s pos=(-27.4,-15.7) yaw=127 psi=10.4 spd=6.7 st=ApproachBay thr=0.00 str=0.09 brk=True
+METRIC: AD_D2_ToPack_x2 arrived=True hits=0 sim=21.5s wall=10.7s redWait=0.0s scale=x2 pos=(-24.0,-18.4) yaw=129 psi=5.7
+PASS: AD_D2_ToPack_x2.ArrivedContinuous
+PASS: AD_D2_ToPack_x2.ZeroCollisions
+AD_TRACE: AD_D2_ToCustoms_x2 t=0.0s pos=(-24.0,-18.4) yaw=129 psi=5.7 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D2_ToCustoms_x2 t=2.0s pos=(-29.2,-12.8) yaw=149 psi=72.0 spd=-1.7 st=Driving thr=0.30 str=-1.00 brk=False
+AD_TRACE: AD_D2_ToCustoms_x2 t=4.0s pos=(-19.1,-15.9) yaw=89 psi=-11.7 spd=13.1 st=Driving thr=0.99 str=-0.35 brk=False
+AD_TRACE: AD_D2_ToCustoms_x2 t=6.0s pos=(-0.8,-10.1) yaw=40 psi=-24.6 spd=11.1 st=Driving thr=0.45 str=-1.00 brk=False
+AD_TRACE: AD_D2_ToCustoms_x2 t=8.1s pos=(5.8,21.4) yaw=1 psi=-2.5 spd=17.2 st=Driving thr=0.08 str=-0.27 brk=False
+AD_TRACE: AD_D2_ToCustoms_x2 t=10.1s pos=(5.4,36.6) yaw=356 psi=-2.5 spd=0.0 st=WaitingSignal thr=0.00 str=-0.07 brk=True
+AD_TRACE: AD_D2_ToCustoms_x2 t=12.1s pos=(5.4,36.6) yaw=356 psi=-2.5 spd=0.0 st=WaitingSignal thr=0.00 str=-0.07 brk=True
+AD_TRACE: AD_D2_ToCustoms_x2 t=14.1s pos=(5.4,36.6) yaw=356 psi=-2.5 spd=0.0 st=WaitingSignal thr=0.00 str=-0.07 brk=True
+AD_TRACE: AD_D2_ToCustoms_x2 t=16.1s pos=(4.6,42.4) yaw=347 psi=-7.6 spd=10.6 st=Driving thr=0.00 str=-0.29 brk=True
+AD_TRACE: AD_D2_ToCustoms_x2 t=18.1s pos=(2.6,51.4) yaw=12 psi=27.5 spd=5.5 st=ApproachBay thr=0.77 str=1.00 brk=False
+AD_TRACE: AD_D2_ToCustoms_x2 t=20.1s pos=(15.5,58.5) yaw=63 psi=-5.1 spd=7.7 st=ApproachBay thr=0.08 str=-0.27 brk=False
+METRIC: AD_D2_ToCustoms_x2 arrived=True hits=0 sim=21.9s wall=11.0s redWait=6.6s scale=x2 pos=(22.8,63.1) yaw=55 psi=-4.8
+PASS: AD_D2_ToCustoms_x2.ArrivedContinuous
+PASS: AD_D2_ToCustoms_x2.ZeroCollisions
+AD_TRACE: AD_D2_ToBorderB_x2 t=0.0s pos=(22.8,63.1) yaw=55 psi=-4.8 spd=0.0 st=Driving thr=0.00 str=0.00 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=2.0s pos=(17.6,58.5) yaw=37 psi=-61.8 spd=0.0 st=Driving thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=4.0s pos=(25.4,60.4) yaw=99 psi=17.9 spd=8.2 st=Driving thr=1.00 str=-0.14 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=6.0s pos=(56.6,56.9) yaw=96 psi=-0.1 spd=21.0 st=Driving thr=1.00 str=-0.02 brk=False
+SHOT: 18b_r7_reefer_spike_zh_1280x720.png
+AD_TRACE: AD_D2_ToBorderB_x2 t=8.2s pos=(91.9,53.7) yaw=93 psi=-2.3 spd=10.4 st=Driving thr=1.00 str=-0.32 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=10.2s pos=(106.2,58.1) yaw=32 psi=-33.2 spd=11.1 st=Driving thr=1.00 str=-1.00 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=12.2s pos=(111.0,89.6) yaw=358 psi=-3.3 spd=15.5 st=Driving thr=0.44 str=-0.24 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=14.2s pos=(108.2,108.8) yaw=342 psi=-5.6 spd=2.4 st=ApproachBay thr=0.30 str=1.00 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=16.2s pos=(109.4,114.4) yaw=43 psi=44.1 spd=7.0 st=ApproachBay thr=1.00 str=1.00 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=18.2s pos=(138.1,119.5) yaw=90 psi=2.2 spd=20.3 st=ApproachBay thr=0.79 str=0.19 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=20.2s pos=(171.6,117.7) yaw=96 psi=0.9 spd=13.3 st=ApproachBay thr=0.35 str=0.05 brk=False
+AD_TRACE: AD_D2_ToBorderB_x2 t=22.3s pos=(188.4,115.6) yaw=98 psi=0.6 spd=0.0 st=Arrived thr=0.00 str=0.00 brk=False
+METRIC: AD_D2_ToBorderB_x2 arrived=True hits=0 sim=22.4s wall=11.2s redWait=0.0s scale=x2 pos=(188.4,115.6) yaw=98 psi=0.6
+PASS: AD_D2_ToBorderB_x2.ArrivedContinuous
+PASS: AD_D2_ToBorderB_x2.ZeroCollisions
+METRIC: Drive2_LandPortB_x2 signToErpSLA=113.3s setupLeak=0.07s limit95=95s onTime95=False limit76=76s onTime76=False
+SHOT: 19_r7_landport_b_panorama_1280x720.png
+PASS: Drive2.SummaryOpened
+PASS: Drive2.MfnOverdraftClaimAllApplied
+PASS: Drive2.ErpMathExact
+SHOT: 20_r7_erp_mfn_od_zh_1280x720.png
+SHOT: 21_r7_erp_mfn_od_en_1280x720.png
+PASS: History.FileSaved
+PASS: History.ZeroPiiSaved
