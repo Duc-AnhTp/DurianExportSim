@@ -53,7 +53,7 @@ import { sanitizeNickname, validateIdempotencyKey } from "../../cloud/worker/src
     preset: "MfnRedChannelStorm", seed: 20261402, buyerCode: "B", usedBroker: false,
     grade: "Standard", priceUsd: 425000, incoterm: "DDP", payTerm: "Net30",
     usedCoFta: false, usedMrlLab: false, usedDeepFreeze: false, usedFxHedge: false,
-    loanPrincipalUsd: 0, customsChoice: 0, routeChoice: 0, elapsedSeconds: 105,
+    loanPrincipalUsd: 0, customsChoice: 0, routeChoice: 0, elapsedSeconds: 151,
   };
   assert.equal(validateContractLegality(d, m), null);
   const e = calculateAuthoritativeErp(d, m);
@@ -121,4 +121,25 @@ assert.deepEqual(rm1, rm2);
 const ceilA = getBuyerCeilingUsd(rm1, "A", "Premium", "DDP", "Net30");
 assert.ok(ceilA >= 380000 && ceilA <= 477000);
 console.log(`PASS 7: RandomMarket deterministic seed (macro=${rm1.macroEvent}, ceilA=$${ceilA})`);
+// A 1ms overrun is the smallest distinguishable delay on the wire.
+{
+  const m = createMarket("FtaZeroTariff", 20261301);
+  const input: R7DecisionInput = {
+    preset: m.preset, seed: m.seed, buyerCode: "A", usedBroker: false,
+    grade: "Standard", priceUsd: 420000, incoterm: "DDP", payTerm: "LC30",
+    usedCoFta: true, usedMrlLab: false, usedDeepFreeze: true, usedFxHedge: true,
+    loanPrincipalUsd: 141000, customsChoice: 1, routeChoice: 0, elapsedSeconds: 0,
+  };
+  for (const [macroEvent, limit] of [["None", 150], ["HolidayRush", 120]] as const) {
+    for (const usedAutoDrive of [false, true]) {
+      for (const elapsedSeconds of [108, 113.3, limit, limit + 0.001]) {
+        const e = calculateAuthoritativeErp({ ...input, usedAutoDrive, elapsedSeconds }, { ...m, macroEvent });
+        assert.equal(e.deadlineSeconds, limit);
+        assert.equal(e.drivingLate, elapsedSeconds > limit);
+        assert.equal(e.slaPenalty, elapsedSeconds > limit ? 9000 : 0);
+      }
+    }
+  }
+  console.log("PASS 8: normal and holiday deadlines, both controls, exact and 1ms late");
+}
 console.log("=== ALL UNIT ECONOMY & VALIDATION TESTS PASSED ===");

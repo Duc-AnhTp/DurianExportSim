@@ -48,6 +48,7 @@ def main():
     hd = json.loads(raw)
     assert_eq("health ok", hd.get("ok"), True)
     assert_eq("health db", hd.get("db"), "connected")
+    assert_eq("standard delivery deadline", hd.get("baseSlaSeconds"), 150)
     print(f"PASS 1: /api/health (totalSessions={hd.get('totalSessions')})")
 
     # 2. Valid Win64 FTA Zero-Tariff submission (exact hand-verified r7 formula)
@@ -97,6 +98,8 @@ def main():
     assert_eq("duplicate status", code, 200)
     d_dup = json.loads(raw)
     assert_eq("duplicate flag", d_dup["duplicate"], True)
+    for response in (d_win, d_dup):
+        assert_eq("stored session receipt", response["session"]["session_code"], p_win["sessionCode"])
     print("PASS 3: Idempotent duplicate retry returned 200 duplicate=true (no double write)")
 
     # 4. Valid WebGL MFN 12% + Quality Claim 80% + Overdraft + Late SLA submission
@@ -109,7 +112,7 @@ def main():
     #   Customs choice 0 -> free (+10s)
     #   Route ReeferTempSpike choice 0 -> Quality 80% -> Claim = round(425000 * 5 * 0.007) = 14875
     #   Freight: 12000 + 9000 (unhedged FxFreightSurge) = 21000
-    #   Elapsed 105s > 95s -> SLA penalty 9000
+    #   Elapsed 151s > 150s -> SLA penalty 9000
     #   OD interest 120k * 3.5% * (30/30) = 4200, OD fee = 2000
     #   Net = 425000 - 300000 - 21000 - 51000 - (0+9000+14875) - (4200+2000) = 22925 -> Rank B
     p_web = {
@@ -132,7 +135,7 @@ def main():
         "loanPrincipalUsd": 0,
         "customsChoice": 0,
         "routeChoice": 0,
-        "elapsedSeconds": 105.0,
+        "elapsedSeconds": 151.0,
         "clientReportedGross": 425000,
         "clientReportedNetProfit": 22925,
         "clientReportedRank": "B",

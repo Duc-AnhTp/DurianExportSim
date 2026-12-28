@@ -34,6 +34,7 @@ internal static class Program
     {
         TestEconomyAndCashTimelines();
         TestDrivingDeadlineBoundary();
+        TestR7DeliveryWindows();
         TestRankingReversalAndScore();
         TestCheckpointSequenceAndAntiDuplicate();
         TestCollisionCooldownAndZeroMoneyPenalty();
@@ -98,6 +99,18 @@ internal static class Program
         AssertEq(100, compOnTime.B_Day0.Day0.CumulativeCash, "B.Day0.Cash");
         AssertEq(100, compOnTime.B_Day0.Day30.CumulativeCash, "B.Day30.Cash");
         AssertEq(100, compOnTime.B_Day0.Day60.CumulativeCash, "B.Day60.Cash");
+    }
+
+    static void TestR7DeliveryWindows()
+    {
+        foreach (bool rush in new[] { false, true })
+        {
+            var market = new R7MarketSnapshot { MacroEvent = rush ? R7MacroEvent.HolidayRush : R7MacroEvent.None };
+            double limit = PortTripR7Economy.GetSlaDeadlineSeconds(market);
+            AssertEq(rush ? 120.0 : 150.0, limit, "Delivery.Deadline");
+            foreach (double t in new[] { 108.0, 113.3, limit, limit + 0.0004, limit + 0.001 })
+                AssertEq(t >= limit + 0.001, PortTripR7Economy.IsDeliveryLate(t, limit), $"Delivery.{limit}.{t}");
+        }
     }
 
     static void TestDrivingDeadlineBoundary()
@@ -539,8 +552,8 @@ internal static class Program
         // Q13 & Q14: Zero assist fee -> identical NetProfit for manual vs assisted given identical decisions & time!
         var m = PortTripR7Economy.CreateMarket(R7DemoPreset.FtaZeroTariff, 42);
         var c = new R7ContractTerms { Grade = R7Grade.Standard, PriceUsd = 420000, Incoterm = R7Incoterm.DDP, PayTerm = R7PayTerm.LC30 };
-        var erpManual = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 60.0, 95.0, usedAutoDrive: false);
-        var erpAssist = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 60.0, 95.0, usedAutoDrive: true);
+        var erpManual = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 60.0, R7Constants.BaseSlaSeconds, usedAutoDrive: false);
+        var erpAssist = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 60.0, R7Constants.BaseSlaSeconds, usedAutoDrive: true);
         AssertEq(erpManual.NetProfit, erpAssist.NetProfit, "Assist.ZeroFeeSameNetProfit");
         AssertTrue(!erpManual.UsedAutoDrive && erpAssist.UsedAutoDrive, "Assist.BadgeRecorded");
 
