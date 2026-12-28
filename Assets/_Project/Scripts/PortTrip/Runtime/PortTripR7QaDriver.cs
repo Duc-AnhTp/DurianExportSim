@@ -238,14 +238,14 @@ namespace Game.PortTrip.Runtime
             float d1Start = (float)app.SlaElapsedSeconds;
             yield return DriveWithRealAutoDrive(app, () => app.IsBankOpen, 1, "AD_D1_ToBank_x1");
             Assert(app.IsBankOpen, "Drive1.BankAutoOpenedOnStop");
-            yield return Capture("10_r7_bank_en_1280x720.png");
+            yield return CaptureIf(app.IsBankOpen, "10_r7_bank_en_1280x720.png");
             GameObject.Find("BtnBankBuf")?.GetComponent<Button>()?.onClick.Invoke();
             GameObject.Find("BtnDeepFreeze")?.GetComponent<Button>()?.onClick.Invoke();
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(4);
             if (app.IsNextStopOpen)
             {
-                yield return Capture("after-autodrive-next-stop-en.png");
+                yield return CaptureIf(app.IsNextStopOpen, "after-autodrive-next-stop-en.png");
                 app.ConfirmContinueNextLeg();
                 yield return WaitFrames(3);
             }
@@ -253,7 +253,7 @@ namespace Game.PortTrip.Runtime
 
             yield return DriveWithRealAutoDrive(app, () => app.IsAgroOpen, 1, "AD_D1_ToAgroA_x1");
             Assert(app.IsAgroOpen, "Drive1.AgroAAutoOpened");
-            yield return Capture("11_r7_agro_ready_en_1280x720.png");
+            yield return CaptureIf(app.IsAgroOpen, "11_r7_agro_ready_en_1280x720.png");
             GameObject.Find("BtnAgroBuy")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(4);
             if (app.IsNextStopOpen)
@@ -268,7 +268,7 @@ namespace Game.PortTrip.Runtime
 
             yield return DriveWithRealAutoDrive(app, () => app.IsPackOpen, 1, "AD_D1_ToPack_x1");
             Assert(app.IsPackOpen, "Drive1.PackAutoOpened");
-            yield return Capture("12_r7_pack_en_1280x720.png");
+            yield return CaptureIf(app.IsPackOpen, "12_r7_pack_en_1280x720.png");
             GameObject.Find("BtnPackDone")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(4);
             if (app.IsNextStopOpen)
@@ -278,16 +278,16 @@ namespace Game.PortTrip.Runtime
             }
             app.Truck.SkipCargoAnimation();
             yield return WaitFrames(5);
-            yield return Capture("after-autodrive-sealed-driving.png");
+            yield return CaptureIf(app.Stage == R7Stage.DriveToCustoms, "after-autodrive-sealed-driving.png");
             Assert(app.PackingDone && app.Stage == R7Stage.DriveToCustoms, "Drive1.PackDone");
 
             yield return DriveWithRealAutoDrive(app, () => app.IsCustomsOpen, 1, "AD_D1_ToCustoms_x1");
             Assert(app.IsCustomsOpen, "Drive1.CustomsAutoOpened");
-            yield return Capture("13_r7_customs_co_en_1280x720.png");
+            yield return CaptureIf(app.IsCustomsOpen, "13_r7_customs_co_en_1280x720.png");
             GameObject.Find("BtnFileCO")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(4);
             Assert(app.IsEventOpen, "Drive1.RedChannelEventTriggered");
-            yield return Capture("14_r7_event_red_en_1280x720.png");
+            yield return CaptureIf(app.IsEventOpen, "14_r7_event_red_en_1280x720.png");
             GameObject.Find("BtnEvOpt2")?.GetComponent<Button>()?.onClick.Invoke(); // Overtime $5.5k (+2s)
             yield return WaitFrames(4);
             if (app.IsNextStopOpen)
@@ -302,7 +302,7 @@ namespace Game.PortTrip.Runtime
             if (app.IsDeliverBannerOpen)
             {
                 yield return WaitFrames(8);
-                yield return Capture("15_r7_seaport_a_panorama_1280x720.png");
+                yield return CaptureIf(app.IsDeliverBannerOpen, "15_r7_seaport_a_panorama_1280x720.png");
                 app.FinishDeliveryToSummary();
             }
             yield return WaitFrames(4);
@@ -310,10 +310,10 @@ namespace Game.PortTrip.Runtime
             Assert(app.LastErp != null && app.LastErp.UsedAutoDrive, "Drive1.StickyAssistBadgePreserved");
             Assert(app.LastErp != null && app.LastErp.UsedCoFta && app.LastErp.MfnTariffCost == 0, "Drive1.ZeroTariffVerified");
             if (app.LastErp != null) AssertErpExactSum(app.LastErp, "Drive1.ErpMathExact");
-            yield return Capture("16_r7_erp_co0_en_1280x720.png");
+            yield return CaptureIf(app.IsSummaryOpen, "16_r7_erp_co0_en_1280x720.png");
             app.SetLanguage(LangCode.ZH);
             yield return WaitFrames(3);
-            yield return Capture("17_r7_erp_co0_zh_1280x720.png");
+            yield return CaptureIf(app.IsSummaryOpen, "17_r7_erp_co0_zh_1280x720.png");
 
             // 4. Full AutoDrive #2 at ×2 — MFN 12% + OVERDRAFT + AGRO SHORTFALL + REEFER TEMP SPIKE (Land Port B, ZERO TELEPORT!)
             app.SelectPreset(R7DemoPreset.MfnRedChannelStorm);
@@ -333,7 +333,7 @@ namespace Game.PortTrip.Runtime
             yield return WaitFrames(3);
             if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
             yield return DriveWithRealAutoDrive(app, () => app.IsAgroOpen, 2, "AD_D2_ToAgroA_x2");
-            yield return Capture("18_r7_agro_shortfall_zh_1280x720.png");
+            yield return CaptureIf(app.IsAgroOpen, "18_r7_agro_shortfall_zh_1280x720.png");
             GameObject.Find("BtnAgroBuy")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(3);
             if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
@@ -360,17 +360,17 @@ namespace Game.PortTrip.Runtime
             if (app.IsDeliverBannerOpen)
             {
                 yield return WaitFrames(8);
-                yield return Capture("19_r7_landport_b_panorama_1280x720.png");
+                yield return CaptureIf(app.IsDeliverBannerOpen, "19_r7_landport_b_panorama_1280x720.png");
                 app.FinishDeliveryToSummary();
             }
             yield return WaitFrames(4);
             Assert(app.IsSummaryOpen, "Drive2.SummaryOpened");
             Assert(app.LastErp != null && app.LastErp.MfnTariffCost > 0 && app.LastErp.OverdraftPrincipal > 0 && app.LastErp.QualityClaimDeduction > 0, "Drive2.MfnOverdraftClaimAllApplied");
             if (app.LastErp != null) AssertErpExactSum(app.LastErp, "Drive2.ErpMathExact");
-            yield return Capture("20_r7_erp_mfn_od_zh_1280x720.png");
+            yield return CaptureIf(app.IsSummaryOpen, "20_r7_erp_mfn_od_zh_1280x720.png");
             app.SetLanguage(LangCode.EN);
             yield return WaitFrames(3);
-            yield return Capture("21_r7_erp_mfn_od_en_1280x720.png");
+            yield return CaptureIf(app.IsSummaryOpen, "21_r7_erp_mfn_od_en_1280x720.png");
 
             // Check History JSON contains ZERO PII (no student name/ID!)
             string histPath = PortTripR7HistoryService.FilePath;
@@ -567,23 +567,43 @@ namespace Game.PortTrip.Runtime
             app.SetAutoDriveTimeScale(timeScale);
             float simStart = (float)app.SlaElapsedSeconds;
             float wall = 0f;
-            float maxSim = 65f;
-            float maxWall = timeScale >= 2 ? 42f : 72f;
+            float maxSim = 48f;
+            float maxWall = timeScale >= 2 ? 32f : 56f;
             float minSpeed = 99f;
             bool opened = false;
             float redWait = app.AutoDrive.SignalWaitAccumSeconds;
+            float nextTrace = 0f;
+            Action<string> hitHandler = name =>
+            {
+                string hm = $"AD_HIT: {legName} hit={name} t={(float)app.SlaElapsedSeconds - simStart:F1}s pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}";
+                _logs.Add(hm);
+                Debug.Log(hm);
+            };
+            app.Truck.OnPhysicalCollision += hitHandler;
             while (wall < maxWall && (float)app.SlaElapsedSeconds - simStart < maxSim)
             {
                 if (targetOpen()) { opened = true; break; }
                 if (app.IsBlockedOpen) break;
                 wall += Time.unscaledDeltaTime;
+                float ls = (float)app.SlaElapsedSeconds - simStart;
+                if (ls >= nextTrace)
+                {
+                    nextTrace = ls + 2.0f;
+                    string tm = $"AD_TRACE: {legName} t={ls:F1}s pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1} spd={app.Truck.ForwardSpeed:F1} st={app.AutoDrive.Status} thr={app.Truck.OverrideThrottle:F2} str={app.Truck.OverrideSteer:F2} brk={app.Truck.OverrideBrake}";
+                    _logs.Add(tm);
+                    Debug.Log(tm);
+                }
                 if (app.AutoDrive.Status == AutoDriveStatus.ApproachBay && app.Truck.CurrentSpeed < minSpeed)
                     minSpeed = app.Truck.CurrentSpeed;
                 yield return null;
             }
+            app.Truck.OnPhysicalCollision -= hitHandler;
             float legSim = (float)app.SlaElapsedSeconds - simStart;
             float legRed = app.AutoDrive.SignalWaitAccumSeconds - redWait;
-            _logs.Add($"METRIC: {legName} arrived={opened} sim={legSim:F1}s wall={wall:F1}s redWait={legRed:F1}s scale=x{timeScale} pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) psi={app.Truck.ArticulationAngleDeg:F1}");
+            string mLine = $"METRIC: {legName} arrived={opened} sim={legSim:F1}s wall={wall:F1}s redWait={legRed:F1}s scale=x{timeScale} pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}";
+            _logs.Add(mLine);
+            Debug.Log(mLine);
+            File.WriteAllLines(Path.Combine(_outDir, "r7qa_report.txt"), _logs, Encoding.UTF8);
             Assert(opened, legName + ".ArrivedContinuous");
         }
 
@@ -657,6 +677,17 @@ namespace Game.PortTrip.Runtime
             foreach (var t in FindObjectsOfType<TextMeshProUGUI>(false))
                 if (t.gameObject.activeInHierarchy && t.text != null && t.text.Contains(needle)) c++;
             return c;
+        }
+
+        IEnumerator CaptureIf(bool expectedScreen, string file)
+        {
+            if (!expectedScreen)
+            {
+                _logs.Add("SHOT_SKIPPED_WRONG_SCREEN: " + file);
+                Debug.LogWarning("R7QA_SHOT_SKIPPED_WRONG_SCREEN: " + file);
+                yield break;
+            }
+            yield return Capture(file);
         }
 
         IEnumerator Capture(string file)

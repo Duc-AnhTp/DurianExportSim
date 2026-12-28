@@ -290,6 +290,8 @@ namespace Game.PortTrip.Runtime
             float tWid = PhysicsParams.TrailerWidthMeters;
             _trailerCol.center = new Vector3(0f, 2.05f, 0f);
             _trailerCol.size = new Vector3(tWid, 2.55f, tLen);
+            // Fifth-wheel kingpin overlap between tractor cab & 20ft trailer must NEVER trigger PhysX depenetration!
+            Physics.IgnoreCollision(col, _trailerCol, true);
 
             // Ground shadow under 20ft trailer
             var trShadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
