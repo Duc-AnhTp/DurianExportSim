@@ -1,0 +1,20 @@
+{
+    "name": "Game.PortTrip.Runtime",
+    "rootNamespace": "Game.PortTrip.Runtime",
+    "references": [
+        "Game.PortTrip.Core",
+        "Unity.InputSystem",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "PrimeTween.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

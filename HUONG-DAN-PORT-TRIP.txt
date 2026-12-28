@@ -1,0 +1,43 @@
+================================================================
+MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe)
+黄金季跨境 · 港口货运（离线 Windows x64 版）
+================================================================
+
+1. KHỞI CHẠY / 启动方式
+- Giải nén toàn bộ thư mục ZIP ra ổ đĩa (không chạy trực tiếp trong file nén).
+- Nhấp đúp `MuaVang.exe` (hoàn toàn ngoại tuyến, không cần mạng, không cần cài thêm phần mềm).
+- Mặc định ngôn ngữ: Tiếng Trung giản thể (中文). Bấm nút `VI` ở góc trên bên phải để chuyển sang Tiếng Việt bất kỳ lúc nào.
+- 将整个压缩包解压到文件夹后，双击运行 `MuaVang.exe`（完全离线，无需联网或安装其他软件）。
+- 默认界面为简体中文，点击右上角 `VI` 可随时切换为越南语。
+
+2. LUẬT CHƠI & SỐ LIỆU KINH TẾ / 规则与数据（单位：百万越南盾 / triệu VND）
+- Vốn lô hàng (货批成本): 900
+- Hợp đồng A (合同 A · 赊销账期): Giá bán 1015, thu tiền ở Ngày 30 hoặc trễ Ngày 60; phí vốn 10 cho mỗi 30 ngày chờ (Ngày 30 = 10, Ngày 60 = 20).
+  · Lái xe đúng hạn (准时送达): tiền mặt Ngày 0 = −900 (khoản phải thu 1015), lãi cuối = 105 (thu Ngày 30) hoặc 95 (thu Ngày 60).
+- Hợp đồng B (合同 B · 现金即付): Giá bán 1000, nhận tiền ngay Ngày 0; phí vốn = 0.
+  · Lái xe đúng hạn (准时送达): tiền mặt Ngày 0 = +100, lãi cuối = 100.
+- Hạn lái xe (限时): 90 giây. Quá hạn phạt 5 đúng MỘT lần (đúng sát 90.0s không phạt):
+  · Lãi cuối khi trễ xe → A(30)=100, A(60)=90, B=95.
+- Va chạm vật lý 3D (碰撞): có nảy/mất tốc độ và mất thời gian (chống tính lặp khi tì tường); KHÔNG phạt tiền thêm do va chạm.
+- Lộ trình (路线): ① Kho nhận hàng (仓库装货) → ② Kiểm dịch (检疫盖章) → ③ Cảng giao (港口交付). Không được bỏ qua trạm.
+
+3. ĐIỀU KHIỂN / 操作说明
+- Bàn phím (键盘):
+  · W / ↑ : Tiến / 加油
+  · S / ↓ : Lùi / 倒车
+  · A / D hoặc ← / → : Rẽ trái / phải / 转向
+  · Space : Phanh / 刹车
+  · R : Thoát kẹt về giữa làn gần nhất / 脱困回车道
+  · Esc : Tạm dừng (đồng hồ đóng băng, không cộng trễ) / 暂停（计时冻结）
+  · Enter / Tab : Điều hướng nút / 确认与切换
+- Cảm ứng đa điểm Windows (多点触控):
+  · Bấm nút lớn ở hai góc dưới màn hình (`◀`/`▶`, `LÙI`/`GA`).
+  · Có thể ẩn/hiện qua nút `Cảm ứng` / `触控` trên thanh trên cùng.
+
+4. LƯU KẾT QUẢ ẨN DANH / 匿名历史记录
+- Kết quả chỉ lưu cục bộ trên máy tại `%USERPROFILE%\AppData\LocalLow\DefaultCompany\MuaVang\PortTripHistory.json` (không chứa tên thật, email hay địa chỉ IP).
+- Mở lại game và bấm `Lịch sử` / `历史回放` để xem lại bảng so sánh các chuyến trước.
+
+5. GIẤY PHÉP / 开源许可
+- Xem `OFL.txt`, `NOTO-CJK-LICENSE.txt` (font Noto Sans SC), `KENNEY-CC0-LICENSE.txt` (âm thanh Kenney CC0).
+- Không đóng gói font hệ thống Microsoft Windows vào gói phát hành; trò chơi sử dụng font sẵn có trên Windows của người dùng làm font bổ sung cho ký tự CJK/Tiếng Việt.

@@ -1,0 +1,157 @@
+using System.Collections.Generic;
+
+namespace Game.PortTrip.Core
+{
+    /// <summary>
+    /// Chuỗi song ngữ ZH (mặc định) / VI tách riêng cho màn Chuyến hàng qua cảng
+    /// (không chạm Resources/loc.txt của bản 12 tháng).
+    /// </summary>
+    public static class PortTripLoc
+    {
+        public static LangCode Current { get; set; } = LangCode.ZH;
+
+        static readonly Dictionary<string, (string zh, string vi)> Map = new Dictionary<string, (string, string)>
+        {
+            // Chung
+            ["title"] = ("黄金季跨境 · 港口货运", "Mùa Vàng Xuyên Biên Giới · Chuyến hàng qua cảng"),
+            ["subtitle"] = ("单趟越南→中国榴莲出口合同对比与实景驾驶", "Một chuyến xuất khẩu sầu riêng VN → TQ: Chọn hợp đồng & lái xe thật"),
+            ["unit_note"] = ("单位：百万越南盾 | 货批成本：900 | 资金费：10 / 每等待30天 | 超时罚款：5（仅扣一次）", "Đơn vị: triệu VND | Vốn lô: 900 | Phí vốn: 10 / mỗi 30 ngày chờ | Phạt trễ xe: 5 (đúng 1 lần)"),
+            ["btn_zh"] = ("中文", "中文"),
+            ["btn_vi"] = ("VI", "VI"),
+            ["btn_exit"] = ("退出游戏", "Thoát game"),
+            ["btn_history"] = ("历史回放", "Lịch sử"),
+            ["btn_mute"] = ("静音", "Tắt tiếng"),
+            ["btn_unmute"] = ("声音", "Âm thanh"),
+            ["btn_cancel"] = ("取消", "Hủy"),
+            ["btn_confirm"] = ("确认", "Xác nhận"),
+            ["btn_back"] = ("返回", "Quay lại"),
+            ["btn_close"] = ("关闭", "Đóng"),
+
+            // Màn chọn hợp đồng (Start)
+            ["scenario_label"] = ("演示回款情景（可复现合同A准时/逾期）：", "Kịch bản thanh toán A (dễ tái hiện khi demo):"),
+            ["scenario_d30"] = ("按时回款 · 第30天", "Đúng hạn · Ngày 30"),
+            ["scenario_d60"] = ("逾期回款 · 第60天", "Trễ hạn · Ngày 60"),
+            ["contract_a_title"] = ("合同 A · 赊销账期", "Hợp đồng A · Trả chậm"),
+            ["contract_b_title"] = ("合同 B · 现金即付", "Hợp đồng B · Nhận ngay"),
+            ["contract_a_badge"] = ("售价更高 · 等待回款", "Giá cao · Chờ thu"),
+            ["contract_b_badge"] = ("现金安全 · 零资金费", "Tiền ngay · 0 phí vốn"),
+            ["row_price"] = ("售价", "Giá bán"),
+            ["row_term"] = ("回款期", "Kỳ hạn thu"),
+            ["row_cost"] = ("货批成本", "Vốn lô"),
+            ["row_cash_day0"] = ("交付当日净现金", "Tiền ròng tại giao (Ngày 0)"),
+            ["row_cap_fee"] = ("资金占用费", "Phí vốn"),
+            ["row_est_profit"] = ("按时驾车最终利润", "Lãi cuối (lái đúng giờ)"),
+            ["row_history"] = ("历史回款记录", "Lịch sử thanh toán"),
+            ["history_disclaimer"] = ("仅供参考，不决定本次结果", "Chỉ tham khảo, không quyết định lần này"),
+            ["term_a_d30"] = ("第30天（延期则第60天）", "Ngày 30 (nếu trễ: ngày 60)"),
+            ["term_a_d60"] = ("第60天（本演示已设延期）", "Ngày 60 (demo đang đặt trễ)"),
+            ["term_b_d0"] = ("交付当日（第0天）", "Ngay khi giao (Ngày 0)"),
+            ["cap_a_rule"] = ("10 / 30天（30天=10，60天=20）", "10 / 30 ngày (30n=10, 60n=20)"),
+            ["cap_b_rule"] = ("0（无需等待回款）", "0 (không phải chờ tiền)"),
+            ["hist_a_val"] = ("7/10 准时 · 3/10 延迟", "7/10 đúng hạn · 3/10 trễ"),
+            ["hist_b_val"] = ("10/10 当场结清", "10/10 thanh toán ngay"),
+            ["btn_sign_a"] = ("签约合同 A 并出发", "Ký Hợp đồng A & Xuất phát"),
+            ["btn_sign_b"] = ("签约合同 B 并出发", "Ký Hợp đồng B & Xuất phát"),
+            ["controls_hint"] = ("键盘：WASD / 方向键驾驶 · Space刹车 · R脱困 · Esc暂停 | 支持Windows多点触控按钮", "Bàn phím: WASD / Mũi tên · Space phanh · R thoát kẹt · Esc tạm dừng | Hỗ trợ cảm ứng đa điểm Windows"),
+            ["route_preview"] = ("路线：① 仓库装货  →  ② 检疫盖章  →  ③ 港口交付（限时90秒）", "Lộ trình: ① Kho nhận hàng  →  ② Kiểm dịch  →  ③ Cảng giao (hạn 90 giây)"),
+
+            // HUD lái xe
+            ["hud_contract_a"] = ("合同 A", "Hợp đồng A"),
+            ["hud_contract_b"] = ("合同 B", "Hợp đồng B"),
+            ["hud_deadline"] = ("限时", "Hạn"),
+            ["hud_elapsed"] = ("已用", "Đã chạy"),
+            ["hud_remaining"] = ("剩余", "Còn lại"),
+            ["hud_late"] = ("已超时 -5", "Quá hạn -5"),
+            ["hud_next"] = ("下一步", "Bước tiếp"),
+            ["step_warehouse"] = ("① 前往仓库装货", "① Vào Kho nhận hàng"),
+            ["step_quarantine"] = ("② 前往检疫站", "② Qua Kiểm dịch"),
+            ["step_port"] = ("③ 前往港口交付", "③ Ra Cảng giao hàng"),
+            ["hud_collisions"] = ("碰撞", "Va chạm"),
+            ["hud_speed"] = ("车速", "Tốc độ"),
+            ["btn_pause"] = ("暂停", "Tạm dừng"),
+            ["btn_restart"] = ("重开", "Chơi lại"),
+            ["btn_unstuck"] = ("脱困", "Thoát kẹt"),
+            ["btn_touch"] = ("触控", "Cảm ứng"),
+
+            // Biển chỉ dẫn 3D (ngắn gọn, dễ đọc từ camera)
+            ["sign_gate"] = ("口岸入口 GATE", "CỔNG CẢNG"),
+            ["sign_warehouse"] = ("1 仓库 KHO", "1 KHO HÀNG"),
+            ["sign_quarantine"] = ("2 检疫 KD", "2 KIỂM DỊCH"),
+            ["sign_port"] = ("3 港口 CẢNG", "3 CẢNG GIAO"),
+
+            // Nút cảm ứng
+            ["touch_left"] = ("左", "TRÁI"),
+            ["touch_right"] = ("右", "PHẢI"),
+            ["touch_gas"] = ("油门", "GA"),
+            ["touch_rev"] = ("倒车", "LÙI"),
+
+            // Thông báo Toast khi lái
+            ["toast_loaded"] = ("已装满黄金榴莲！请前往②检疫站。", "Đã chất đầy sầu riêng! Tiếp theo: ② Kiểm dịch."),
+            ["toast_sealed"] = ("检疫通过已封签！请前往③港口交付。", "Đã kiểm dịch & niêm phong! Tiếp theo: ③ Cảng giao."),
+            ["toast_delivered"] = ("货物交付成功！正在生成对比结算…", "Giao hàng thành công! Đang mở bảng so sánh…"),
+            ["toast_need_warehouse"] = ("请先到①仓库装货，不可跳过站点！", "Cần vào ① Kho nhận hàng trước, không được bỏ qua trạm!"),
+            ["toast_need_quarantine"] = ("请先到②检疫站盖章，再进港口交付！", "Cần qua ② Kiểm dịch trước khi ra Cảng giao!"),
+            ["toast_collision"] = ("碰撞！损失 {0} 秒（不额外扣钱）", "Va chạm! Mất {0} giây (không phạt tiền thêm)"),
+            ["toast_unstuck"] = ("已将货车移回最近车道中心。", "Đã đưa xe về giữa làn đường gần nhất."),
+
+            // Pause & Confirm
+            ["pause_title"] = ("已暂停（计时冻结，不累加超时）", "Đang tạm dừng (đồng hồ đứng yên, không cộng trễ)"),
+            ["btn_resume"] = ("继续驾驶", "Tiếp tục lái"),
+            ["btn_restart_now"] = ("立即重开本趟", "Chơi lại ngay"),
+            ["btn_to_select"] = ("返回选合同", "Đổi hợp đồng"),
+            ["confirm_leave_title"] = ("确定放弃本趟并返回选合同？", "Bỏ chuyến đang lái và quay về chọn hợp đồng?"),
+            ["confirm_quit_title"] = ("确定退出游戏（MuaVang.exe）？", "Thoát hẳn trò chơi (MuaVang.exe)?"),
+            ["confirm_clear_history"] = ("确定清空本机匿名历史记录？", "Xóa toàn bộ lịch sử ẩn danh trên máy này?"),
+
+            // Tổng kết / So sánh
+            ["sum_title"] = ("同趟对比结算 · 合同 A vs 合同 B", "Tổng kết cùng chuyến · Hợp đồng A và B"),
+            ["sum_session"] = ("匿名编号：{0}  |  已安全保存至本机", "Mã phiên ẩn danh: {0}  |  Đã lưu an toàn trên máy"),
+            ["sum_actual_badge"] = ("实际选择", "Lựa chọn thật"),
+            ["sum_hyp_badge"] = ("假设对比", "Giả định so sánh"),
+            ["sum_score_label"] = ("本趟得分（已签合同扣费后净利）", "Điểm chuyến (lãi sau phí của hợp đồng đã ký)"),
+            ["sum_drive_ok"] = ("准时送达（{0:0.0}s / {1:0}s） · 超时罚款：0", "Đúng hạn ({0:0.0}s / {1:0}s) · Phạt trễ xe: 0"),
+            ["sum_drive_late"] = ("超时送达（{0:0.0}s / {1:0}s） · 超时罚款：−5（仅扣一次）", "Quá hạn ({0:0.0}s / {1:0}s) · Phạt trễ xe: −5 (đúng 1 lần)"),
+            ["sum_col_metric"] = ("项目（百万越南盾）", "Khoản mục (triệu VND)"),
+            ["sum_col_a30"] = ("合同 A · 30天", "HĐ A · 30 ngày"),
+            ["sum_col_a60"] = ("合同 A · 60天", "HĐ A · 60 ngày"),
+            ["sum_col_b"] = ("合同 B · 即付", "HĐ B · Ngay"),
+            ["sum_m_price"] = ("售价", "Giá bán"),
+            ["sum_m_cost"] = ("货批成本", "Vốn lô"),
+            ["sum_m_cash0"] = ("交付净现金（第0天）", "Tiền mặt tại giao (Ngày 0)"),
+            ["sum_m_rec0"] = ("交付应收款（第0天）", "Khoản phải thu (Ngày 0)"),
+            ["sum_m_cap"] = ("资金占用费（回款日扣）", "Phí vốn (trừ ngày thu)"),
+            ["sum_m_late"] = ("驾车超时罚款（第0天扣）", "Phạt trễ xe (trừ Ngày 0)"),
+            ["sum_m_profit"] = ("最终净利润", "Lãi cuối sau phí"),
+            ["sum_chart_title"] = ("第0 / 30 / 60天累计净现金曲线（百万越南盾）", "Dòng tiền mặt ròng lũy kế Ngày 0 / 30 / 60 (triệu VND)"),
+            ["sum_reason_title"] = ("为什么排序会反转？", "Vì sao thứ tự đảo chiều?"),
+            ["sum_reason_d30"] = ("• 准时第30天回款：A仅付1期资金费(10) → A 105 > B 100（若驾车超时各−5 → 100 > 95）。\n• 若延迟到第60天回款：A多付1期资金费(共20) → B 100 > A 95（若驾车超时 → 95 > 90），排名反转！\n• 区别：驾车超时罚款(5)只因驾驶逾期在第0天扣一次；资金费(10/30天)因等待回款在回款日扣；碰撞不额外扣钱。",
+                                  "• Nếu A thu đúng Ngày 30: chỉ chịu 1 kỳ phí vốn (10) → A 105 > B 100 (trễ xe cùng −5 → 100 > 95).\n• Nếu A thu trễ Ngày 60: chịu 2 kỳ phí vốn (20) → B 100 > A 95 (trễ xe → 95 > 90), thứ tự đảo ngược!\n• Phân biệt: Phạt trễ xe (5) chỉ do lái quá hạn, trừ 1 lần ở Ngày 0; Phí vốn (10/30 ngày) do chờ thu tiền, trừ ở ngày thu; Va chạm không phạt tiền thêm."),
+            ["sum_accounting_note"] = ("会计口径：第0天付货批900（及驾车超时罚款5）。合同B当日收1000现金；合同A记应收1015并在第30/60天收款时扣资金费。",
+                                       "Thời điểm hạch toán: Ngày 0 chi vốn lô 900 (+ phạt trễ xe 5 nếu quá hạn). HĐ B nhận ngay 1000 tiền mặt; HĐ A ghi phải thu 1015 và trừ phí vốn vào ngày thu (30 hoặc 60)."),
+            ["sum_collision_stat"] = ("驾驶统计：碰撞 {0} 次（损失 {1:0.0}s，罚款 0） · 误入站点 {2} 次", "Thống kê lái: Va chạm {0} lần (mất {1:0.0}s, phạt tiền 0) · Sai trạm {2} lần"),
+            ["btn_drive_again"] = ("再跑一趟", "Chạy lại chuyến"),
+            ["btn_change_contract"] = ("重选合同", "Chọn lại hợp đồng"),
+
+            // Lịch sử / Replay
+            ["hist_title"] = ("本机匿名历史记录（关闭重开仍保留）", "Lịch sử kết quả ẩn danh (giữ lại sau khi mở lại game)"),
+            ["hist_empty"] = ("暂无记录。完成一趟港口运输后将自动保存于本机。", "Chưa có chuyến nào. Hoàn thành một chuyến để lưu tự động trên máy."),
+            ["hist_clear"] = ("清空记录", "Xóa lịch sử"),
+            ["hist_row"] = ("{0}  |  合同{1} · {2}  |  {3}  |  {4:0.0}s  |  利润 {5}", "{0}  |  HĐ {1} · {2}  |  {3}  |  {4:0.0}s  |  Lãi {5}"),
+            ["hist_late"] = ("超时−5", "Trễ −5"),
+            ["hist_ontime"] = ("准时", "Đúng hạn"),
+            ["hist_btn_view"] = ("查看对比", "Xem lại"),
+        };
+
+        public static string T(string key)
+        {
+            if (Map.TryGetValue(key, out var pair))
+                return Current == LangCode.VI ? pair.vi : pair.zh;
+            return key;
+        }
+
+        public static string F(string key, params object[] args)
+        {
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, T(key), args);
+        }
+    }
+}

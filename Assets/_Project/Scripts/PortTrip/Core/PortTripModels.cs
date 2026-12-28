@@ -1,0 +1,158 @@
+using System;
+
+namespace Game.PortTrip.Core
+{
+    public enum ContractId
+    {
+        A = 0, // Trả chậm: giá 1015, thu ngày 30 hoặc trễ ngày 60, phí vốn 10/30 ngày
+        B = 1  // Nhận ngay: giá 1000, thu ngày 0, phí vốn 0
+    }
+
+    public enum PaymentScenario
+    {
+        OnTimeDay30 = 0, // Hợp đồng A thanh toán đúng hạn ngày 30
+        LateDay60 = 1    // Hợp đồng A thanh toán trễ hạn ngày 60
+    }
+
+    public enum CheckpointId
+    {
+        None = 0,
+        Warehouse = 1,   // Kho nhận hàng
+        Quarantine = 2,  // Kiểm dịch
+        Port = 3         // Cảng giao
+    }
+
+    public enum CargoStage
+    {
+        Empty = 0,
+        LoadedDurian = 1,
+        QuarantineSealed = 2,
+        Delivered = 3
+    }
+
+    public enum TripPhase
+    {
+        ContractSelect = 0,
+        Driving = 1,
+        Paused = 2,
+        Completed = 3
+    }
+
+    public enum LangCode
+    {
+        ZH = 0, // Mặc định: Giản thể Trung Quốc
+        VI = 1  // Tiếng Việt
+    }
+
+    public static class PortTripConstants
+    {
+        // Đơn vị: triệu VND
+        public const int LotCost = 900;
+        public const int ContractAPrice = 1015;
+        public const int ContractBPrice = 1000;
+        public const int CapitalFeePer30Days = 10;
+        public const int DrivingLatePenalty = 5;
+
+        // Thời gian chuyến demo (giây)
+        public const double DeadlineSeconds = 90.0;
+        public const double CollisionCooldownSeconds = 1.2;
+        public const double CollisionTimePenaltySeconds = 2.0;
+        public const int MaxHistoryRecords = 50;
+
+        // Thông tin lịch sử thanh toán CHỈ ĐỂ THAM KHẢO (không quyết định kết quả lần này)
+        public const string ContractAHistoryOnTimeRate = "7/10";
+        public const string ContractBHistoryOnTimeRate = "10/10";
+    }
+
+    [Serializable]
+    public struct CashSnapshot
+    {
+        public int Day;            // 0, 30, hoặc 60
+        public int CashIn;         // Tiền thực thu trong mốc này
+        public int CashOut;        // Chi phí thực chi (vốn lô + phạt xe ở ngày 0, phí vốn ở ngày thu)
+        public int Receivable;     // Khoản phải thu còn treo cuối mốc
+        public int AccruedCapFee;  // Phí vốn lũy kế đã phát sinh tới mốc này
+        public int CumulativeCash; // Tiền mặt ròng lũy kế (có thể âm khi chờ thu A)
+
+        public CashSnapshot(int day, int cashIn, int cashOut, int receivable, int accruedCapFee, int cumulativeCash)
+        {
+            Day = day;
+            CashIn = cashIn;
+            CashOut = cashOut;
+            Receivable = receivable;
+            AccruedCapFee = accruedCapFee;
+            CumulativeCash = cumulativeCash;
+        }
+    }
+
+    [Serializable]
+    public struct ContractOutcome
+    {
+        public ContractId Contract;
+        public PaymentScenario Scenario;      // Chỉ ý nghĩa với A; với B luôn lưu scenario chung của chuyến
+        public int PaymentDay;                // A: 30 hoặc 60; B: 0
+        public int SalePrice;                 // A: 1015; B: 1000
+        public int LotCost;                   // 900
+        public int CapitalFeeTotal;           // A30: 10; A60: 20; B: 0
+        public int DrivingLatePenalty;        // 0 nếu đúng/sát hạn; 5 nếu quá hạn
+        public int NetCashAtDelivery;         // Dòng tiền ròng tại giao (Ngày 0)
+        public int FinalProfit;               // Lãi cuối sau phí vốn và phạt trễ xe
+        public int ReceivableAtDelivery;      // A: 1015; B: 0
+        public CashSnapshot Day0;
+        public CashSnapshot Day30;
+        public CashSnapshot Day60;
+
+        public bool IsDrivingLate => DrivingLatePenalty > 0;
+        public int ProfitBeforeDrivingPenalty => SalePrice - LotCost - CapitalFeeTotal;
+    }
+
+    [Serializable]
+    public struct TripComparison
+    {
+        public ContractId ChosenContract;
+        public PaymentScenario ActiveScenario;
+        public bool DrivingLate;
+        public double ElapsedSeconds;
+        public double DeadlineSeconds;
+        public int CollisionCount;
+        public int WrongStationCount;
+        public double CollisionTimeLostSeconds;
+
+        public ContractOutcome A_Day30;
+        public ContractOutcome A_Day60;
+        public ContractOutcome B_Day0;
+
+        public ContractOutcome ActualOutcome => ChosenContract == ContractId.B
+            ? B_Day0
+            : (ActiveScenario == PaymentScenario.OnTimeDay30 ? A_Day30 : A_Day60);
+
+        public ContractOutcome AlternativeOutcome => ChosenContract == ContractId.B
+            ? (ActiveScenario == PaymentScenario.OnTimeDay30 ? A_Day30 : A_Day60)
+            : B_Day0;
+
+        public int Score => ActualOutcome.FinalProfit;
+        public bool RankingReversed => ActiveScenario == PaymentScenario.LateDay60;
+    }
+
+    [Serializable]
+    public sealed class TripSessionRecord
+    {
+        public string SessionCode = "";
+        public string SavedAtIso = "";
+        public string Contract = "A";           // "A" | "B"
+        public string PaymentScenario = "D30";  // "D30" | "D60"
+        public bool DrivingLate;
+        public double ElapsedSeconds;
+        public double DeadlineSeconds;
+        public int CollisionCount;
+        public int WrongStationCount;
+        public double CollisionTimeLostSeconds;
+        public int CashAtDelivery;
+        public int ReceivableAtDelivery;
+        public int CapitalFee;
+        public int DrivingLatePenalty;
+        public int FinalProfit;
+        public int Score;
+        public string Lang = "ZH";
+    }
+}
