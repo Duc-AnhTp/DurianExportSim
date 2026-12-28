@@ -8,13 +8,14 @@ namespace Game.PortTrip.Runtime
         {
             const int s = 128;
             var tex = new Texture2D(s, s, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
-            var baseCol = new Color(0.76f, 0.72f, 0.62f);
+            var baseCol = new Color(0.71f, 0.68f, 0.59f);
             for (int y = 0; y < s; y++)
             for (int x = 0; x < s; x++)
             {
                 bool seam = (x % 32 == 0) || (y % 32 == 0);
-                float grain = (((x * 73856093) ^ (y * 19349663)) & 15) / 15f * 0.035f - 0.017f;
-                float shade = seam ? -0.09f : grain;
+                float grain = (((x * 73856093) ^ (y * 19349663)) & 15) / 15f * 0.042f - 0.021f;
+                float wear = Mathf.Sin(x * 0.12f) * Mathf.Cos(y * 0.15f) * 0.015f;
+                float shade = seam ? -0.10f : (grain + wear);
                 tex.SetPixel(x, y, new Color(
                     Mathf.Clamp01(baseCol.r + shade),
                     Mathf.Clamp01(baseCol.g + shade),
@@ -31,11 +32,12 @@ namespace Game.PortTrip.Runtime
             for (int y = 0; y < s; y++)
             for (int x = 0; x < s; x++)
             {
-                float n = (((x * 2654435761u) ^ (y * 1597334677u)) & 31) / 31f * 0.045f - 0.022f;
-                float r = 0.25f + n;
-                float g = 0.28f + n;
-                float b = 0.30f + n;
-                // Subtle warm edge curb strip on V near 0 / 1
+                float n = (((x * 2654435761u) ^ (y * 1597334677u)) & 31) / 31f * 0.05f - 0.025f;
+                // Subtle tire wear tracks along lane centers
+                float tire = (Mathf.Abs(y - 38) < 10 || Mathf.Abs(y - 90) < 10) ? -0.025f : 0f;
+                float r = 0.24f + n + tire;
+                float g = 0.26f + n + tire;
+                float b = 0.28f + n + tire;
                 tex.SetPixel(x, y, new Color(Mathf.Clamp01(r), Mathf.Clamp01(g), Mathf.Clamp01(b)));
             }
             tex.Apply();
@@ -51,14 +53,14 @@ namespace Game.PortTrip.Runtime
             {
                 float u = x / (float)s * Mathf.PI * 2f;
                 float v = y / (float)s * Mathf.PI * 2f;
-                float w1 = Mathf.Sin(u * 2f + Mathf.Sin(v * 2f) * 0.8f);
-                float w2 = Mathf.Cos(v * 3f - u * 1f);
-                float crest = Mathf.Clamp01((w1 * 0.5f + w2 * 0.5f - 0.45f) * 1.8f);
-                Color deep = new Color(0.08f, 0.49f, 0.62f);
-                Color shallow = new Color(0.16f, 0.67f, 0.74f);
-                Color foam = new Color(0.84f, 0.96f, 0.98f);
-                Color c = Color.Lerp(deep, shallow, (w1 * 0.5f + 0.5f) * 0.7f);
-                c = Color.Lerp(c, foam, crest * 0.42f);
+                float w1 = Mathf.Sin(u * 2f + Mathf.Sin(v * 2f) * 0.7f);
+                float w2 = Mathf.Cos(v * 2f - u * 1f);
+                float crest = Mathf.Clamp01((w1 * 0.5f + w2 * 0.5f - 0.55f) * 1.4f);
+                Color deep = new Color(0.11f, 0.52f, 0.64f);
+                Color shallow = new Color(0.17f, 0.64f, 0.72f);
+                Color foam = new Color(0.76f, 0.91f, 0.94f);
+                Color c = Color.Lerp(deep, shallow, (w1 * 0.5f + 0.5f) * 0.55f);
+                c = Color.Lerp(c, foam, crest * 0.14f);
                 tex.SetPixel(x, y, c);
             }
             tex.Apply();

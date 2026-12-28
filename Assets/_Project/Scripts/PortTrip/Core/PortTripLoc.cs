@@ -60,8 +60,9 @@ namespace Game.PortTrip.Core
             ["day60_short"] = ("第60天逾期回款", "Thu trễ Ngày 60"),
             ["btn_sign_a"] = ("签约合同 A 并出发", "Ký Hợp đồng A & Xuất phát"),
             ["btn_sign_b"] = ("签约合同 B 并出发", "Ký Hợp đồng B & Xuất phát"),
-            ["controls_hint"] = ("键盘：WASD / 方向键驾驶 · Space刹车 · R脱困 · Esc暂停 | 支持Windows多点触控按钮", "Bàn phím: WASD / Mũi tên · Space phanh · R thoát kẹt · Esc tạm dừng | Hỗ trợ cảm ứng đa điểm Windows"),
-            ["route_preview"] = ("路线：① 仓库装货  →  ② 检疫盖章  →  ③ 港口交付（限时90秒）", "Lộ trình: ① Kho nhận hàng  →  ② Kiểm dịch  →  ③ Cảng giao (hạn 90 giây)"),
+            ["controls_hint"] = ("WASD/方向键 · Space刹车 · R脱困 · G加急 · Tab切换 · Enter确认 · Esc暂停 · F11全屏", "WASD/Mũi tên · Space phanh · R thoát kẹt · G gấp · Tab chuyển · Enter chọn · Esc dừng · F11 toàn màn"),
+            ["route_preview"] = ("路线：① 仓库装货  →  ② 检疫盖章  →  ③ 港口交付（常规90s / 加急45s）", "Lộ trình: ① Kho nhận hàng  →  ② Kiểm dịch  →  ③ Cảng giao (Thường 90s / Gấp 45s)"),
+            ["route_preview_rush"] = ("※ 加急45秒：卡片所示利润不含可选检疫优先通道费 2 百万（第0天扣除）", "※ Chuyến gấp 45s: lãi trên thẻ chưa gồm phí ưu tiên kiểm dịch tùy chọn 2 triệu (trừ N0)"),
 
             // HUD lái xe
             ["hud_contract_a"] = ("合同 A", "Hợp đồng A"),
@@ -148,11 +149,27 @@ namespace Game.PortTrip.Core
             ["hist_late"] = ("超时−5", "Trễ −5"),
             ["hist_ontime"] = ("准时", "Đúng hạn"),
             ["hist_btn_view"] = ("查看对比", "Xem lại"),
+            ["btn_fullscreen"] = ("全屏", "Toàn màn"),
+            ["btn_windowed"] = ("窗口", "Cửa sổ"),
+            ["trip_standard"] = ("常规 90s", "Thường 90s"),
+            ["trip_rush"] = ("加急 45s [G]", "Gấp 45s [G]"),
+            ["qchoice_title"] = ("加急检疫通道选择（计时已冻结）", "Chọn làn kiểm dịch Chuyến gấp (đồng hồ tạm dừng)"),
+            ["qchoice_info"] = ("剩余时间：{0:0.0}s / {1:0}s · 到港口预计约需 {2:0}s · 超时罚款仅扣一次：5 百万", "Còn: {0:0.0}s / {1:0}s · Tới cảng ước tính: ~{2:0}s · Phạt quá hạn 1 lần: 5 triệu"),
+            ["qchoice_reg_btn"] = ("[1] 普通通道 · 免费（排队 +12秒）", "[1] Làn thường · Miễn phí (+12s)"),
+            ["qchoice_pri_btn"] = ("[2] 优先通道 · 立即放行（−2 百万）", "[2] Làn ưu tiên · Qua ngay (−2 triệu)"),
+            ["qchoice_hint"] = ("按 1/2 或 ←/→+Enter 确认 · Esc 暂停 · 本选择仅扣一次", "Phím 1/2 hoặc ←/→+Enter chọn · Esc tạm dừng · Chỉ trừ 1 lần"),
+            ["toast_lane_reg"] = ("普通通道：模拟排队 +12秒，无额外费用！前往③港口。", "Làn thường: chờ +12s, phí 0! Tiến ra ③ Cảng giao."),
+            ["toast_lane_pri"] = ("优先通道：立即放行，扣 2 百万越南盾！前往③港口。", "Làn ưu tiên: qua ngay, phí 2 triệu! Tiến ra ③ Cảng giao."),
+            ["sum_m_express"] = ("加急检疫费（第0天）", "Phí ưu tiên KD (N0)"),
+            ["deliver_banner"] = ("交付成功！龙门吊正在卸货 · 按 Space/Enter 跳过", "Giao thành công! Cẩu đang bốc dỡ · Bấm Space/Enter bỏ qua"),
+            ["rush_tag_reg"] = ("加急·普通(+12s)", "Gấp·Thường(+12s)"),
+            ["rush_tag_pri"] = ("加急·优先(−2)", "Gấp·Ưu tiên(−2)"),
+            ["focus_lost_pause"] = ("窗口失去焦点，已安全暂停（不计时、不卡键）", "Cửa sổ mất tiêu điểm, đã tạm dừng an toàn (không kẹt phím)"),
 
             // Thông tin sinh viên (hiển thị duy nhất 1 lần mỗi màn Start & Tổng kết, KHÔNG ghi vào log/mã phiên)
-            ["student_name_line"] = ("学生：阮陈金银", "Sinh viên: 阮陈金银"),
+            ["student_name_line"] = ("学生：阮陈金银", "Nguyễn Trần Kim Ngân"),
             ["student_id_line"] = ("学号：24249004", "MSSV: 24249004"),
-            ["student_summary_line"] = ("学生：阮陈金银   |   学号：24249004", "Sinh viên: 阮陈金银   |   MSSV: 24249004"),
+            ["student_summary_line"] = ("学生：阮陈金银   |   学号：24249004", "Nguyễn Trần Kim Ngân   |   MSSV: 24249004"),
         };
 
         public static string T(string key)

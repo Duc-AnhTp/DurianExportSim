@@ -22,6 +22,11 @@ namespace Game.PortTrip.Core
         public ContractId ChosenContract { get; private set; } = ContractId.A;
         public PaymentMode Mode { get; private set; } = PaymentMode.UncertainPlay;
         public PaymentScenario Scenario { get; private set; } = PaymentScenario.OnTimeDay30;
+        public TripKind Kind { get; private set; } = TripKind.Standard;
+        public QuarantineLane SelectedLane { get; private set; } = QuarantineLane.None;
+        public double QuarantineWaitSeconds { get; private set; }
+        public int ExpressFee { get; private set; }
+        public bool RushLaneDecided { get; private set; }
         public bool ScenarioLocked { get; private set; }
         public CargoStage Cargo { get; private set; } = CargoStage.Empty;
         public CheckpointId NextCheckpoint { get; private set; } = CheckpointId.Warehouse;
@@ -48,29 +53,30 @@ namespace Game.PortTrip.Core
 
         public void StartTrip(ContractId contract, PaymentScenario scenario, double deadlineSeconds = PortTripConstants.DeadlineSeconds)
         {
-            StartTrip(contract, PaymentMode.DemoDay30, scenario, deadlineSeconds);
-            Mode = scenario == PaymentScenario.LateDay60 ? PaymentMode.DemoDay60 : PaymentMode.DemoDay30;
+            StartTrip(contract, scenario == PaymentScenario.LateDay60 ? PaymentMode.DemoDay60 : PaymentMode.DemoDay30, scenario, deadlineSeconds, TripKind.Standard);
         }
 
-        public void StartTrip(ContractId contract, PaymentMode mode, PaymentScenario resolvedScenario, double deadlineSeconds = PortTripConstants.DeadlineSeconds)
+        public void StartTrip(ContractId contract, PaymentMode mode, PaymentScenario resolvedScenario, double deadlineSeconds = PortTripConstants.DeadlineSeconds, TripKind kind = TripKind.Standard)
         {
             ResetToSelect();
             ChosenContract = contract;
             Mode = mode;
+            Kind = kind;
             Scenario = resolvedScenario;
             ScenarioLocked = true;
-            DeadlineSeconds = deadlineSeconds > 0 ? deadlineSeconds : PortTripConstants.DeadlineSeconds;
+            DeadlineSeconds = deadlineSeconds > 0 ? deadlineSeconds : (kind == TripKind.Rush ? PortTripConstants.RushDeadlineSeconds : PortTripConstants.DeadlineSeconds);
             Phase = TripPhase.Driving;
             Cargo = CargoStage.Empty;
             NextCheckpoint = CheckpointId.Warehouse;
         }
 
         /// <summary>
-        /// Chạy lại cùng chuyến: GIỮ NGUYÊN hợp đồng, chế độ và ngày thanh toán đã ấn định lúc ký!
+        /// Chạy lại cùng chuyến: GIỮ NGUYÊN hợp đồng, chế độ, loại chuyến và ngày thanh toán đã ấn định lúc ký;
+        /// đặt lại làn kiểm dịch, phí làn ưu tiên và thời gian chờ để chọn lại từ đầu!
         /// </summary>
         public void RestartCurrentTrip()
         {
-            StartTrip(ChosenContract, Mode, Scenario, DeadlineSeconds);
+            StartTrip(ChosenContract, Mode, Scenario, DeadlineSeconds, Kind);
         }
 
         public void ResetToSelect()
@@ -91,11 +97,68 @@ namespace Game.PortTrip.Core
             _inWallContact = false;
             _activeWallName = "";
             ScenarioLocked = false;
+            SelectedLane = QuarantineLane.None;
+            QuarantineWaitSeconds = 0.0;
+            ExpressFee = 0;
+            RushLaneDecided = false;
         }
 
         public void SetMode(PaymentMode mode)
         {
             Mode = mode;
+        }
+
+        public void SetKind(TripKind kind)
+        {
+            Kind = kind;
+        }
+
+        public void BeginQuarantineChoice()
+        {
+            if (Kind == TripKind.Rush && WarehouseDone && !QuarantineDone && !RushLaneDecided)
+                Phase = TripPhase.QuarantineChoice;
+        }
+
+        /// <summary>
+        /// Áp dụng lựa chọn làn kiểm dịch ở Chuyến gấp ĐÚNG MỘT LẦN (chống nhân đôi 12s hoặc 2 triệu!).
+        /// </summary>
+        public bool TryChooseQuarantineLane(QuarantineLane lane)
+        {
+            if (RushLaneDecided || Kind != TripKind.Rush || lane == QuarantineLane.None)
+                return false;
+
+            RushLaneDecided = true;
+            SelectedLane = lane;
+            if (lane == QuarantineLane.Regular)
+            {
+                QuarantineWaitSeconds = PortTripConstants.RushRegularWaitSeconds;
+                ExpressFee = 0;
+                ElapsedSeconds += PortTripConstants.RushRegularWaitSeconds;
+            }
+            else
+            {
+                QuarantineWaitSeconds = 0.0;
+                ExpressFee = PortTripConstants.RushPriorityFee;
+            }
+
+            QuarantineDone = true;
+            Cargo = CargoStage.QuarantineSealed;
+            NextCheckpoint = CheckpointId.Port;
+            Phase = TripPhase.Driving;
+            return true;
+        }
+
+        public void EnterDeliveringPhase()
+        {
+            if (Phase == TripPhase.Driving)
+            {
+                Phase = TripPhase.Delivering;
+            }
+        }
+
+        public void FinalizeCompletedPhase()
+        {
+            Phase = TripPhase.Completed;
         }
 
         public void SetScenario(PaymentScenario scenario)
@@ -105,11 +168,18 @@ namespace Game.PortTrip.Core
 
         public void SetPaused(bool paused)
         {
-            if (paused && Phase == TripPhase.Driving)
+            if (paused && (Phase == TripPhase.Driving || Phase == TripPhase.QuarantineChoice))
+            {
+                _phaseBeforePause = Phase;
                 Phase = TripPhase.Paused;
+            }
             else if (!paused && Phase == TripPhase.Paused)
-                Phase = TripPhase.Driving;
+            {
+                Phase = _phaseBeforePause == TripPhase.QuarantineChoice ? TripPhase.QuarantineChoice : TripPhase.Driving;
+            }
         }
+
+        TripPhase _phaseBeforePause = TripPhase.Driving;
 
         public void Tick(double deltaSeconds)
         {
@@ -221,7 +291,11 @@ namespace Game.PortTrip.Core
                 DeadlineSeconds,
                 CollisionCount,
                 WrongStationCount,
-                CollisionTimeLostSeconds);
+                CollisionTimeLostSeconds,
+                Kind,
+                SelectedLane,
+                QuarantineWaitSeconds,
+                ExpressFee);
         }
 
         public static string GenerateSessionCode(DateTime utcNow, int randomSuffix)

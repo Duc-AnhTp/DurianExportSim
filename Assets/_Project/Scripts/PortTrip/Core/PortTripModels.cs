@@ -21,6 +21,19 @@ namespace Game.PortTrip.Core
         DemoDay60 = 2      // Demo cố định: A trả trễ hạn ngày 60
     }
 
+    public enum TripKind
+    {
+        Standard = 0, // Chuyến thường 90s (giữ nguyên mặc định thuyết trình)
+        Rush = 1      // Thử thách tùy chọn Chuyến gấp 45s + quyết định 2 làn kiểm dịch
+    }
+
+    public enum QuarantineLane
+    {
+        None = 0,
+        Regular = 1,  // Làn thường: miễn phí 0, chờ mô phỏng +12s
+        Priority = 2  // Làn ưu tiên: phí 2 triệu VND (trừ Ngày 0), qua ngay +0s
+    }
+
     public enum CheckpointId
     {
         None = 0,
@@ -42,7 +55,9 @@ namespace Game.PortTrip.Core
         ContractSelect = 0,
         Driving = 1,
         Paused = 2,
-        Completed = 3
+        Completed = 3,
+        QuarantineChoice = 4, // Chuyến gấp: đang đọc & chọn làn kiểm dịch (đồng hồ đóng băng)
+        Delivering = 5        // Dừng xe ở cảng xem bốc dỡ ngắn trước khi vào Tổng kết (đã chốt điểm 1 lần!)
     }
 
     public enum LangCode
@@ -62,6 +77,9 @@ namespace Game.PortTrip.Core
 
         // Thời gian chuyến demo (giây)
         public const double DeadlineSeconds = 90.0;
+        public const double RushDeadlineSeconds = 45.0;
+        public const double RushRegularWaitSeconds = 12.0;
+        public const int RushPriorityFee = 2;
         public const double CollisionCooldownSeconds = 1.2;
         public const double CollisionTimePenaltySeconds = 2.0;
         public const int MaxHistoryRecords = 50;
@@ -102,6 +120,7 @@ namespace Game.PortTrip.Core
         public int LotCost;                   // 900
         public int CapitalFeeTotal;           // A30: 10; A60: 20; B: 0
         public int DrivingLatePenalty;        // 0 nếu đúng/sát hạn; 5 nếu quá hạn
+        public int ExpressFee;                // 0 (thường / làn thường); 2 (chuyến gấp + làn ưu tiên, trừ Ngày 0)
         public int NetCashAtDelivery;         // Dòng tiền ròng tại giao (Ngày 0)
         public int FinalProfit;               // Lãi cuối sau phí vốn và phạt trễ xe
         public int ReceivableAtDelivery;      // A: 1015; B: 0
@@ -110,7 +129,7 @@ namespace Game.PortTrip.Core
         public CashSnapshot Day60;
 
         public bool IsDrivingLate => DrivingLatePenalty > 0;
-        public int ProfitBeforeDrivingPenalty => SalePrice - LotCost - CapitalFeeTotal;
+        public int ProfitBeforeDrivingPenalty => SalePrice - LotCost - CapitalFeeTotal - ExpressFee;
     }
 
     [Serializable]
@@ -118,6 +137,10 @@ namespace Game.PortTrip.Core
     {
         public ContractId ChosenContract;
         public PaymentScenario ActiveScenario;
+        public TripKind TripKind;
+        public QuarantineLane QuarantineLane;
+        public double QuarantineWaitSeconds;
+        public int ExpressFee;
         public bool DrivingLate;
         public double ElapsedSeconds;
         public double DeadlineSeconds;
@@ -158,6 +181,10 @@ namespace Game.PortTrip.Core
         public int ReceivableAtDelivery;
         public int CapitalFee;
         public int DrivingLatePenalty;
+        public int ExpressFee;
+        public string TripKind = "STD";         // "STD" | "RUSH"
+        public string QuarantineLane = "NONE";  // "NONE" | "REG" | "PRI"
+        public double QuarantineWaitSeconds;
         public int FinalProfit;
         public int Score;
         public string Lang = "ZH";

@@ -7,6 +7,7 @@ namespace Game.PortTrip.Runtime
         public Transform Target;
         public PortTripTruckController Truck;
         public bool OrbitMode = true;
+        public bool PanoramaMode;
 
         // Sunny isometric angle looking diagonally NE across the port toward ocean & cargo ship!
         public Vector3 FollowOffset = new Vector3(-18f, 22f, -21f);
@@ -45,6 +46,16 @@ namespace Game.PortTrip.Runtime
                     Mathf.Sin(Time.unscaledTime * 55f) * s,
                     Mathf.Cos(Time.unscaledTime * 47f) * s * 0.5f,
                     0f);
+            }
+
+            if (PanoramaMode)
+            {
+                // Pulled-back scenic panorama framing FULL tops of both working gantry cranes, booms, cargo ship bridge, dockworkers & truck!
+                Vector3 panPos = new Vector3(-2f, 34f, -14f);
+                Vector3 panLook = new Vector3(29f, 11f, 40f);
+                transform.position = Vector3.SmoothDamp(transform.position, panPos, ref _velocity, 0.45f, Mathf.Infinity, Mathf.Min(dt, 0.05f));
+                transform.LookAt(panLook);
+                return;
             }
 
             if (OrbitMode)

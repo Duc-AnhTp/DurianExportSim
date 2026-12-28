@@ -35,6 +35,10 @@ namespace Game.PortTrip.Core
                 AppendInt(sb, "receivableAtDelivery", r.ReceivableAtDelivery); sb.Append(',');
                 AppendInt(sb, "capitalFee", r.CapitalFee); sb.Append(',');
                 AppendInt(sb, "drivingLatePenalty", r.DrivingLatePenalty); sb.Append(',');
+                AppendInt(sb, "expressFee", r.ExpressFee); sb.Append(',');
+                AppendStr(sb, "tripKind", r.TripKind); sb.Append(',');
+                AppendStr(sb, "quarantineLane", r.QuarantineLane); sb.Append(',');
+                AppendNum(sb, "quarantineWaitSeconds", r.QuarantineWaitSeconds); sb.Append(',');
                 AppendInt(sb, "finalProfit", r.FinalProfit); sb.Append(',');
                 AppendInt(sb, "score", r.Score); sb.Append(',');
                 AppendStr(sb, "lang", r.Lang);
@@ -103,6 +107,13 @@ namespace Game.PortTrip.Core
                     case "receivableAtDelivery": rec.ReceivableAtDelivery = ParseInt(val); break;
                     case "capitalFee": rec.CapitalFee = ParseInt(val); break;
                     case "drivingLatePenalty": rec.DrivingLatePenalty = ParseInt(val); break;
+                    case "expressFee": rec.ExpressFee = ParseInt(val); break;
+                    case "tripKind": rec.TripKind = Unquote(val) == "RUSH" ? "RUSH" : "STD"; break;
+                    case "quarantineLane":
+                        string ql = Unquote(val);
+                        rec.QuarantineLane = ql == "PRI" ? "PRI" : (ql == "REG" ? "REG" : "NONE");
+                        break;
+                    case "quarantineWaitSeconds": rec.QuarantineWaitSeconds = ParseDouble(val); break;
                     case "finalProfit": rec.FinalProfit = ParseInt(val); break;
                     case "score": rec.Score = ParseInt(val); break;
                     case "lang": rec.Lang = Unquote(val) == "VI" ? "VI" : "ZH"; break;

@@ -156,10 +156,14 @@ namespace Game.PortTrip.Runtime
             SpawnText($"B: {Data.B_Day0.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop), new Vector2(96f, 20f), PortTripUiTheme.HighlightB, 12.5f, TextAlignmentOptions.MidlineLeft, true);
             SpawnText($"A60: {Data.A_Day60.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop - 20f), new Vector2(96f, 20f), PortTripUiTheme.HighlightA60, 12.5f, TextAlignmentOptions.MidlineLeft, true);
 
-            // Day 0 dip label cleanly BELOW the point, plus note pre-penalty when driving late!
+            // Day 0 dip label cleanly BELOW the point, plus note pre-penalty when driving late or rush express fee!
             Vector2 pDip = MapPoint(0f, Data.A_Day30.Day0.CumulativeCash, r);
-            string dipTxt = Data.DrivingLate ? $"A: {Data.A_Day30.Day0.CumulativeCash} (−5)" : $"A: {Data.A_Day30.Day0.CumulativeCash}";
-            SpawnText(dipTxt, new Vector2(pDip.x + 28f, pDip.y - 18f), new Vector2(110f, 20f), PortTripUiTheme.HighlightA60, 12f, TextAlignmentOptions.Center, true);
+            string tag = "";
+            if (Data.ExpressFee > 0 && Data.DrivingLate) tag = $" (−{Data.ExpressFee}−5)";
+            else if (Data.ExpressFee > 0) tag = $" (−{Data.ExpressFee})";
+            else if (Data.DrivingLate) tag = " (−5)";
+            string dipTxt = $"A: {Data.A_Day30.Day0.CumulativeCash}{tag}";
+            SpawnText(dipTxt, new Vector2(pDip.x + 30f, pDip.y - 18f), new Vector2(126f, 20f), PortTripUiTheme.HighlightA60, 11.8f, TextAlignmentOptions.Center, true);
         }
 
         void SpawnText(string text, Vector2 anchoredPos, Vector2 size, Color col, float fs, TextAlignmentOptions align, bool bold = false)
