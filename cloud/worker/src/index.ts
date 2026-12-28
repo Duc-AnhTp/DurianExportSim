@@ -293,7 +293,12 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
   }
 
   // Recalculate entire monthly USD P&L on server
-  const erp = calculateAuthoritativeErp(decision, market);
+  // Official v7 never sent the assist flag. AutoDrive always sends it, even for manual trips.
+  // The server chooses one of two fixed schedules, never a deadline supplied by a client.
+  if (body.usedAutoDrive !== undefined && typeof body.usedAutoDrive !== "boolean") {
+    return jsonResponse(request, { ok: false, error: "INVALID_ASSIST_FLAG" }, 400);
+  }
+  const erp = calculateAuthoritativeErp(decision, market, body.usedAutoDrive === undefined);
 
   // Anti-cheat: if client sent summary figures, reject ANY mismatch strictly
   if (body.clientReportedGross !== undefined && body.clientReportedGross !== erp.grossSalesRevenue) {

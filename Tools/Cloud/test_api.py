@@ -76,7 +76,8 @@ def main():
         "loanPrincipalUsd": 141000,
         "customsChoice": 1,
         "routeChoice": 0,
-        "elapsedSeconds": 62.5,
+        "usedAutoDrive": False,
+        "elapsedSeconds": 108.0,
         "clientReportedGross": 420000,
         "clientReportedNetProfit": 83108,
         "clientReportedRank": "S",
@@ -90,6 +91,8 @@ def main():
     d_win = json.loads(raw)
     assert_eq("win64 netProfit", d_win["verified"]["netProfit"], 83108)
     assert_eq("win64 rank", d_win["verified"]["rankGrade"], "S")
+    assert_eq("manual AutoDrive build deadline", d_win["session"]["deadline_seconds"], 150)
+    assert_eq("manual flag", d_win["session"]["used_auto_drive"], 0)
     assert_eq("win64 duplicate=false", d_win["duplicate"], False)
     print(f"PASS 2: Valid Win64 ZH nickname submit (net=$83,108, rank=S, #{d_win.get('leaderboardRank')})")
 
@@ -135,6 +138,7 @@ def main():
         "loanPrincipalUsd": 0,
         "customsChoice": 0,
         "routeChoice": 0,
+        "usedAutoDrive": True,
         "elapsedSeconds": 151.0,
         "clientReportedGross": 425000,
         "clientReportedNetProfit": 22925,
@@ -147,11 +151,25 @@ def main():
     if code != 201:
         raise AssertionError(f"FAIL WebGL submit: {code} {raw.decode('utf-8', 'replace')}")
     d_web = json.loads(raw)
+    assert_eq("webgl assist", d_web["session"]["used_auto_drive"], 1)
     assert_eq("webgl overdraft", d_web["verified"]["overdraftPrincipalUsd"], 120000)
     assert_eq("webgl mfn", d_web["verified"]["mfnTariffCost"], 51000)
     assert_eq("webgl claim", d_web["verified"]["qualityClaimDeduction"], 14875)
     assert_eq("webgl net", d_web["verified"]["netProfit"], 22925)
     print("PASS 4: Valid WebGL EN submit (OD=$120k, MFN=$51k, Claim=$14,875, SLA=$9k, Net=$22,925, Rank B)")
+
+    # Old games still running or syncing from v7 use 95 seconds for this contract.
+    local = base.startswith(("http://127.0.0.1:", "http://localhost:"))
+    if local:
+        older = dict(p_win, idempotencyKey=f"old-win-{tag}", sessionCode=f"R7-OLD-{tag}",
+                     clientReportedNetProfit=74108, clientReportedRank="A")
+        del older["usedAutoDrive"]
+        code, _, raw = req(base, "POST", "/api/sessions", older)
+        assert_eq("legacy submission", code, 201)
+        legacy = json.loads(raw)["session"]
+        assert_eq("legacy deadline", legacy["deadline_seconds"], 95)
+        assert_eq("legacy penalty", legacy["sla_penalty"], 9000)
+        print("PASS: v7 and AutoDrive use distinct deadlines for the same manual 108s trip")
 
     # 5. Anti-cheat: tampered Net Profit -> 422
     bad = dict(p_win)
@@ -187,7 +205,7 @@ def main():
     code, _, raw = req(base, "GET", f"/api/ledger?q={tag}")
     assert_eq("ledger status", code, 200)
     led = json.loads(raw)
-    assert_eq("ledger count for tag", led["total"], 2)
+    assert_eq("ledger count for tag", led["total"], 3 if local else 2)
 
     code, _, raw = req(base, "GET", "/api/leaderboard?limit=10")
     assert_eq("board status", code, 200)
@@ -198,7 +216,7 @@ def main():
     assert_eq("stats status", code, 200)
     st = json.loads(raw)
     assert_eq("stats rejections >= 3", st["rejectedSubmissions"] >= 3, True)
-    print(f"PASS 6: Ledger (2 matching), Leaderboard ({len(bd['items'])} players), Stats (rejections={st['rejectedSubmissions']})")
+    print(f"PASS 6: Ledger ({led['total']} matching), Leaderboard ({len(bd['items'])} players), Stats (rejections={st['rejectedSubmissions']})")
 
     # 7. Win64 download check (if uploaded)
     code, hdrs, raw = req(base, "HEAD", "/api/download/win64")

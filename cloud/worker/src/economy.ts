@@ -217,8 +217,9 @@ export function getBuyerCeilingUsd(
   return c;
 }
 
-export function getSlaDeadlineSeconds(market: R7MarketSnapshot): number {
-  return R7_CONST.BASE_SLA_SECONDS * (market.macroEvent === "HolidayRush" ? R7_CONST.HOLIDAY_RUSH_SLA_MULTIPLIER : 1.0);
+export function getSlaDeadlineSeconds(market: R7MarketSnapshot, legacyV7 = false): number {
+  const base = legacyV7 ? 95 : R7_CONST.BASE_SLA_SECONDS;
+  return base * (market.macroEvent === "HolidayRush" ? R7_CONST.HOLIDAY_RUSH_SLA_MULTIPLIER : 1.0);
 }
 
 export function getProcurementCost(grade: R7Grade, market: R7MarketSnapshot): number {
@@ -261,7 +262,7 @@ export function validateContractLegality(input: R7DecisionInput, market: R7Marke
  * Replays exact cash flow & overdraft rules and computes the authoritative
  * monthly USD ERP P&L matching PortTripR7Economy.BuildErpBreakdown + PortTripR7App.
  */
-export function calculateAuthoritativeErp(input: R7DecisionInput, market: R7MarketSnapshot): R7ServerErpResult {
+export function calculateAuthoritativeErp(input: R7DecisionInput, market: R7MarketSnapshot, legacyV7 = false): R7ServerErpResult {
   let cash = R7_CONST.OWN_EQUITY_USD + input.loanPrincipalUsd;
   let overdraftPrincipal = 0;
   let overdraftCount = 0;
@@ -320,7 +321,7 @@ export function calculateAuthoritativeErp(input: R7DecisionInput, market: R7Mark
     spend(R7_CONST.PORT_FAST_TRACK_COST);
   }
 
-  const deadlineSeconds = getSlaDeadlineSeconds(market);
+  const deadlineSeconds = getSlaDeadlineSeconds(market, legacyV7);
   const drivingLate = input.elapsedSeconds > deadlineSeconds;
 
   const isLateNet30 = input.buyerCode === "B" ? market.hiddenPayB === "LateDay60" : market.hiddenPayA === "LateDay60";
