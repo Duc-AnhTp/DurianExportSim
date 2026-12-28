@@ -756,13 +756,14 @@ namespace Game.PortTrip.Runtime
                 IsBraking = outStep.IsBraking;
                 IsReversing = outStep.IsReversing;
 
+                float yawDeg = outStep.YawDeltaRad * Mathf.Rad2Deg;
+                Quaternion startRot = _rb.rotation;
                 if (Mathf.Abs(outStep.YawDeltaRad) > 1e-6f)
-                {
-                    float yawDeg = outStep.YawDeltaRad * Mathf.Rad2Deg;
-                    _rb.MoveRotation(_rb.rotation * Quaternion.Euler(0f, yawDeg, 0f));
-                }
+                    _rb.MoveRotation(startRot * Quaternion.Euler(0f, yawDeg, 0f));
 
-                Vector3 fwd = transform.forward;
+                // True midpoint rotation heading (v8 fix: autoSyncTransforms=false so transform.forward lags 1 step!)
+                Quaternion midRot = startRot * Quaternion.Euler(0f, yawDeg * 0.5f, 0f);
+                Vector3 fwd = midRot * Vector3.forward;
                 Vector3 desiredVel = fwd * outStep.ForwardSpeed;
                 _rb.velocity = new Vector3(desiredVel.x, 0f, desiredVel.z);
 
@@ -916,10 +917,14 @@ namespace Game.PortTrip.Runtime
             if (IsFloorSurfaceName(hitName)) return;
             if (collision.contactCount > 0 && collision.GetContact(0).normal.y > 0.65f) return;
 
+            ResolveHorizontalPenetration(collision.collider);
+
             bool sameWallStillHeld = (_activeContactWall == hitName);
             _activeContactWall = hitName;
             _lastWallContactTime = Time.unscaledTime;
             _lastWallContactPos = _rb.position;
+
+            ResolveHorizontalPenetration(collision.collider);
 
             if (collision.contactCount > 0)
             {
@@ -968,6 +973,8 @@ namespace Game.PortTrip.Runtime
             _lastWallContactTime = Time.unscaledTime;
             _lastWallContactPos = _rb.position;
 
+            ResolveHorizontalPenetration(collision.collider);
+
             if (collision.contactCount > 0)
             {
                 Vector3 n = collision.GetContact(0).normal;
@@ -983,6 +990,26 @@ namespace Game.PortTrip.Runtime
                         _rb.velocity = slide;
                         PhysicsState.ForwardSpeed = Vector3.Dot(slide, transform.forward);
                     }
+                }
+            }
+        }
+
+        void ResolveHorizontalPenetration(Collider other)
+        {
+            var myCol = GetComponent<BoxCollider>();
+            if (myCol == null || other == null || _rb == null) return;
+            if (Physics.ComputePenetration(
+                myCol, _rb.position, _rb.rotation,
+                other, other.transform.position, other.transform.rotation,
+                out Vector3 sepDir, out float sepDist))
+            {
+                sepDir.y = 0f;
+                if (sepDir.sqrMagnitude > 1e-4f && sepDist > 0.005f)
+                {
+                    sepDir.Normalize();
+                    Vector3 fixedPos = _rb.position + sepDir * Mathf.Min(sepDist + 0.01f, 0.8f);
+                    fixedPos.y = _spawnPos.y;
+                    _rb.position = fixedPos;
                 }
             }
         }

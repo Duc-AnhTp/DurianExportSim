@@ -539,20 +539,23 @@ namespace Game.PortTrip.Runtime
         {
             _mapOverlay = PortTripUiTheme.Panel(root, "MapOverlay", PortTripUiTheme.Scrim, false, true); PortTripUiTheme.Stretch(_mapOverlay);
             var card = PortTripUiTheme.Card(_mapOverlay.transform, "MapCard", PortTripUiTheme.CreamPaper, PortTripUiTheme.Teal, 3f);
-            PortTripUiTheme.Rect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-540, -315), new Vector2(540, 310));
+            // v7/v8 fix: anchor strictly below GlobalBarR7 (bottom edge at y=-54) across ALL aspect ratios!
+            PortTripUiTheme.Rect(card, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(24f, 18f), new Vector2(-24f, -66f));
             _mapTitle = PortTripUiTheme.Label(card.transform, _font, "", 17f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_mapTitle.gameObject, new Vector2(0, 1), new Vector2(0.68f, 1), new Vector2(20, -48), new Vector2(0, -10));
+            _mapTitle.enableAutoSizing = true; _mapTitle.fontSizeMin = 12f; _mapTitle.fontSizeMax = 17.5f;
+            PortTripUiTheme.Rect(_mapTitle.gameObject, new Vector2(0f, 1f), new Vector2(0.64f, 1f), new Vector2(20f, -52f), new Vector2(-8f, -8f));
             _btnMapMode = PortTripUiTheme.MakeButton(card.transform, _font, "BtnMapMode", "", PortTripUiTheme.Hex("#2563EB"), Color.white, 13.5f, ToggleFullMapOrientation);
-            PortTripUiTheme.Rect(_btnMapMode.gameObject, new Vector2(0.69f, 1), new Vector2(0.84f, 1), new Vector2(0, -46), new Vector2(-6, -12));
+            PortTripUiTheme.Rect(_btnMapMode.gameObject, new Vector2(0.65f, 1f), new Vector2(0.82f, 1f), new Vector2(0f, -50f), new Vector2(-8f, -10f));
             _btnMapClose = PortTripUiTheme.MakeButton(card.transform, _font, "BtnMapClose", "", PortTripUiTheme.Emerald, Color.white, 15f, ToggleMap);
-            PortTripUiTheme.Rect(_btnMapClose.gameObject, new Vector2(0.85f, 1), new Vector2(1, 1), new Vector2(0, -46), new Vector2(-18, -12));
+            PortTripUiTheme.Rect(_btnMapClose.gameObject, new Vector2(0.83f, 1f), new Vector2(1f, 1f), new Vector2(0f, -50f), new Vector2(-18f, -10f));
             var fullMask = new GameObject("MapFullMask", typeof(RectTransform), typeof(RectMask2D));
-            fullMask.transform.SetParent(card.transform, false); PortTripUiTheme.Rect(fullMask, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 44), new Vector2(-18, -54));
+            fullMask.transform.SetParent(card.transform, false); PortTripUiTheme.Rect(fullMask, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(18f, 44f), new Vector2(-18f, -58f));
             var fg = new GameObject("MapFullCanvas", typeof(RectTransform), typeof(CanvasRenderer), typeof(PortTripR7Minimap));
             fg.transform.SetParent(fullMask.transform, false); PortTripUiTheme.Stretch(fg, 0f);
             _miniFull = fg.GetComponent<PortTripR7Minimap>();
             _mapLegend = PortTripUiTheme.Label(card.transform, _font, "", 12f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, false);
-            PortTripUiTheme.Rect(_mapLegend.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 8), new Vector2(-14, 38));
+            _mapLegend.enableAutoSizing = true; _mapLegend.fontSizeMin = 9.5f; _mapLegend.fontSizeMax = 12.5f;
+            PortTripUiTheme.Rect(_mapLegend.gameObject, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(14f, 8f), new Vector2(-14f, 40f));
             _mapOverlay.SetActive(false);
         }
 
@@ -1556,7 +1559,11 @@ namespace Game.PortTrip.Runtime
         {
             _fullMapHeadingUp = !_fullMapHeadingUp;
             if (_btnMapMode != null) PortTripUiTheme.SetBtnText(_btnMapMode, PortTripR7Loc.T(_fullMapHeadingUp ? "map_mode_heading" : "map_mode_north"));
-            if (IsMapOpen && _miniFull != null) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            if (IsMapOpen && _miniFull != null)
+            {
+                Canvas.ForceUpdateCanvases();
+                _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            }
         }
 
         public void ToggleMap()
@@ -1567,7 +1574,11 @@ namespace Game.PortTrip.Runtime
             bool freeze = open || _pausedByUser || AnyFreezeModalOpen;
             Truck.IsPaused = freeze; Truck.TouchState.ClearAll();
             Time.timeScale = freeze ? 0f : (AutoDrive.Enabled ? AutoDrive.CurrentTimeScale : 1f);
-            if (open) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            if (open)
+            {
+                Canvas.ForceUpdateCanvases();
+                _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            }
         }
 
         public void SetPaused(bool paused)
@@ -1632,7 +1643,11 @@ namespace Game.PortTrip.Runtime
             if (IsPackOpen) RefreshPackModal();
             if (IsCustomsOpen) RefreshCustomsModal();
             if (IsSummaryOpen) RenderSummaryErp();
-            if (IsMapOpen) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            if (IsMapOpen)
+            {
+                Canvas.ForceUpdateCanvases();
+                _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            }
             if (IsNextStopOpen && _pendingNextHub != R7HubId.None)
             {
                 _nextStopTitle.text = PortTripR7Loc.T("lbl_next_title");
@@ -1963,7 +1978,11 @@ namespace Game.PortTrip.Runtime
             CurrentGps = World.Graph.ComputeGuidance(Truck.transform.position.x, Truck.transform.position.z, Truck.transform.forward.x, Truck.transform.forward.z, PortTripR7RoadGraph.NodeIdForHub(target));
             World.UpdateGpsPathVisuals(CurrentGps);
             if (_miniCompact != null) _miniCompact.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, true, true);
-            if (IsMapOpen && _miniFull != null) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            if (IsMapOpen && _miniFull != null)
+            {
+                Canvas.ForceUpdateCanvases();
+                _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            }
 
             if (_hudGps != null)
             {

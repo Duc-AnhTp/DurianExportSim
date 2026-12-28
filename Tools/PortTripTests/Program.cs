@@ -570,11 +570,9 @@ internal static class Program
     static void TestWallGapAndMarketStallClearance()
     {
         var p = new TruckPhysicsParams();
-        // Verify North Wall segments span x = -243 .. +244 continuously with zero gap around x = 123 .. 160 at z = 131
-        float nwMin = -60f - 366f * 0.5f, nwMax = -60f + 366f * 0.5f;         // -243 .. 123
-        float gapMin = 141.5f - 38f * 0.5f, gapMax = 141.5f + 38f * 0.5f;     // 122.5 .. 160.5
-        float neMin = 202f - 84f * 0.5f, neMax = 202f + 84f * 0.5f;           // 160 .. 244
-        AssertTrue(gapMin <= nwMax && neMin <= gapMax && nwMin <= -242f && neMax >= 242f, "World.NorthWallContinuousZeroGap");
+        // Verify single continuous v8 North Wall segment spans x = -243 .. +243 with zero gap around x = 123 .. 160 at z = 131
+        float nMin = 0f - 486f * 0.5f, nMax = 0f + 486f * 0.5f; // -243 .. 243
+        AssertTrue(nMin <= -242f && nMax >= 242f, "World.NorthWallContinuousZeroGap");
 
         // Verify tractor + 20ft trailer passing straight up Central Ave market corridor (x = 3.2 right lane) clears stalls (x >= 12.8)
         bool hitRightStall = PortTripTruckPhysics.DoesOrientedBoxOverlapAabb(3.2f, -58f, p.TrailerWidthMeters * 0.5f, p.TrailerLengthMeters * 0.5f, 0f, 12.8f, 15.6f, -61f, -55f);

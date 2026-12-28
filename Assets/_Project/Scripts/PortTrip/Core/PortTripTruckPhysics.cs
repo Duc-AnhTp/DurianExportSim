@@ -20,9 +20,11 @@ namespace Game.PortTrip.Core
         public float WheelbaseMeters = 3.2f;        // tractor front-to-rear axle distance
         public float WheelRadiusMeters = 0.45f;     // tire radius for spin kinematics
         public float MaxSteerDegLowSpeed = 35.0f;   // responsive low-speed turning lock (Q4)
-        public float MaxSteerDegHighSpeed = 10.5f;  // highway steer limit at 90 km/h (Q4)
+        public float MaxSteerDegHighSpeed = 10.5f;  // base highway steer limit at 90 km/h (Q4)
+        public float MaxLatAccelG = 0.90f;          // v8 tire lateral grip cap (~8.83 m/s^2, prevents 3G arcade turns!)
         public float SteerInputRateDeg = 145.0f;    // deg/s wheel turn speed (immediate response)
         public float SteerReturnRateDeg = 165.0f;   // deg/s auto-centering return speed
+        public float MaxSteerClampRateDeg = 130.0f; // v8 smooth envelope clamp rate (no snap on brake/accel!)
         public float ShiftStopThreshold = 0.25f;    // m/s must stop before F <-> R shift
         public float ShiftGateSeconds = 0.16f;      // brief pause at 0 m/s before gear flip
         public float MinMovingSpeedForYaw = 0.02f;  // zero rotation when stationary
@@ -94,12 +96,24 @@ namespace Game.PortTrip.Core
 
     public static class PortTripTruckPhysics
     {
-        public static float ComputeMaxSteerDeg(float absSpeed, TruckPhysicsParams p)
+        public static float ComputeMaxSteerDeg(float absSpeed, TruckPhysicsParams p, float longDecelRatio = 0f)
         {
             float maxSpd = p.MaxForwardSpeed > 0.1f ? p.MaxForwardSpeed : 1f;
             float u = Clamp01(absSpeed / maxSpd);
             float t = (float)Math.Pow(u, 0.78);
-            return p.MaxSteerDegLowSpeed + (p.MaxSteerDegHighSpeed - p.MaxSteerDegLowSpeed) * t;
+            float baseDeg = p.MaxSteerDegLowSpeed + (p.MaxSteerDegHighSpeed - p.MaxSteerDegLowSpeed) * t;
+
+            // v8 physical lateral tire grip cap + combined friction circle during braking-in-turn
+            if (absSpeed > 0.5f && p.WheelbaseMeters > 0.05f && p.MaxLatAccelG > 0.1f)
+            {
+                float rLong = Clamp01(longDecelRatio);
+                float frictionScale = (float)Math.Sqrt(Math.Max(0.32f, 1f - 0.68f * rLong * rLong));
+                float aLatMax = p.MaxLatAccelG * 9.81f * frictionScale;
+                float tanMax = (aLatMax * p.WheelbaseMeters) / (absSpeed * absSpeed);
+                float gripDeg = (float)(Math.Atan(tanMax) * 180.0 / Math.PI);
+                if (gripDeg < baseDeg) baseDeg = gripDeg;
+            }
+            return baseDeg;
         }
 
         public static float ComputeTurnRadius(float speed, float steerDeg, float wheelbaseMeters)
@@ -253,14 +267,16 @@ namespace Game.PortTrip.Core
             // Hard straight-line speed cap enforcement (never exceeded regardless of time scale!)
             s.ForwardSpeed = Clamp(s.ForwardSpeed, -p.MaxReverseSpeed, p.MaxForwardSpeed);
 
-            // Speed-sensitive steering with light reverse assist (Q4, Q7)
-            float maxSteer = ComputeMaxSteerDeg(Math.Abs(s.ForwardSpeed), p);
+            // Speed-sensitive steering with v8 0.90g lateral grip cap, friction circle, smooth clamp, and light reverse assist (Q4, Q7)
+            float longDecel = Math.Max(0f, -(s.ForwardSpeed - prevSpeed) / dt);
+            float gripRef = Math.Max(1.0f, p.MaxLatAccelG * 9.81f);
+            float longDecelRatio = isBraking ? Clamp01(longDecel / Math.Max(gripRef, p.BrakeDecel)) : 0f;
+            float maxSteer = ComputeMaxSteerDeg(Math.Abs(s.ForwardSpeed), p, longDecelRatio);
             bool reversing = s.ForwardSpeed < -0.05f;
             float effectiveSteerInput = steer;
             if (reversing && p.EnableTrailerArticulation)
             {
                 maxSteer *= p.ReverseSteerAssistFactor;
-                // Gentle auto-stabilizing assist when driver releases steering while trailer has noticeable angle
                 if (Math.Abs(steer) < 0.05f && Math.Abs(s.ArticulationAngleDeg) > p.ReverseAssistDeadzoneDeg)
                 {
                     float assistNorm = Clamp(-s.ArticulationAngleDeg / 38f, -0.35f, 0.35f);
@@ -278,7 +294,12 @@ namespace Game.PortTrip.Core
                 float speedBoost = 1f + 0.55f * Clamp01(Math.Abs(s.ForwardSpeed) / Math.Max(0.1f, p.MaxForwardSpeed));
                 s.SteerAngleDeg = MoveTowards(s.SteerAngleDeg, 0f, p.SteerReturnRateDeg * speedBoost * dt);
             }
-            s.SteerAngleDeg = Clamp(s.SteerAngleDeg, -maxSteer, maxSteer);
+            // Gently pull steer angle into grip envelope without instant snap jumps
+            if (Math.Abs(s.SteerAngleDeg) > maxSteer)
+            {
+                float clampedTarget = Math.Sign(s.SteerAngleDeg) * maxSteer;
+                s.SteerAngleDeg = MoveTowards(s.SteerAngleDeg, clampedTarget, p.MaxSteerClampRateDeg * dt);
+            }
 
             // Exact kinematic bicycle yaw rate: omega_t = (v / L) * tan(delta)
             float yawRateRad = 0f;

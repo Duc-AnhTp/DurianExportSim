@@ -57,6 +57,7 @@ namespace Game.PortTrip.Runtime
         float _turnBlend;
         float _reverseBlend;
         readonly RaycastHit[] _occHits = new RaycastHit[12];
+        readonly Collider[] _camOverlaps = new Collider[8];
 
         void Awake()
         {
@@ -67,6 +68,14 @@ namespace Game.PortTrip.Runtime
         {
             _shakeAmp = amplitude;
             _shakeTime = duration;
+        }
+
+        public void SnapPanorama()
+        {
+            if (!UseCustomPanorama) return;
+            _velocity = Vector3.zero;
+            transform.position = CustomPanoramaPos;
+            transform.LookAt(CustomPanoramaLook);
         }
 
         public void SnapToTarget()
@@ -240,10 +249,14 @@ namespace Game.PortTrip.Runtime
                 _occlusionFrac = Mathf.Lerp(_occlusionFrac, targetFrac, Mathf.Clamp01(clampedDt * fracSpeed));
 
                 Vector3 finalDesired = Vector3.Lerp(lookAnchor + Vector3.up * (activeHeight * 0.52f), desiredPos, _occlusionFrac);
+                if (IsOccluded)
+                    finalDesired.y = Mathf.Max(finalDesired.y, Target.position.y + activeHeight + 4.0f);
                 finalDesired.y = Mathf.Max(finalDesired.y, Target.position.y + 9.0f);
+                finalDesired = PushCameraOutsideSolids(finalDesired);
                 finalDesired = ClampCamera(finalDesired);
 
-                transform.position = Vector3.SmoothDamp(transform.position, finalDesired, ref _velocity, 0.14f, Mathf.Infinity, clampedDt) + shakeOffset;
+                Vector3 nextPos = Vector3.SmoothDamp(transform.position, finalDesired, ref _velocity, 0.14f, Mathf.Infinity, clampedDt) + shakeOffset;
+                transform.position = PushCameraOutsideSolids(nextPos);
                 transform.LookAt(lookPoint);
                 CurrentCameraDistance = Vector3.Distance(transform.position, Target.position);
 
@@ -264,6 +277,26 @@ namespace Game.PortTrip.Runtime
 
             transform.position = Vector3.SmoothDamp(transform.position, isoPos, ref _velocity, SmoothTime, Mathf.Infinity, clampedDt) + shakeOffset;
             transform.LookAt(isoLook);
+        }
+
+        Vector3 PushCameraOutsideSolids(Vector3 camPos)
+        {
+            int n = Physics.OverlapSphereNonAlloc(camPos, 0.9f, _camOverlaps, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                var c = _camOverlaps[i];
+                if (c == null) continue;
+                if (Target != null && (c.transform == Target || c.transform.IsChildOf(Target))) continue;
+                if (Truck != null && Truck.TrailerTransform != null && (c.transform == Truck.TrailerTransform || c.transform.IsChildOf(Truck.TrailerTransform))) continue;
+                string nm = c.gameObject.name;
+                if (nm.Contains("LandSouth") || nm.Contains("LandNorth") || nm.Contains("Ground") || nm.Contains("Deck") || nm.Contains("Road")) continue;
+                if (c.bounds.Contains(camPos))
+                {
+                    camPos.y = Mathf.Max(camPos.y, c.bounds.max.y + 3.2f);
+                    IsOccluded = true;
+                }
+            }
+            return camPos;
         }
 
         Vector3 ClampCamera(Vector3 p)

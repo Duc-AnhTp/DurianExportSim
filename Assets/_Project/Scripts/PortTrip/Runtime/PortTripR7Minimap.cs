@@ -8,9 +8,9 @@ namespace Game.PortTrip.Runtime
 {
     /// <summary>
     /// 7-Hub interactive minimap and full-screen M overview map driven strictly by PortTripR7RoadGraph.
-    /// Compact driving mode rotates Heading-Up synchronized with the truck's nose direction (never flips
-    /// when reversing/stopped) while keeping all hub text labels horizontal and upright!
-    /// Full M overview map stays North-Up for clear strategic orientation.
+    /// Supports Heading-Up and North-Up with upright horizontal collision-free hub labels,
+    /// snug dynamic pill widths, subtle leader ticks, and safe obstacle avoidance around dots,
+    /// the truck arrow, and the N compass badge at every rotation angle (0/45/90/180/270 deg).
     /// </summary>
     public sealed class PortTripR7Minimap : MaskableGraphic
     {
@@ -19,13 +19,42 @@ namespace Game.PortTrip.Runtime
         public Vector3 TruckPos;
         public Vector3 TruckForward = Vector3.forward;
         public bool IsCompact = true;
-        public bool HeadingUp = true; // Supports Heading-Up on BOTH compact minimap and full M overview map!
+        public bool HeadingUp = true;
 
         TMP_FontAsset _font;
-        readonly List<TextMeshProUGUI> _labels = new List<TextMeshProUGUI>();
+        readonly List<GameObject> _pillPool = new List<GameObject>();
+        readonly List<Image> _pillBgPool = new List<Image>();
+        readonly List<TextMeshProUGUI> _pillTextPool = new List<TextMeshProUGUI>();
+        GameObject _northPill;
+        TextMeshProUGUI _northText;
+
+        struct LeaderLine
+        {
+            public Vector2 DotPos;
+            public Vector2 PillCenter;
+            public Vector2 PillSize;
+            public Color Color;
+        }
+
+        readonly List<LeaderLine> _leaders = new List<LeaderLine>();
+        bool _refreshingLayout;
 
         // Compact heading-up zoom radius in world meters
         const float CompactWorldRadius = 155f;
+
+        // Hub label placement priority: tightest central cluster first so they claim clean spots
+        static int HubPriority(R7HubId hub) => hub switch
+        {
+            R7HubId.Packing => 0,
+            R7HubId.Customs => 1,
+            R7HubId.HQ => 2,
+            R7HubId.Bank => 3,
+            R7HubId.AgroA => 4,
+            R7HubId.AgroB => 5,
+            R7HubId.SeaportA => 6,
+            R7HubId.LandPortB => 7,
+            _ => 9
+        };
 
         public void SetState(PortTripR7RoadGraph graph, R7GpsGuidance guidance, Vector3 truckPos, Vector3 truckFwd, TMP_FontAsset font, bool compact, bool headingUp = true)
         {
@@ -36,8 +65,16 @@ namespace Game.PortTrip.Runtime
             _font = font;
             IsCompact = compact;
             HeadingUp = headingUp;
-            SetVerticesDirty();
             RefreshLabels();
+            SetVerticesDirty();
+        }
+
+        protected override void OnRectTransformDimensionsChange()
+        {
+            base.OnRectTransformDimensionsChange();
+            if (_refreshingLayout || Graph == null || _font == null) return;
+            RefreshLabels();
+            SetVerticesDirty();
         }
 
         Vector2 HeadingForward2D()
@@ -47,11 +84,28 @@ namespace Game.PortTrip.Runtime
             return f.normalized;
         }
 
+        float ComputeFullHeadingScale(Rect r, Vector2 f, Vector2 rt, Vector2 mapCenter)
+        {
+            float maxAbsR = 1f, maxAbsF = 1f;
+            if (Graph != null)
+            {
+                foreach (var n in Graph.Nodes)
+                {
+                    Vector2 d = new Vector2(n.X - mapCenter.x, n.Z - mapCenter.y);
+                    maxAbsR = Mathf.Max(maxAbsR, Mathf.Abs(Vector2.Dot(d, rt)));
+                    maxAbsF = Mathf.Max(maxAbsF, Mathf.Abs(Vector2.Dot(d, f)));
+                }
+            }
+            float availW = Mathf.Max(140f, r.width - 280f);
+            float availH = Mathf.Max(120f, r.height - 140f);
+            float s = Mathf.Min(availW / (2f * maxAbsR), availH / (2f * maxAbsF));
+            return Mathf.Clamp(s, 0.72f, 2.05f);
+        }
+
         Vector2 MapWorld(float wx, float wz, Rect r)
         {
             if (HeadingUp)
             {
-                // Rotate around TruckPos (compact) or map center (full M) so truck heading ALWAYS points straight UP!
                 Vector2 f = HeadingForward2D();
                 Vector2 rt = new Vector2(f.y, -f.x);
                 if (IsCompact)
@@ -65,25 +119,73 @@ namespace Game.PortTrip.Runtime
                 }
                 else
                 {
-                    // Full M Heading-Up keeps ALL 7 hubs visible inside the frame while rotating by truck heading!
-                    Vector2 mapCenter = new Vector2(0f, 10f);
+                    // Full M Heading-Up dynamically fits all 7 hubs comfortably at any rotation angle!
+                    Vector2 mapCenter = new Vector2(2.5f, 7.5f);
                     Vector2 d = new Vector2(wx - mapCenter.x, wz - mapCenter.y);
                     float localRight = Vector2.Dot(d, rt);
                     float localFwd = Vector2.Dot(d, f);
-                    float scale = Mathf.Min(r.width - 130f, r.height - 96f) / 520f;
+                    float scale = ComputeFullHeadingScale(r, f, rt, mapCenter);
                     return new Vector2(r.center.x + localRight * scale, r.center.y + localFwd * scale);
                 }
             }
-            float pad = 38f;
+            float padX = IsCompact ? 26f : 110f;
+            float padY = IsCompact ? 22f : 62f;
             float u = Mathf.InverseLerp(PortTripR7RoadGraph.MapMinX, PortTripR7RoadGraph.MapMaxX, wx);
             float v = Mathf.InverseLerp(PortTripR7RoadGraph.MapMinZ, PortTripR7RoadGraph.MapMaxZ, wz);
-            return new Vector2(r.xMin + pad + u * (r.width - pad * 2f), r.yMin + pad + v * (r.height - pad * 2f));
+            return new Vector2(r.xMin + padX + u * (r.width - padX * 2f), r.yMin + padY + v * (r.height - padY * 2f));
         }
 
-        static Vector2 ClampToRect(Vector2 p, Rect r, float m)
+        Vector2 ComputeNorthBadgePos(Rect r)
         {
-            return new Vector2(Mathf.Clamp(p.x, r.xMin + m, r.xMax - m), Mathf.Clamp(p.y, r.yMin + m, r.yMax - m));
+            Vector2 f = HeadingForward2D();
+            Vector2 rt = new Vector2(f.y, -f.x);
+            Vector2 northDir = new Vector2(Vector2.Dot(Vector2.up, rt), Vector2.Dot(Vector2.up, f));
+            if (northDir.sqrMagnitude < 0.001f) northDir = Vector2.up;
+            northDir.Normalize();
+            if (IsCompact)
+            {
+                // Project N onto compact minimap rim with generous margin so it never crowds C/O Hall pills
+                float rx = (r.width * 0.5f) - 12f;
+                float ry = (r.height * 0.5f) - 12f;
+                float tx = Mathf.Abs(northDir.x) > 0.001f ? rx / Mathf.Abs(northDir.x) : float.MaxValue;
+                float ty = Mathf.Abs(northDir.y) > 0.001f ? ry / Mathf.Abs(northDir.y) : float.MaxValue;
+                Vector2 np = r.center + northDir * Mathf.Min(tx, ty);
+                return ClampToRect(np, r, 11f, 11f);
+            }
+            else
+            {
+                // Place N compass cleanly along top-left/perimeter lane away from center cluster
+                float rx = (r.width * 0.5f) - 28f;
+                float ry = (r.height * 0.5f) - 26f;
+                float tx = Mathf.Abs(northDir.x) > 0.001f ? rx / Mathf.Abs(northDir.x) : float.MaxValue;
+                float ty = Mathf.Abs(northDir.y) > 0.001f ? ry / Mathf.Abs(northDir.y) : float.MaxValue;
+                Vector2 np = r.center + northDir * Mathf.Min(tx, ty);
+                return ClampToRect(np, r, 22f, 22f);
+            }
         }
+
+        static Vector2 ClampToRect(Vector2 p, Rect r, float mx, float my)
+        {
+            return new Vector2(
+                Mathf.Clamp(p.x, r.xMin + mx, r.xMax - mx),
+                Mathf.Clamp(p.y, r.yMin + my, r.yMax - my));
+        }
+
+        static Rect MakeCenteredRect(Vector2 center, float w, float h) =>
+            new Rect(center.x - w * 0.5f, center.y - h * 0.5f, w, h);
+
+        static Rect ExpandRect(Rect a, float pad) =>
+            new Rect(a.xMin - pad, a.yMin - pad, a.width + pad * 2f, a.height + pad * 2f);
+
+        static float OverlapArea(Rect a, Rect b)
+        {
+            float ox = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+            float oy = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+            return (ox > 0f && oy > 0f) ? ox * oy : 0f;
+        }
+
+        static Vector2 ClosestPointOnRect(Rect rect, Vector2 p) =>
+            new Vector2(Mathf.Clamp(p.x, rect.xMin, rect.xMax), Mathf.Clamp(p.y, rect.yMin, rect.yMax));
 
         void AddWorldQuad(VertexHelper vh, float x0, float z0, float x1, float z1, Rect r, Color col)
         {
@@ -150,31 +252,36 @@ namespace Game.PortTrip.Runtime
                     AddLine(vh, prev, p, routeThick, routeCol);
                     prev = p;
                 }
+                if (Guidance.TargetHub != R7HubId.None)
+                {
+                    Vector2 bayPt = MapWorld(Guidance.TargetBayX, Guidance.TargetBayZ, r);
+                    if (Vector2.Distance(prev, bayPt) > 1.0f)
+                        AddLine(vh, prev, bayPt, routeThick, routeCol);
+                }
             }
 
-            // Hub markers (always clamped cleanly onto rim if outside compact radius so player knows direction!)
-            float dotR = IsCompact ? 5.2f : 10.5f;
+            // Subtle leader ticks linking offset label pills back to their exact hub marker
+            float dotR = IsCompact ? 5.2f : 9.5f;
+            foreach (var ld in _leaders)
+            {
+                var pr = MakeCenteredRect(ld.PillCenter, ld.PillSize.x, ld.PillSize.y);
+                Vector2 edgePt = ClosestPointOnRect(pr, ld.DotPos);
+                if (Vector2.Distance(ld.DotPos, edgePt) > dotR + 5f)
+                    AddLine(vh, ld.DotPos, edgePt, IsCompact ? 1.2f : 1.8f, ld.Color);
+            }
+
+            // Hub markers anchored to separated off-road loading bays (consistent with 3D beacon & GPS!)
             foreach (var node in Graph.Nodes)
             {
                 if (node.Hub == R7HubId.None) continue;
-                Vector2 p = MapWorld(node.X, node.Z, r);
+                var bay = PortTripR7RoadGraph.GetHubBay(node.Hub);
+                Vector2 p = MapWorld(bay.CenterX, bay.CenterZ, r);
                 if (IsCompact && !r.Contains(p))
                 {
                     if (node.Hub != Guidance.TargetHub) continue;
-                    p = ClampToRect(p, r, 10f);
+                    p = ClampToRect(p, r, 10f, 10f);
                 }
-                Color col = node.Hub switch
-                {
-                    R7HubId.HQ => new Color(0.10f, 0.44f, 0.88f),
-                    R7HubId.Bank => new Color(0.38f, 0.28f, 0.78f),
-                    R7HubId.AgroA => new Color(0.92f, 0.68f, 0.12f),
-                    R7HubId.AgroB => new Color(0.88f, 0.42f, 0.10f),
-                    R7HubId.Packing => new Color(0.06f, 0.60f, 0.52f),
-                    R7HubId.Customs => new Color(0.28f, 0.34f, 0.44f),
-                    R7HubId.SeaportA => new Color(0.08f, 0.58f, 0.36f),
-                    R7HubId.LandPortB => new Color(0.84f, 0.22f, 0.18f),
-                    _ => Color.white
-                };
+                Color col = HubColor(node.Hub);
                 if (node.Hub == Guidance.TargetHub)
                     AddDot(vh, p, dotR + (IsCompact ? 3.2f : 5.5f), new Color(1.0f, 0.86f, 0.16f, 0.96f));
                 AddDot(vh, p, dotR, col);
@@ -184,88 +291,312 @@ namespace Game.PortTrip.Runtime
             Vector2 tp = MapWorld(TruckPos.x, TruckPos.z, r);
             Vector2 tf = HeadingUp ? Vector2.up : HeadingForward2D();
             Vector2 tr = new Vector2(tf.y, -tf.x);
-            float sz = IsCompact ? 8.2f : 14f;
+            float sz = IsCompact ? 8.2f : 13.5f;
             AddTri(vh, tp + tf * sz, tp - tf * (sz * 0.65f) - tr * (sz * 0.65f), tp - tf * (sz * 0.65f) + tr * (sz * 0.65f), new Color(0.96f, 0.22f, 0.16f));
+        }
+
+        static Color HubColor(R7HubId hub) => hub switch
+        {
+            R7HubId.HQ => new Color(0.10f, 0.44f, 0.88f),
+            R7HubId.Bank => new Color(0.38f, 0.28f, 0.78f),
+            R7HubId.AgroA => new Color(0.92f, 0.68f, 0.12f),
+            R7HubId.AgroB => new Color(0.88f, 0.42f, 0.10f),
+            R7HubId.Packing => new Color(0.06f, 0.60f, 0.52f),
+            R7HubId.Customs => new Color(0.28f, 0.34f, 0.44f),
+            R7HubId.SeaportA => new Color(0.08f, 0.58f, 0.36f),
+            R7HubId.LandPortB => new Color(0.84f, 0.22f, 0.18f),
+            _ => Color.white
+        };
+
+        void EnsurePoolSize(int count)
+        {
+            while (_pillPool.Count < count)
+            {
+                var pill = PortTripUiTheme.Panel(transform, $"Pill_{_pillPool.Count}", new Color(1f, 0.99f, 0.95f, 0.94f), false, false);
+                var prt = pill.GetComponent<RectTransform>();
+                prt.anchorMin = prt.anchorMax = new Vector2(0.5f, 0.5f);
+                var lbl = PortTripUiTheme.Label(pill.transform, _font, "", 11.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, false);
+                lbl.enableWordWrapping = false;
+                lbl.overflowMode = TextOverflowModes.Overflow;
+                PortTripUiTheme.Stretch(lbl.gameObject, 2f);
+                _pillPool.Add(pill);
+                _pillBgPool.Add(pill.GetComponent<Image>());
+                _pillTextPool.Add(lbl);
+            }
+            for (int i = 0; i < _pillPool.Count; i++)
+                _pillPool[i].SetActive(false);
+        }
+
+        void EnsureNorthPill()
+        {
+            if (_northPill != null) return;
+            _northPill = PortTripUiTheme.Panel(transform, "NorthIndicator", new Color(0.08f, 0.25f, 0.52f, 0.94f), false, false);
+            var nrt = _northPill.GetComponent<RectTransform>();
+            nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0.5f);
+            _northText = PortTripUiTheme.Label(_northPill.transform, _font, "N", 13f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Stretch(_northText.gameObject, 0f);
         }
 
         void RefreshLabels()
         {
-            foreach (var l in _labels)
-                if (l != null && l.transform.parent != null && l.transform.parent != transform)
-                    Destroy(l.transform.parent.gameObject);
-                else if (l != null)
-                    Destroy(l.gameObject);
-            _labels.Clear();
-            if (Graph == null || _font == null) return;
-            var r = rectTransform.rect;
-            if (r.width < 80f || r.height < 60f) return;
-
-            foreach (var node in Graph.Nodes)
+            if (_refreshingLayout) return;
+            _refreshingLayout = true;
+            try
             {
-                if (node.Hub == R7HubId.None) continue;
-                Vector2 raw = MapWorld(node.X, node.Z, r);
-                bool inside = r.Contains(raw);
-                if (IsCompact && !inside && node.Hub != Guidance.TargetHub) continue;
-
-                Vector2 p = IsCompact ? ClampToRect(raw, r, 28f) : raw;
-                string txt = PortTripR7Loc.HubName(node.Hub, shortName: IsCompact);
-
-                float xOff = 0f, yOff = IsCompact ? 12f : 0f;
-                if (!IsCompact)
+                _leaders.Clear();
+                if (Graph == null || _font == null)
                 {
-                    if (HeadingUp) { yOff = p.y > r.yMax - 28f ? -18f : 18f; }
-                    else
+                    foreach (var p in _pillPool) if (p != null) p.SetActive(false);
+                    if (_northPill != null) _northPill.SetActive(false);
+                    return;
+                }
+                var r = rectTransform.rect;
+                if (r.width < 80f || r.height < 60f) return;
+
+                // Collect visible hubs (positioned at separated bay centers matching 3D beacon & triggers!)
+                var items = new List<(R7RoadNode node, Vector2 dotPos, bool isTarget)>();
+                foreach (var node in Graph.Nodes)
+                {
+                    if (node.Hub == R7HubId.None) continue;
+                    var bay = PortTripR7RoadGraph.GetHubBay(node.Hub);
+                    Vector2 raw = MapWorld(bay.CenterX, bay.CenterZ, r);
+                    bool inside = r.Contains(raw);
+                    if (IsCompact && !inside && node.Hub != Guidance.TargetHub) continue;
+                    Vector2 p = IsCompact ? ClampToRect(raw, r, 10f, 10f) : raw;
+                    items.Add((node, p, node.Hub == Guidance.TargetHub));
+                }
+
+                // Order tightest central cluster first so they claim crisp non-overlapping lanes
+                items.Sort((a, b) => HubPriority(a.node.Hub).CompareTo(HubPriority(b.node.Hub)));
+
+                EnsurePoolSize(items.Count);
+
+                // Fixed obstacle rects: every hub dot, truck arrow, and N badge
+                var fixedObstacles = new List<Rect>();
+                float dotClear = IsCompact ? 9f : 15f;
+                foreach (var it in items)
+                    fixedObstacles.Add(MakeCenteredRect(it.dotPos, dotClear * 2f, dotClear * 2f));
+
+                Vector2 tp = MapWorld(TruckPos.x, TruckPos.z, r);
+                if (r.Contains(tp) || !IsCompact)
+                {
+                    float truckClear = IsCompact ? 13f : 22f;
+                    fixedObstacles.Add(MakeCenteredRect(tp, truckClear * 2f, truckClear * 2f));
+                }
+
+                // Upright "N" compass pill on Heading-Up minimap & full map
+                if (HeadingUp)
+                {
+                    EnsureNorthPill();
+                    _northPill.SetActive(true);
+                    float ns = IsCompact ? 16f : 26f;
+                    Vector2 np = ComputeNorthBadgePos(r);
+                    var nrt = _northPill.GetComponent<RectTransform>();
+                    nrt.sizeDelta = new Vector2(ns, ns);
+                    nrt.anchoredPosition = np;
+                    _northText.font = _font;
+                    _northText.fontSize = IsCompact ? 9.5f : 14f;
+                    _northPill.transform.SetAsLastSibling();
+                    fixedObstacles.Add(MakeCenteredRect(np, ns + (IsCompact ? 9f : 10f), ns + (IsCompact ? 9f : 10f)));
+                }
+                else if (_northPill != null)
+                {
+                    _northPill.SetActive(false);
+                }
+
+                var placedPillRects = new List<Rect>();
+                float fontSize = IsCompact ? 8.2f : 11.4f;
+                float pillH = IsCompact ? 15f : 24f;
+                float padX = IsCompact ? 8f : 16f;
+                float margin = IsCompact ? 3f : 8f;
+                float minGap = IsCompact ? 2f : 6f;
+
+                for (int idx = 0; idx < items.Count; idx++)
+                {
+                    var it = items[idx];
+                    string txt = PortTripR7Loc.HubName(it.node.Hub, shortName: IsCompact);
+                    var pill = _pillPool[idx];
+                    var img = _pillBgPool[idx];
+                    var lbl = _pillTextPool[idx];
+                    pill.name = $"Pill_{it.node.Id}";
+                    pill.SetActive(true);
+
+                    img.color = it.isTarget
+                        ? new Color(1f, 0.94f, 0.65f, 0.97f)
+                        : new Color(1f, 0.99f, 0.95f, 0.94f);
+
+                    lbl.font = _font;
+                    lbl.fontStyle = FontStyles.Bold;
+                    lbl.fontSize = fontSize;
+                    lbl.text = txt;
+                    lbl.enableAutoSizing = true;
+                    lbl.fontSizeMin = IsCompact ? 6.5f : 9.2f;
+                    lbl.fontSizeMax = IsCompact ? 8.5f : 11.6f;
+
+                    float maxW = IsCompact ? 66f : 196f;
+                    float minW = IsCompact ? 34f : 68f;
+                    Vector2 pref = lbl.GetPreferredValues(txt, maxW - padX, pillH);
+                    float pillW = Mathf.Clamp(pref.x + padX, minW, maxW);
+
+                    var prt = pill.GetComponent<RectTransform>();
+                    prt.sizeDelta = new Vector2(pillW, pillH);
+
+                    // Compute outward radial bias from map center
+                    Vector2 outward = it.dotPos - r.center;
+                    if (outward.sqrMagnitude < 4f) outward = Vector2.left;
+                    outward.Normalize();
+
+                    Vector2 bestCenter = ChooseBestPillPos(it.dotPos, pillW, pillH, outward, r, margin, minGap, fixedObstacles, placedPillRects, it.node.Hub);
+                    prt.anchoredPosition = bestCenter;
+
+                    var chosenRect = MakeCenteredRect(bestCenter, pillW, pillH);
+                    placedPillRects.Add(chosenRect);
+
+                    if (!IsCompact)
                     {
-                        switch (node.Hub)
+                        Color col = HubColor(it.node.Hub);
+                        col.a = 0.58f;
+                        _leaders.Add(new LeaderLine
                         {
-                            case R7HubId.HQ: yOff = -26f; break;
-                            case R7HubId.Bank: yOff = -26f; break;
-                            case R7HubId.AgroA: xOff = 90f; yOff = -18f; break;
-                            case R7HubId.AgroB: xOff = -90f; yOff = -18f; break;
-                            case R7HubId.Packing: xOff = 92f; yOff = -24f; break;
-                            case R7HubId.Customs: xOff = 92f; yOff = 24f; break;
-                            case R7HubId.SeaportA: xOff = 42f; yOff = -26f; break;
-                            case R7HubId.LandPortB: xOff = -42f; yOff = -26f; break;
-                        }
+                            DotPos = it.dotPos,
+                            PillCenter = bestCenter,
+                            PillSize = new Vector2(pillW, pillH),
+                            Color = col
+                        });
                     }
                 }
-                else
+            }
+            finally
+            {
+                _refreshingLayout = false;
+            }
+        }
+
+        Vector2 ChooseBestPillPos(
+            Vector2 dotPos,
+            float pillW,
+            float pillH,
+            Vector2 outward,
+            Rect bounds,
+            float margin,
+            float minGap,
+            List<Rect> fixedObstacles,
+            List<Rect> placedPills,
+            R7HubId hub)
+        {
+            float halfW = pillW * 0.5f;
+            float halfH = pillH * 0.5f;
+            float dxNear = halfW + (IsCompact ? 9f : 17f);
+            float dyNear = halfH + (IsCompact ? 9f : 17f);
+            float dxFar = dxNear + (IsCompact ? 10f : 44f);
+            float dyFar = dyNear + (IsCompact ? 10f : 28f);
+            float dxWide = dxNear + (IsCompact ? 18f : 112f);
+
+            // Preferred alternating side for central vertical/diagonal cluster so HQ / Packing / Customs breathe effortlessly
+            float sideBias = hub switch
+            {
+                R7HubId.Packing => 1f,
+                R7HubId.Customs => -1f,
+                R7HubId.HQ => -1f,
+                _ => (outward.x >= 0f ? 1f : -1f)
+            };
+
+            Vector2[] offsets = IsCompact
+                ? new[]
                 {
-                    // Keep upright label comfortably inside compact minimap frame
-                    if (p.y > r.yMax - 18f) yOff = -13f;
-                    else yOff = 12f;
+                    new Vector2(0f, dyNear),
+                    new Vector2(0f, -dyNear),
+                    new Vector2(dxNear * sideBias, 0f),
+                    new Vector2(-dxNear * sideBias, 0f),
+                    new Vector2(dxNear * sideBias * 0.8f, dyNear),
+                    new Vector2(-dxNear * sideBias * 0.8f, dyNear),
+                    new Vector2(dxNear * sideBias * 0.8f, -dyNear),
+                    new Vector2(-dxNear * sideBias * 0.8f, -dyNear),
+                    new Vector2(0f, dyFar),
+                    new Vector2(0f, -dyFar),
+                }
+                : new[]
+                {
+                    // Ring 1: crisp close cardinal positions (prefer sideBias for central hubs)
+                    new Vector2(dxNear * sideBias, 0f),
+                    new Vector2(-dxNear * sideBias, 0f),
+                    new Vector2(0f, dyNear),
+                    new Vector2(0f, -dyNear),
+                    // Ring 2: diagonals
+                    new Vector2(dxNear * sideBias * 0.85f, dyNear),
+                    new Vector2(-dxNear * sideBias * 0.85f, dyNear),
+                    new Vector2(dxNear * sideBias * 0.85f, -dyNear),
+                    new Vector2(-dxNear * sideBias * 0.85f, -dyNear),
+                    // Ring 3: generous staggered offsets when rotated 90° / 45° packs nodes together
+                    new Vector2(dxFar * sideBias, 0f),
+                    new Vector2(-dxFar * sideBias, 0f),
+                    new Vector2(dxFar * sideBias, dyNear),
+                    new Vector2(-dxFar * sideBias, dyNear),
+                    new Vector2(dxFar * sideBias, -dyNear),
+                    new Vector2(-dxFar * sideBias, -dyNear),
+                    new Vector2(0f, dyFar),
+                    new Vector2(0f, -dyFar),
+                    new Vector2(dxFar * sideBias, dyFar),
+                    new Vector2(-dxFar * sideBias, dyFar),
+                    new Vector2(dxFar * sideBias, -dyFar),
+                    new Vector2(-dxFar * sideBias, -dyFar),
+                    // Ring 4: wide outer callout shelves (keeps all 3 middle labels completely clear on narrow 90° maps!)
+                    new Vector2(dxWide * sideBias, 0f),
+                    new Vector2(-dxWide * sideBias, 0f),
+                    new Vector2(dxWide * sideBias, dyNear),
+                    new Vector2(-dxWide * sideBias, -dyNear),
+                    new Vector2(dxWide * sideBias, -dyNear),
+                    new Vector2(-dxWide * sideBias, dyNear),
+                    new Vector2(0f, dyFar + 26f),
+                    new Vector2(0f, -(dyFar + 26f)),
+                };
+
+            Vector2 bestPos = ClampToRect(dotPos + offsets[0], bounds, halfW + margin, halfH + margin);
+            float bestScore = float.MaxValue;
+
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector2 raw = dotPos + offsets[i];
+                Vector2 c = ClampToRect(raw, bounds, halfW + margin, halfH + margin);
+                Rect testRect = MakeCenteredRect(c, pillW, pillH);
+                Rect paddedRect = ExpandRect(testRect, minGap * 0.5f);
+
+                float score = 0f;
+
+                // Heavily penalize overlapping any placed label pill
+                foreach (var other in placedPills)
+                {
+                    float oa = OverlapArea(paddedRect, ExpandRect(other, minGap * 0.5f));
+                    if (oa > 0f) score += 100000f + oa * 12f;
                 }
 
-                var bgCol = node.Hub == Guidance.TargetHub
-                    ? new Color(1f, 0.94f, 0.65f, 0.96f)
-                    : new Color(1f, 0.99f, 0.95f, 0.92f);
-                var pill = PortTripUiTheme.Panel(transform, $"Pill_{node.Id}", bgCol, false, false);
-                var prt = pill.GetComponent<RectTransform>();
-                prt.anchorMin = prt.anchorMax = new Vector2(0.5f, 0.5f);
-                prt.sizeDelta = new Vector2(IsCompact ? 62f : 172f, IsCompact ? 15f : 24f);
-                prt.anchoredPosition = ClampToRect(new Vector2(p.x + xOff, p.y + yOff), r, IsCompact ? 32f : 86f);
-                var lbl = PortTripUiTheme.Label(pill.transform, _font, txt, IsCompact ? 8.2f : 11.8f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, false);
-                lbl.enableAutoSizing = true; lbl.fontSizeMin = IsCompact ? 6.5f : 9f; lbl.fontSizeMax = IsCompact ? 8.5f : 12f;
-                PortTripUiTheme.Stretch(lbl.gameObject, 1f);
-                _labels.Add(lbl);
+                // Strongly penalize covering any hub marker dot, truck arrow, or N badge
+                foreach (var obs in fixedObstacles)
+                {
+                    float oa = OverlapArea(testRect, obs);
+                    if (oa > 0f) score += 25000f + oa * 8f;
+                }
+
+                // Slightly penalize clamping distortion (keeps pill faithfully beside its anchor)
+                score += Vector2.Distance(raw, c) * 4f;
+
+                // Gentle distance preference + outward alignment
+                float dist = Vector2.Distance(c, dotPos);
+                score += dist * 0.75f + i * 2.5f;
+
+                Vector2 dir = (c - dotPos).normalized;
+                if (dir.sqrMagnitude > 0.01f)
+                    score -= Vector2.Dot(dir, outward) * 8f;
+
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestPos = c;
+                    if (score < 120f) break; // clean close zero-overlap hit
+                }
             }
 
-            // Upright "N" compass pill on Heading-Up minimap & full map so player keeps global awareness!
-            if (HeadingUp)
-            {
-                Vector2 f = HeadingForward2D();
-                Vector2 rt = new Vector2(f.y, -f.x);
-                Vector2 northDir = new Vector2(Vector2.Dot(Vector2.up, rt), Vector2.Dot(Vector2.up, f));
-                Vector2 np = r.center + northDir.normalized * (Mathf.Min(r.width, r.height) * 0.42f);
-                var npill = PortTripUiTheme.Panel(transform, "NorthIndicator", new Color(0.08f, 0.25f, 0.52f, 0.92f), false, false);
-                var nrt = npill.GetComponent<RectTransform>();
-                nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0.5f);
-                float ns = IsCompact ? 16f : 26f;
-                nrt.sizeDelta = new Vector2(ns, ns);
-                nrt.anchoredPosition = ClampToRect(np, r, IsCompact ? 10f : 18f);
-                PortTripUiTheme.Stretch(PortTripUiTheme.Label(npill.transform, _font, "N", IsCompact ? 9.5f : 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, false).gameObject, 0f);
-                _labels.Add(npill.GetComponentInChildren<TextMeshProUGUI>());
-            }
+            return bestPos;
         }
 
         static void AddRect(VertexHelper vh, float x0, float y0, float x1, float y1, Color c)
@@ -281,7 +612,9 @@ namespace Game.PortTrip.Runtime
 
         static void AddLine(VertexHelper vh, Vector2 a, Vector2 b, float thick, Color c)
         {
-            Vector2 dir = (b - a).normalized;
+            Vector2 delta = b - a;
+            if (delta.sqrMagnitude < 0.001f) return;
+            Vector2 dir = delta.normalized;
             Vector2 n = new Vector2(-dir.y, dir.x) * (thick * 0.5f);
             int i = vh.currentVertCount;
             vh.AddVert(a - n, c, Vector2.zero);

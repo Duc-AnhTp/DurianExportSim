@@ -304,9 +304,11 @@ namespace Game.PortTrip.Runtime
                     st.localRotation = Quaternion.Euler(0f, yaw, 0f);
 
                     var awn = awnings[(i + (side > 0 ? 1 : 0)) % awnings.Length];
-                    // Counter table + back wall frame (static solid collider ONLY on core booth footprint)
+                    // Counter table + back wall frame (v8: static solid colliders cover full booth + counter + fruit crates!)
                     MakeBox(st, "Booth", new Vector3(0f, 1.35f, -0.6f), new Vector3(6.2f, 2.7f, 2.8f), creamMat, true);
-                    MakeBox(st, "Counter", new Vector3(0f, 0.58f, 1.15f), new Vector3(5.8f, 1.16f, 1.0f), woodMat, false);
+                    MakeBox(st, "Counter", new Vector3(0f, 0.58f, 1.15f), new Vector3(5.8f, 1.16f, 1.0f), woodMat, true);
+                    var crateGuard = MakeBox(st, "CrateGuard", new Vector3(0f, 0.65f, 1.95f), new Vector3(5.4f, 1.3f, 1.15f), woodMat, true);
+                    crateGuard.GetComponent<Renderer>().enabled = false;
                     // Tilted striped canopy awning overhanging vendor front
                     MakeBox(st, "Canopy", new Vector3(0f, 3.05f, 0.4f), new Vector3(6.8f, 0.24f, 4.2f), awn, false, Quaternion.Euler(14f, 0f, 0f));
                     MakeCyl(st, "PostL", new Vector3(-2.85f, 1.45f, 1.85f), new Vector3(0.14f, 1.45f, 0.14f), slateMat);
@@ -382,13 +384,13 @@ namespace Game.PortTrip.Runtime
                 new Vector3(  3.2f, 0f,   -6.8f),
                 new Vector3(-98.2f, 0f,   -6.8f),
             };
-            // Loop 2 (East trade loop CCW: HQ -> E_S -> E_M -> PACK -> HQ)
+            // Loop 2 (v8 CCW East trade loop): South Eastbound z=-103.2 | East Northbound x=+108.2 | Mid Westbound z=-6.8 | Central Southbound x=-3.2
             Vector3[] loopEast =
             {
-                new Vector3(  3.2f, 0f, -103.2f),
+                new Vector3( -3.2f, 0f, -103.2f),
                 new Vector3(108.2f, 0f, -103.2f),
                 new Vector3(108.2f, 0f,   -6.8f),
-                new Vector3(  3.2f, 0f,   -6.8f),
+                new Vector3( -3.2f, 0f,   -6.8f),
             };
             // Loop 3 (Outer harbor express loop CCW: Bank -> E_S -> E_N -> W_N -> Bank)
             Vector3[] loopHarbor =
