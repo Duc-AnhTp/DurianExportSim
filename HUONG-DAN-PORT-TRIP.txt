@@ -1,20 +1,27 @@
 ================================================================
-MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe - r3)
-黄金季跨境 · 港口货运（离线 Windows x64 版 - r3）
+MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe - r4)
+黄金季跨境 · 港口货运（离线 Windows x64 版 - r4）
 ================================================================
 
 1. KHỞI CHẠY & THOÁT AN TOÀN / 启动与安全退出
 - Giải nén toàn bộ thư mục ZIP ra ổ đĩa (không chạy trực tiếp trong file nén).
 - Nhấp đúp `MuaVang.exe` (ngoại tuyến 100%, không cần mạng, không cài thêm phần mềm).
 - Ngôn ngữ mặc định: Tiếng Trung giản thể (`中文`). Bấm `VI` góc trên phải để đổi sang Tiếng Việt (mọi thông báo đang hiện cũng tự đổi ngôn ngữ ngay lập tức).
+- Logo và thông tin sinh viên chỉ hiển thị ở màn Chọn hợp đồng và Tổng kết, không lưu vào lịch sử ẩn danh.
 - Cách thoát game:
   · Trên màn Chọn hợp đồng hoặc màn Tổng kết: bấm nút `Thoát game` / `退出游戏` → hộp thoại xác nhận hiện lên (mặc định chọn `Hủy` / `取消`) → bấm `Xác nhận` / `确认` để thoát hẳn `MuaVang.exe`.
   · Khi đang lái xe: nhấn `Esc` (hoặc nút `Tạm dừng` / `暂停`) để đóng băng đồng hồ → bấm `Thoát game` / `退出游戏` → `Xác nhận` / `确认`.
 - 将整个压缩包解压后双击 `MuaVang.exe`（完全离线，无需联网或安装其他软件）。
 - 默认简体中文，点击右上角 `VI` 可随时切换为越南语（当前提示也会立即切换语言）。
+- 标志与学生信息仅在“选择合同”和“结算总结”界面展示，不写入匿名历史记录。
 - 退出方法：点击 `退出游戏`（游戏中先按 `Esc` 或 `暂停`）→ 弹窗默认选中 `取消` → 点击 `确认` 即可安全退出 `MuaVang.exe`。
 
-2. BA CHẾ ĐỘ THU TIỀN CỦA HỢP ĐỒNG A / 三种回款模式
+2. TÓM TẮT CHO GIẢNG VIÊN（三站路线与操作说明）
+- 三站顺序：① 仓库装货（装载黄金榴莲） → ② 检疫盖章（封签放行） → ③ 港口交付（限时90秒，不可跳站）。
+- 驾驶操作：`W/S` 或 `↑/↓` 前进/倒车 · `A/D` 或 `←/→` 转向 · `Space` 刹车 · `R` 脱困回车道。
+- 界面操作：`Esc` 暂停/取消（暂停冻结计时） · `Enter` 确认当前选中按钮 · 屏幕底部大按钮支持 Windows 多点触控（可在顶栏 `触控` 显隐）。
+
+3. BA CHẾ ĐỘ THU TIỀN CỦA HỢP ĐỒNG A / 三种回款模式
 - **Tự chơi · chưa rõ ngày thu (`自玩 · 回款未知`) — MẶC ĐỊNH**:
   · Trước khi ký, khách A cam kết trả sau 30 ngày nhưng có rủi ro trễ thêm 30 ngày (tới ngày 60). Màn hình chỉ hiển thị cả hai mức lãi giả định `105` (ngày 30) / `95` (ngày 60) và lịch sử tham khảo `7/10` — **không hé lộ trước kết quả**.
   · Khi bấm ký Hợp đồng A, hệ thống rút một lần duy nhất theo mô hình học tập (khoảng 70% đúng Ngày 30, 30% trễ Ngày 60; lịch sử không bảo đảm kết quả).
@@ -23,7 +30,7 @@ MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe - r3)
 - **Demo 60 ngày (`演示 · 60天`)**: cố định khách A trả trễ hạn Ngày 60 (minh họa đảo thứ tự A và B).
 - **Hợp đồng B** luôn trả ngay Ngày 0 (`+100` nếu lái đúng giờ), không quay số.
 
-3. VÍ DỤ CÁCH CHƠI & SỐ LIỆU (đơn vị: triệu VND / 百万越南盾)
+4. VÍ DỤ CÁCH CHƠI & SỐ LIỆU (đơn vị: triệu VND / 百万越南盾)
 - Vốn lô hàng: `900`. Hạn giao xe: `90 giây` (quá hạn phạt `5` đúng 1 lần; đúng sát `90.0s` không phạt).
 - Lộ trình: ① Kho nhận hàng (chất sầu riêng) → ② Kiểm dịch (niêm phong) → ③ Cảng giao (chốt kết quả & mở bảng so sánh).
 - Ví dụ 1 (lái đúng giờ 60s, chọn A ở chế độ Tự chơi):
@@ -33,10 +40,10 @@ MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe - r3)
 - Ví dụ 2 (lái quá hạn 92s): mỗi phương án bị trừ phạt trễ xe `5` đúng một lần ở Ngày 0 → `A(30)=100`, `A(60)=90`, `B=95` (tiền mặt giao N0 sau phạt: `A −905 / B +95`).
 - Va chạm vật lý 3D: nảy nhẹ và mất `+2 giây` (chống tính lặp khi giữ ga tì vào cùng 1 rào cho tới khi xe tách rào thật); **KHÔNG phạt tiền thêm do va chạm**.
 
-4. ĐIỀU KHIỂN / 操作说明
-- Bàn phím: `W/S` hoặc `↑/↓` tiến/lùi · `A/D` hoặc `←/→` rẽ · `Space` phanh · `R` thoát kẹt · `Esc` tạm dừng (đóng băng đồng hồ) · `Enter`/`Tab` điều hướng nút.
-- Cảm ứng đa điểm Windows: nút lớn `◀/TRÁI`, `▶/PHẢI`, `LÙI`, `GA` ở hai góc dưới; bật/tắt qua nút `Cảm ứng` / `触控`.
+5. ĐIỀU KHIỂN TIẾNG VIỆT
+- Bàn phím: `W/S` hoặc `↑/↓` tiến/lùi · `A/D` hoặc `←/→` rẽ · `Space` phanh · `R` thoát kẹt · `Esc` tạm dừng/đóng hộp thoại (đóng băng đồng hồ) · `Enter` xác nhận nút đang được chọn.
+- Cảm ứng đa điểm Windows: nút lớn `TRÁI`/`PHẢI`, `LÙI`, `GA` ở hai góc dưới; bật/tắt qua nút `Cảm ứng` / `触控`.
 
-5. LỊCH SỬ ẨN DANH & GIẤY PHÉP / 匿名记录与许可
+6. LỊCH SỬ ẨN DANH & GIẤY PHÉP / 匿名记录与许可
 - Chỉ lưu cục bộ tại `%USERPROFILE%\AppData\LocalLow\DefaultCompany\MuaVang\PortTripHistory.json` (mã phiên ẩn danh, không tên/email/IP).
 - Giấy phép kèm theo: `OFL.txt`, `NOTO-CJK-LICENSE.txt`, `KENNEY-CC0-LICENSE.txt`. Không đóng gói font bản quyền Microsoft Windows.
