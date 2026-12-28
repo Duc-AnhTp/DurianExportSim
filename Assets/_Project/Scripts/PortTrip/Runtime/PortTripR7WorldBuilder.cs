@@ -574,15 +574,15 @@ namespace Game.PortTrip.Runtime
             // Packing Hall shifted slightly south so the separated loading bay (-24.5, -20.5) sits cleanly in front of the docks!
             Box(root, "Pack_Hall", new Vector3(-32f, 4.2f, -30.0f), new Vector3(24f, 8.4f, 9.2f), white, true);
             Box(root, "Pack_Roof", new Vector3(-32f, 8.8f, -30.0f), new Vector3(25.6f, 1.1f, 10.6f), teal);
-            // 4-corner open intersection canopy outside the 14m road lanes -> ZERO obstruction!
-            Box(root, "Pack_ColSW", new Vector3(-9.2f, 4.4f, -19.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_ColSE", new Vector3(9.2f, 4.4f, -19.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_ColNW", new Vector3(-9.2f, 4.4f, -0.8f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_ColNE", new Vector3(9.2f, 4.4f, -0.8f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_BeamS", new Vector3(0f, 8.8f, -19.2f), new Vector3(19.6f, 1.2f, 1.5f), teal);
-            Box(root, "Pack_BeamN", new Vector3(0f, 8.8f, -0.8f), new Vector3(19.6f, 1.2f, 1.5f), teal);
-            Box(root, "Pack_BeamW", new Vector3(-9.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 19.6f), teal);
-            Box(root, "Pack_BeamE", new Vector3(9.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 19.6f), teal);
+            // 4-corner open intersection canopy widened outside 14m lanes + 20ft rig swing!
+            Box(root, "Pack_ColSW", new Vector3(-11.2f, 4.4f, -21.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColSE", new Vector3(11.2f, 4.4f, -21.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColNW", new Vector3(-11.2f, 4.4f, 1.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColNE", new Vector3(11.2f, 4.4f, 1.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_BeamS", new Vector3(0f, 8.8f, -21.2f), new Vector3(23.6f, 1.2f, 1.5f), teal);
+            Box(root, "Pack_BeamN", new Vector3(0f, 8.8f, 1.2f), new Vector3(23.6f, 1.2f, 1.5f), teal);
+            Box(root, "Pack_BeamW", new Vector3(-11.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 23.6f), teal);
+            Box(root, "Pack_BeamE", new Vector3(11.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 23.6f), teal);
 
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Packing);
             Box(root, "Pack_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.14f, 0.78f, 0.70f), 0.26f));
