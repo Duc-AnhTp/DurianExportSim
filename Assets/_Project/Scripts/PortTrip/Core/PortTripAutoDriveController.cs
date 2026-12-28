@@ -455,12 +455,22 @@ namespace Game.PortTrip.Core
                 }
             }
 
-            // Slow smoothly for final bay entry (both off-road bays & on-road port arches) so trailer stops inside with zero overshoot!
+            // Slow smoothly for final bay entry:
+            // - off-road curb bays use gentle 4.5/7.5/11.0 cap so 20ft trailer aligns squarely (psi ~5 deg!)
+            // - on-road port arches (SeaportA, LandPortB) brake from highway speed via sqrt(dist*decel) so zero overshoot!
             if (target.isBayCenter)
             {
                 Status = AutoDriveStatus.ApproachBay;
-                float decelCap = (float)Math.Sqrt(Math.Max(0f, distToAim - 2.0f) * Math.Max(6.0f, p.BrakeDecel * 0.72f));
-                float approachCap = distToAim < 8f ? 4.2f : Math.Min(p.MaxForwardSpeed, Math.Max(4.2f, decelCap));
+                float approachCap;
+                if (bay.IsOffRoadBay)
+                {
+                    approachCap = distToAim < 8f ? 4.5f : (distToAim < 18f ? 7.5f : 11.0f);
+                }
+                else
+                {
+                    float decelCap = (float)Math.Sqrt(Math.Max(0f, distToAim - 2.0f) * Math.Max(6.0f, p.BrakeDecel * 0.72f));
+                    approachCap = distToAim < 8f ? 4.2f : Math.Min(p.MaxForwardSpeed, Math.Max(4.2f, decelCap));
+                }
                 desiredSpeed = Math.Min(desiredSpeed, approachCap);
             }
             else if (target.isBayEntry)
