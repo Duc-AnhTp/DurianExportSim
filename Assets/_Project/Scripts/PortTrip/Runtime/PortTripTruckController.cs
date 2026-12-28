@@ -9,12 +9,18 @@ namespace Game.PortTrip.Runtime
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed class PortTripTruckController : MonoBehaviour
     {
-        public float MaxForwardSpeed = 11.5f;   // ~41 km/h port speed limit (326m ~45-70s demo!)
-        public float MaxReverseSpeed = 6.5f;
-        public float Acceleration = 16f;
-        public float BrakeDecel = 22f;
-        public float TurnRateDeg = 105f;
+        public float MaxForwardSpeed = 19.5f;   // ~70 km/h regional highway speed (610m route in ~35-55s presentation pace!)
+        public float MaxReverseSpeed = 8.5f;
+        public float Acceleration = 24f;
+        public float BrakeDecel = 30f;
+        public float TurnRateDeg = 112f;
         public float WheelRadius = 0.45f;
+
+        // Playable region bounds (defaults to r5 quay; r6 overrides from PortTripRoadGraph!)
+        public float BoundsMinX = -63.5f;
+        public float BoundsMaxX = 63.5f;
+        public float BoundsMinZ = -41.5f;
+        public float BoundsMaxZ = 41.5f;
 
         public MultiTouchControlState TouchState { get; } = new MultiTouchControlState();
         public float CurrentSpeed { get; private set; }
@@ -269,14 +275,21 @@ namespace Game.PortTrip.Runtime
 
         public void Teleport(Vector3 position, Quaternion rotation)
         {
-            transform.SetPositionAndRotation(position, rotation);
             if (_rb != null)
             {
+                var origInterp = _rb.interpolation;
+                _rb.interpolation = RigidbodyInterpolation.None;
+                transform.SetPositionAndRotation(position, rotation);
                 _rb.position = position;
                 _rb.rotation = rotation;
                 _rb.velocity = Vector3.zero;
                 _rb.angularVelocity = Vector3.zero;
                 Physics.SyncTransforms();
+                _rb.interpolation = origInterp;
+            }
+            else
+            {
+                transform.SetPositionAndRotation(position, rotation);
             }
         }
 
@@ -401,14 +414,15 @@ namespace Game.PortTrip.Runtime
             ForwardSpeed = fwdVel;
             CurrentSpeed = Mathf.Abs(fwdVel);
 
-            // Safety clamp inside quay island bounds so truck can never fall into abyss
+            // Safety clamp inside active map bounds (r5 quay or r6 region configured via PortTripRoadGraph)
             Vector3 pos = _rb.position;
             pos.y = _spawnPos.y;
-            if (pos.x < -64f || pos.x > 64f || pos.z < -42f || pos.z > 42f)
+            if (pos.x < BoundsMinX || pos.x > BoundsMaxX || pos.z < BoundsMinZ || pos.z > BoundsMaxZ)
             {
-                pos.x = Mathf.Clamp(pos.x, -63.5f, 63.5f);
-                pos.z = Mathf.Clamp(pos.z, -41.5f, 41.5f);
+                pos.x = Mathf.Clamp(pos.x, BoundsMinX, BoundsMaxX);
+                pos.z = Mathf.Clamp(pos.z, BoundsMinZ, BoundsMaxZ);
                 _rb.position = pos;
+                transform.position = pos;
             }
 
             // Only re-arm collision counter once truck genuinely backs away (> 2.0m & > 0.45s without contact)!

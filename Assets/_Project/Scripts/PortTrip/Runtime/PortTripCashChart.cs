@@ -13,6 +13,9 @@ namespace Game.PortTrip.Runtime
     {
         public TripComparison Data;
         public bool HasData;
+        public bool ShowA30 = true;
+        public bool ShowA60 = true;
+        public bool ShowB = true;
 
         // Logical Y domain: -1020 .. +220 triệu VND (hiển thị rõ cú âm -900 của A và mức +95/+100/+105!)
         const float MinY = -1020f;
@@ -21,10 +24,13 @@ namespace Game.PortTrip.Runtime
         readonly System.Collections.Generic.List<TextMeshProUGUI> _labels = new System.Collections.Generic.List<TextMeshProUGUI>();
         TMP_FontAsset _font;
 
-        public void SetData(TripComparison comp, TMP_FontAsset font)
+        public void SetData(TripComparison comp, TMP_FontAsset font, bool showA30 = true, bool showA60 = true, bool showB = true)
         {
             Data = comp;
             HasData = true;
+            ShowA30 = showA30;
+            ShowA60 = showA60;
+            ShowB = showB;
             _font = font;
             SetVerticesDirty();
             RefreshLabels();
@@ -65,9 +71,9 @@ namespace Game.PortTrip.Runtime
             bool a30Chosen = Data.ChosenContract == ContractId.A && Data.ActiveScenario == PaymentScenario.OnTimeDay30;
             bool a60Chosen = Data.ChosenContract == ContractId.A && Data.ActiveScenario == PaymentScenario.LateDay60;
 
-            PlotSeries(vh, r, Data.B_Day0, colB, bChosen ? 4.8f : 3.0f, bChosen ? 7.5f : 5.5f);
-            PlotSeries(vh, r, Data.A_Day30, colA30, a30Chosen ? 4.8f : 3.0f, a30Chosen ? 7.5f : 5.5f);
-            PlotSeries(vh, r, Data.A_Day60, colA60, a60Chosen ? 4.8f : 3.0f, a60Chosen ? 7.5f : 5.5f);
+            if (ShowB) PlotSeries(vh, r, Data.B_Day0, colB, bChosen ? 4.8f : 3.0f, bChosen ? 7.5f : 5.5f);
+            if (ShowA30) PlotSeries(vh, r, Data.A_Day30, colA30, a30Chosen ? 4.8f : 3.0f, a30Chosen ? 7.5f : 5.5f);
+            if (ShowA60) PlotSeries(vh, r, Data.A_Day60, colA60, a60Chosen ? 4.8f : 3.0f, a60Chosen ? 7.5f : 5.5f);
         }
 
         void PlotSeries(VertexHelper vh, Rect r, ContractOutcome o, Color col, float thickness, float dotR)
@@ -149,21 +155,25 @@ namespace Game.PortTrip.Runtime
             SpawnText(d30, new Vector2(MapPoint(0.5f, MinY, r).x, r.yMin + 14f), new Vector2(88f, 22f), PortTripUiTheme.Ink, 13.5f, TextAlignmentOptions.Center, true);
             SpawnText(d60, new Vector2(MapPoint(1f, MinY, r).x, r.yMin + 14f), new Vector2(88f, 22f), PortTripUiTheme.Ink, 13.5f, TextAlignmentOptions.Center, true);
 
-            // End value tags cleanly placed in right margin (ZERO dot/line overlap!)
+            // End value tags cleanly placed in right margin (ONLY for accepted buyers!)
             float xEnd = MapPoint(1f, 0f, r).x + 56f;
-            float baseTop = MapPoint(1f, Data.A_Day30.Day60.CumulativeCash, r).y;
-            SpawnText($"A30: {Data.A_Day30.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop + 20f), new Vector2(96f, 20f), PortTripUiTheme.HighlightA, 12.5f, TextAlignmentOptions.MidlineLeft, true);
-            SpawnText($"B: {Data.B_Day0.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop), new Vector2(96f, 20f), PortTripUiTheme.HighlightB, 12.5f, TextAlignmentOptions.MidlineLeft, true);
-            SpawnText($"A60: {Data.A_Day60.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop - 20f), new Vector2(96f, 20f), PortTripUiTheme.HighlightA60, 12.5f, TextAlignmentOptions.MidlineLeft, true);
+            float baseTop = MapPoint(1f, ShowA30 ? Data.A_Day30.Day60.CumulativeCash : (ShowB ? Data.B_Day0.Day60.CumulativeCash : Data.A_Day60.Day60.CumulativeCash), r).y;
+            if (ShowA30) SpawnText($"A30: {Data.A_Day30.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop + 20f), new Vector2(96f, 20f), PortTripUiTheme.HighlightA, 12.5f, TextAlignmentOptions.MidlineLeft, true);
+            if (ShowB) SpawnText($"B: {Data.B_Day0.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop), new Vector2(96f, 20f), PortTripUiTheme.HighlightB, 12.5f, TextAlignmentOptions.MidlineLeft, true);
+            if (ShowA60) SpawnText($"A60: {Data.A_Day60.FinalProfit:+#;-#;0}", new Vector2(xEnd, baseTop - 20f), new Vector2(96f, 20f), PortTripUiTheme.HighlightA60, 12.5f, TextAlignmentOptions.MidlineLeft, true);
 
-            // Day 0 dip label cleanly BELOW the point, plus note pre-penalty when driving late or rush express fee!
-            Vector2 pDip = MapPoint(0f, Data.A_Day30.Day0.CumulativeCash, r);
-            string tag = "";
-            if (Data.ExpressFee > 0 && Data.DrivingLate) tag = $" (−{Data.ExpressFee}−5)";
-            else if (Data.ExpressFee > 0) tag = $" (−{Data.ExpressFee})";
-            else if (Data.DrivingLate) tag = " (−5)";
-            string dipTxt = $"A: {Data.A_Day30.Day0.CumulativeCash}{tag}";
-            SpawnText(dipTxt, new Vector2(pDip.x + 30f, pDip.y - 18f), new Vector2(126f, 20f), PortTripUiTheme.HighlightA60, 11.8f, TextAlignmentOptions.Center, true);
+            // Day 0 dip label cleanly BELOW the point ONLY when A is plotted!
+            if (ShowA30 || ShowA60)
+            {
+                var srcA = ShowA30 ? Data.A_Day30 : Data.A_Day60;
+                Vector2 pDip = MapPoint(0f, srcA.Day0.CumulativeCash, r);
+                string tag = "";
+                if (Data.ExpressFee > 0 && Data.DrivingLate) tag = $" (−{Data.ExpressFee}−5)";
+                else if (Data.ExpressFee > 0) tag = $" (−{Data.ExpressFee})";
+                else if (Data.DrivingLate) tag = " (−5)";
+                string dipTxt = $"A: {srcA.Day0.CumulativeCash}{tag}";
+                SpawnText(dipTxt, new Vector2(pDip.x + 30f, pDip.y - 18f), new Vector2(126f, 20f), PortTripUiTheme.HighlightA60, 11.8f, TextAlignmentOptions.Center, true);
+            }
         }
 
         void SpawnText(string text, Vector2 anchoredPos, Vector2 size, Color col, float fs, TextAlignmentOptions align, bool bold = false)

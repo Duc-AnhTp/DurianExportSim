@@ -1,3 +1,4 @@
+using Game.PortTrip.Core;
 using UnityEngine;
 
 namespace Game.PortTrip.Runtime
@@ -8,11 +9,12 @@ namespace Game.PortTrip.Runtime
         public PortTripTruckController Truck;
         public bool OrbitMode = true;
         public bool PanoramaMode;
+        public MapLandmark PanoramaTarget = MapLandmark.SeaportA;
 
-        // Sunny isometric angle looking diagonally NE across the port toward ocean & cargo ship!
-        public Vector3 FollowOffset = new Vector3(-18f, 22f, -21f);
+        // Sunny isometric angle with generous look-ahead so upcoming intersections & bridges read clearly!
+        public Vector3 FollowOffset = new Vector3(-20f, 30f, -28f);
         public float SmoothTime = 0.22f;
-        public float LeadDistance = 4.2f;
+        public float LeadDistance = 9.5f;
 
         Vector3 _velocity;
         float _orbitAngle = 215f;
@@ -50,9 +52,18 @@ namespace Game.PortTrip.Runtime
 
             if (PanoramaMode)
             {
-                // Pulled-back scenic panorama framing FULL tops of both working gantry cranes, booms, cargo ship bridge, dockworkers & truck!
-                Vector3 panPos = new Vector3(-2f, 34f, -14f);
-                Vector3 panLook = new Vector3(29f, 11f, 40f);
+                Vector3 panPos;
+                Vector3 panLook;
+                if (PanoramaTarget == MapLandmark.LandBorderB)
+                {
+                    panPos = new Vector3(130f, 34f, 44f);
+                    panLook = new Vector3(172f, 10f, 98f);
+                }
+                else
+                {
+                    panPos = new Vector3(-192f, 34f, 52f);
+                    panLook = new Vector3(-155f, 10f, 110f);
+                }
                 transform.position = Vector3.SmoothDamp(transform.position, panPos, ref _velocity, 0.45f, Mathf.Infinity, Mathf.Min(dt, 0.05f));
                 transform.LookAt(panLook);
                 return;
@@ -60,10 +71,10 @@ namespace Game.PortTrip.Runtime
 
             if (OrbitMode)
             {
-                _orbitAngle += dt * 4.5f;
+                _orbitAngle += dt * 3.8f;
                 float rad = _orbitAngle * Mathf.Deg2Rad;
-                Vector3 center = new Vector3(6f, 2f, 4f);
-                Vector3 orbitPos = center + new Vector3(Mathf.Cos(rad) * 76f, 46f, Mathf.Sin(rad) * 62f);
+                Vector3 center = new Vector3(0f, 4f, 15f);
+                Vector3 orbitPos = center + new Vector3(Mathf.Cos(rad) * 195f, 115f, Mathf.Sin(rad) * 155f);
                 transform.position = Vector3.Lerp(transform.position, orbitPos, Mathf.Clamp01(dt * 3f)) + shakeOffset;
                 transform.LookAt(center);
                 return;
@@ -75,19 +86,18 @@ namespace Game.PortTrip.Runtime
             if (Truck != null && Truck.CurrentSpeed > 0.6f)
                 lead = Target.forward * Mathf.Clamp01(Truck.ForwardSpeed / Truck.MaxForwardSpeed) * LeadDistance;
 
-            Vector3 lookPoint = Target.position + Vector3.up * 1.4f + lead * 0.45f;
-            Vector3 desiredPos = ClampCamera(Target.position + FollowOffset + lead * 0.65f);
+            Vector3 lookPoint = Target.position + Vector3.up * 1.6f + lead * 0.6f;
+            Vector3 desiredPos = ClampCamera(Target.position + FollowOffset + lead * 0.85f);
 
-            // Simple anti-occlusion guard: stay elevated above cranes/warehouses & never dip below deck/water
             transform.position = Vector3.SmoothDamp(transform.position, desiredPos, ref _velocity, SmoothTime, Mathf.Infinity, Mathf.Min(dt, 0.05f)) + shakeOffset;
             transform.LookAt(lookPoint);
         }
 
         static Vector3 ClampCamera(Vector3 p)
         {
-            p.x = Mathf.Clamp(p.x, -86f, 66f);
-            p.y = Mathf.Clamp(p.y, 14f, 52f);
-            p.z = Mathf.Clamp(p.z, -66f, 44f);
+            p.x = Mathf.Clamp(p.x, -260f, 260f);
+            p.y = Mathf.Clamp(p.y, 16f, 140f);
+            p.z = Mathf.Clamp(p.z, -170f, 160f);
             return p;
         }
     }
