@@ -513,10 +513,10 @@ namespace Game.PortTrip.Runtime
 
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.AgroA);
             Box(root, "AgroA_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.95f, 0.74f, 0.16f), 0.26f));
-            // Orchard Gateway Arch framing entrance to Agro-Zone A
-            Box(root, "AgroA_GateN", new Vector3(-186.5f, 4.0f, -26.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
-            Box(root, "AgroA_GateS", new Vector3(-186.5f, 4.0f, -43.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
-            Box(root, "AgroA_GateTop", new Vector3(-186.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 18.6f), gold);
+            // Orchard Gateway Arch framing entrance to Agro-Zone A (widened for 20ft articulated rig)
+            Box(root, "AgroA_GateN", new Vector3(-186.5f, 4.0f, -24.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
+            Box(root, "AgroA_GateS", new Vector3(-186.5f, 4.0f, -45.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
+            Box(root, "AgroA_GateTop", new Vector3(-186.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 22.6f), gold);
 
             Box(root, "AgroA_Shed", new Vector3(-203f, 3.2f, -35f), new Vector3(10f, 6.4f, 15f), wood, true);
             Box(root, "AgroA_Roof", new Vector3(-203f, 6.8f, -35f), new Vector3(11.6f, 1.0f, 16.6f), roof);
@@ -545,10 +545,10 @@ namespace Game.PortTrip.Runtime
 
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.AgroB);
             Box(root, "AgroB_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.90f, 0.48f, 0.14f), 0.26f));
-            // Orchard Gateway Arch framing entrance to Agro-Zone B
-            Box(root, "AgroB_GateN", new Vector3(181.5f, 4.0f, -26.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
-            Box(root, "AgroB_GateS", new Vector3(181.5f, 4.0f, -43.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
-            Box(root, "AgroB_GateTop", new Vector3(181.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 18.6f), orange);
+            // Orchard Gateway Arch framing entrance to Agro-Zone B (widened for 20ft articulated rig)
+            Box(root, "AgroB_GateN", new Vector3(181.5f, 4.0f, -24.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
+            Box(root, "AgroB_GateS", new Vector3(181.5f, 4.0f, -45.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
+            Box(root, "AgroB_GateTop", new Vector3(181.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 22.6f), orange);
 
             Box(root, "AgroB_Terrace", new Vector3(212f, 1.4f, -35f), new Vector3(44f, 2.8f, 70f), MakeStd(new Color(0.32f, 0.52f, 0.30f)));
             Box(root, "AgroB_Barn", new Vector3(199f, 3.8f, -35f), new Vector3(10f, 7.6f, 16f), wall, true);
@@ -610,20 +610,20 @@ namespace Game.PortTrip.Runtime
             // Separated pull-in inspection bay in front of Customs Office (east of intersection!)
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Customs);
             Box(root, "Cust_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.42f, 0.50f, 0.72f), 0.26f));
-            Box(root, "Cust_Office", new Vector3(24f, 4.0f, 78f), new Vector3(18f, 8f, 12f), cream, true);
-            Box(root, "Cust_Roof", new Vector3(24f, 8.4f, 78f), new Vector3(19.4f, 1.0f, 13.4f), slate);
-            Box(root, "Cust_Trim", new Vector3(24f, 9.1f, 78f), new Vector3(20f, 0.4f, 14f), gold);
+            Box(root, "Cust_Office", new Vector3(24f, 4.0f, 80.5f), new Vector3(18f, 8f, 12f), cream, true);
+            Box(root, "Cust_Roof", new Vector3(24f, 8.4f, 80.5f), new Vector3(19.4f, 1.0f, 13.4f), slate);
+            Box(root, "Cust_Trim", new Vector3(24f, 9.1f, 80.5f), new Vector3(20f, 0.4f, 14f), gold);
 
-            // 4-corner open intersection customs canopy outside all 14m road lanes!
-            Box(root, "Cust_ColSW", new Vector3(-9.2f, 4.4f, 45.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_ColSE", new Vector3(9.2f, 4.4f, 45.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_ColNW", new Vector3(-9.2f, 4.4f, 64.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_ColNE", new Vector3(9.2f, 4.4f, 64.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_BeamS", new Vector3(0f, 8.8f, 45.8f), new Vector3(19.8f, 1.3f, 1.8f), slate);
-            Box(root, "Cust_BeamN", new Vector3(0f, 8.8f, 64.2f), new Vector3(19.8f, 1.3f, 1.8f), slate);
-            Box(root, "Cust_BeamW", new Vector3(-9.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 19.8f), slate);
-            Box(root, "Cust_BeamE", new Vector3(9.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 19.8f), slate);
-            Box(root, "Cust_ArchBand", new Vector3(0f, 9.7f, 45.8f), new Vector3(20.4f, 0.45f, 2.2f), gold);
+            // 4-corner open intersection customs canopy outside all 14m road lanes + wide 20ft rig swing!
+            Box(root, "Cust_ColSW", new Vector3(-11.2f, 4.4f, 43.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColSE", new Vector3(11.2f, 4.4f, 43.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColNW", new Vector3(-11.2f, 4.4f, 66.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColNE", new Vector3(11.2f, 4.4f, 66.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_BeamS", new Vector3(0f, 8.8f, 43.8f), new Vector3(23.8f, 1.3f, 1.8f), slate);
+            Box(root, "Cust_BeamN", new Vector3(0f, 8.8f, 66.2f), new Vector3(23.8f, 1.3f, 1.8f), slate);
+            Box(root, "Cust_BeamW", new Vector3(-11.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 23.8f), slate);
+            Box(root, "Cust_BeamE", new Vector3(11.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 23.8f), slate);
+            Box(root, "Cust_ArchBand", new Vector3(0f, 9.7f, 43.8f), new Vector3(24.4f, 0.45f, 2.2f), gold);
 
             // Red/Green inspection signal lamps on Customs office face
             Box(root, "Cust_LampBox", new Vector3(14.5f, 5.2f, 69.5f), new Vector3(1.8f, 3.2f, 0.8f), slate);
@@ -1232,16 +1232,16 @@ namespace Game.PortTrip.Runtime
             // 3. Agro-Zone A & B: orchard crate stacks, greenhouse sheds & tractor trailers
             for (int i = 0; i < 4; i++)
                 Box(decor, $"AgroA_Crate_{i}", new Vector3(-196f + i * 2.8f, 0.9f, -64f), new Vector3(2.2f, 1.8f, 2.2f), crateWood, true);
-            Box(decor, "AgroA_Shed", new Vector3(-194f, 2.4f, -48f), new Vector3(14f, 4.8f, 8f), white, true);
-            Box(decor, "AgroA_ShedRoof", new Vector3(-194f, 5.1f, -48f), new Vector3(15f, 0.7f, 9f), yellow);
-            BuildDurianTree(decor, new Vector3(-206f, 0f, -42f), 1.15f);
-            BuildDurianTree(decor, new Vector3(-206f, 0f, -58f), 1.0f);
+            Box(decor, "AgroA_Shed", new Vector3(-214f, 2.4f, -52f), new Vector3(14f, 4.8f, 8f), white, true);
+            Box(decor, "AgroA_ShedRoof", new Vector3(-214f, 5.1f, -52f), new Vector3(15f, 0.7f, 9f), yellow);
+            BuildDurianTree(decor, new Vector3(-226f, 0f, -42f), 1.15f);
+            BuildDurianTree(decor, new Vector3(-226f, 0f, -58f), 1.0f);
 
-            // Agro-Zone B premium greenhouses
+            // Agro-Zone B premium greenhouses (shifted south, clear of bay driveway)
             for (int i = 0; i < 2; i++)
             {
-                Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -48f - i * 16f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f), true);
-                Box(decor, $"AgroB_GHRoof_{i}", new Vector3(198f, 4.6f, -48f - i * 16f), new Vector3(16.8f, 0.6f, 9.6f), orange);
+                Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -58f - i * 15f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f), true);
+                Box(decor, $"AgroB_GHRoof_{i}", new Vector3(198f, 4.6f, -58f - i * 15f), new Vector3(16.8f, 0.6f, 9.6f), orange);
             }
             for (int i = 0; i < 3; i++)
                 Box(decor, $"AgroB_Crate_{i}", new Vector3(190f + i * 2.8f, 0.9f, -72f), new Vector3(2.2f, 1.8f, 2.2f), orange, true);

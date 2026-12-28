@@ -184,12 +184,12 @@ namespace Game.PortTrip.Core
                 float dz = bay.CenterZ - hubNode.Z;
                 if (bay.SizeZ > bay.SizeX)
                 {
-                    // North-South bay offset east/west of road (AgroA, AgroB): pull in parallel north-south!
+                    // North-South bay offset east/west of road (AgroA, AgroB): pull in cleanly through widened gate opening!
                     float approachSign = Math.Sign(pz - bay.CenterZ);
                     if (Math.Abs(approachSign) < 0.1f) approachSign = -1f;
                     if (_waypoints.Count > 0) _waypoints.RemoveAt(_waypoints.Count - 1);
                     _waypoints.Add((hubNode.X, bay.CenterZ + approachSign * 14.0f, false, true, false));
-                    _waypoints.Add((bay.CenterX, bay.CenterZ + approachSign * 7.0f, false, true, false));
+                    _waypoints.Add((bay.CenterX * 0.55f + hubNode.X * 0.45f, bay.CenterZ + approachSign * 5.0f, false, true, false));
                     _waypoints.Add((bay.CenterX, bay.CenterZ - approachSign * 1.5f, false, true, true));
                 }
                 else
@@ -294,7 +294,7 @@ namespace Game.PortTrip.Core
                 var wp = _waypoints[_wpIndex];
                 float dx = wp.x - px, dz = wp.z - pz;
                 float dist = (float)Math.Sqrt(dx * dx + dz * dz);
-                float passRadius = wp.isBayExit ? 5.8f : (wp.isBayEntry ? 5.2f : 7.8f);
+                float passRadius = wp.isBayExit ? 5.8f : (wp.isBayEntry ? 5.2f : (_wpIndex == 1 ? 4.8f : 7.8f));
                 if (dist <= passRadius) _wpIndex++;
                 else break;
             }
@@ -483,11 +483,12 @@ namespace Game.PortTrip.Core
                 throttle = 0.08f; // hold speed softly
             }
 
-            // If sharply misaligned in tight bay turn, slow gently to keep trailer clean
+            // If sharply misaligned in tight bay turn, slow down enough to tighten turn radius and prevent yard orbiting
             if (Math.Abs(angDeg) > 65f && !brake)
             {
-                throttle = Math.Min(throttle, 0.35f);
-                if (currentForwardSpeed > 5.0f) { brake = true; throttle = 0f; }
+                float sharpCap = (target.isBayEntry || target.isBayCenter) ? 2.5f : 4.8f;
+                throttle = Math.Min(throttle, 0.30f);
+                if (currentForwardSpeed > sharpCap) { brake = true; throttle = 0f; }
             }
 
             cmd.Throttle = throttle;
