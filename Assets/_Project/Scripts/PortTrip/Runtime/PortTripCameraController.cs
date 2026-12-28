@@ -10,6 +10,10 @@ namespace Game.PortTrip.Runtime
         public bool OrbitMode = true;
         public bool PanoramaMode;
         public MapLandmark PanoramaTarget = MapLandmark.SeaportA;
+        public bool UseCustomPanorama;
+        public Vector3 CustomPanoramaPos;
+        public Vector3 CustomPanoramaLook;
+        public float MinX = -260f, MaxX = 260f, MinZ = -170f, MaxZ = 160f;
 
         // Sunny isometric angle with generous look-ahead so upcoming intersections & bridges read clearly!
         public Vector3 FollowOffset = new Vector3(-20f, 30f, -28f);
@@ -54,7 +58,12 @@ namespace Game.PortTrip.Runtime
             {
                 Vector3 panPos;
                 Vector3 panLook;
-                if (PanoramaTarget == MapLandmark.LandBorderB)
+                if (UseCustomPanorama)
+                {
+                    panPos = CustomPanoramaPos;
+                    panLook = CustomPanoramaLook;
+                }
+                else if (PanoramaTarget == MapLandmark.LandBorderB)
                 {
                     panPos = new Vector3(130f, 34f, 44f);
                     panLook = new Vector3(172f, 10f, 98f);
@@ -93,11 +102,11 @@ namespace Game.PortTrip.Runtime
             transform.LookAt(lookPoint);
         }
 
-        static Vector3 ClampCamera(Vector3 p)
+        Vector3 ClampCamera(Vector3 p)
         {
-            p.x = Mathf.Clamp(p.x, -260f, 260f);
+            p.x = Mathf.Clamp(p.x, MinX, MaxX);
             p.y = Mathf.Clamp(p.y, 16f, 140f);
-            p.z = Mathf.Clamp(p.z, -170f, 160f);
+            p.z = Mathf.Clamp(p.z, MinZ, MaxZ);
             return p;
         }
     }

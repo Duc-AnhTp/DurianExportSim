@@ -62,8 +62,9 @@ namespace Game.PortTrip.Core
 
     public enum LangCode
     {
-        ZH = 0, // Mặc định: Giản thể Trung Quốc
-        VI = 1  // Tiếng Việt
+        ZH = 0, // Default: Simplified Chinese
+        VI = 1, // Legacy r5/r6 compatibility only (not exposed in r7)
+        EN = 2  // English (r7 default toggle)
     }
 
     public static class PortTripConstants

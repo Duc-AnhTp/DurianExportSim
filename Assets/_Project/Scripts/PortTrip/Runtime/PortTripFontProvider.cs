@@ -15,8 +15,17 @@ namespace Game.PortTrip.Runtime
         static TMP_FontAsset _combinedFont;
         static Font _osFallbackFont;
 
+        public static TMP_FontAsset GetR7EmbeddedFont(TMP_FontAsset r7Sdf)
+        {
+            if (r7Sdf != null) return r7Sdf;
+            return GetUiFont(null);
+        }
+
         public static TMP_FontAsset GetUiFont(TMP_FontAsset optionalPrimary)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return optionalPrimary;
+#else
             if (_combinedFont != null) return _combinedFont;
 
             TMP_FontAsset osDyn = TryCreateOsDynamicFontAsset();
@@ -37,6 +46,7 @@ namespace Game.PortTrip.Runtime
 
             _combinedFont = optionalPrimary;
             return _combinedFont;
+#endif
         }
 
         public static Font GetLegacyFallbackFont()

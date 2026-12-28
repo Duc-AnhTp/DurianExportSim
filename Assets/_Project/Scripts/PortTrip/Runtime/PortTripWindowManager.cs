@@ -39,6 +39,10 @@ namespace Game.PortTrip.Runtime
 
         public static bool ToggleFullscreen()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Screen.fullScreen = !Screen.fullScreen;
+            return Screen.fullScreen;
+#else
             if (IsFullscreen)
             {
                 int w = Mathf.Min(1280, Mathf.Max(800, Mathf.FloorToInt(Screen.currentResolution.width * 0.86f / 16f) * 16));
@@ -52,6 +56,7 @@ namespace Game.PortTrip.Runtime
                 Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
                 return true;
             }
+#endif
         }
     }
 }
