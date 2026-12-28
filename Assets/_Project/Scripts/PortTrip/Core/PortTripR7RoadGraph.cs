@@ -89,8 +89,9 @@ namespace Game.PortTrip.Core
 
         public readonly List<R7RoadNode> Nodes = new List<R7RoadNode>();
         public readonly List<R7RoadEdge> Edges = new List<R7RoadEdge>();
+        public readonly HashSet<int> BlockedEdges = new HashSet<int>();
         readonly Dictionary<string, int> _idToIdx = new Dictionary<string, int>();
-        readonly List<List<(int to, float len)>> _adj = new List<List<(int, float)>>();
+        readonly List<List<(int to, float len, int edgeIdx)>> _adj = new List<List<(int, float, int)>>();
 
         public PortTripR7RoadGraph()
         {
@@ -175,7 +176,7 @@ namespace Game.PortTrip.Core
             int idx = Nodes.Count;
             Nodes.Add(new R7RoadNode(id, x, z, hub, bridge));
             _idToIdx[id] = idx;
-            _adj.Add(new List<(int, float)>());
+            _adj.Add(new List<(int, float, int)>());
             return idx;
         }
 
@@ -186,10 +187,35 @@ namespace Game.PortTrip.Core
             float dx = Nodes[b].X - Nodes[a].X;
             float dz = Nodes[b].Z - Nodes[a].Z;
             float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            int edgeIdx = Edges.Count;
             Edges.Add(new R7RoadEdge(a, b, len, isBridge));
-            _adj[a].Add((b, len));
-            _adj[b].Add((a, len));
+            _adj[a].Add((b, len, edgeIdx));
+            _adj[b].Add((a, len, edgeIdx));
         }
+
+        public int FindEdgeIndex(string idA, string idB)
+        {
+            int a = GetNodeIndex(idA);
+            int b = GetNodeIndex(idB);
+            if (a < 0 || b < 0) return -1;
+            for (int i = 0; i < Edges.Count; i++)
+            {
+                var e = Edges[i];
+                if ((e.A == a && e.B == b) || (e.A == b && e.B == a)) return i;
+            }
+            return -1;
+        }
+
+        public bool SetEdgeBlocked(string idA, string idB, bool blocked)
+        {
+            int idx = FindEdgeIndex(idA, idB);
+            if (idx < 0) return false;
+            if (blocked) BlockedEdges.Add(idx);
+            else BlockedEdges.Remove(idx);
+            return true;
+        }
+
+        public void ClearBlockedEdges() => BlockedEdges.Clear();
 
         public int GetNodeIndex(string id) => _idToIdx.TryGetValue(id, out int idx) ? idx : -1;
         public R7RoadNode GetNode(string id) => Nodes[_idToIdx[id]];
@@ -276,17 +302,34 @@ namespace Game.PortTrip.Core
             g.OffRoadDistanceMeters = proj.dist;
 
             var e = Edges[proj.edgeIdx];
-            var pathFromA = FindShortestPath(e.A, targetIdx, out float distFromA);
-            var pathFromB = FindShortestPath(e.B, targetIdx, out float distFromB);
+            bool edgeBlocked = BlockedEdges.Contains(proj.edgeIdx);
+            var pathFromA = FindShortestPath(e.A, targetIdx, out float distFromA, BlockedEdges);
+            var pathFromB = FindShortestPath(e.B, targetIdx, out float distFromB, BlockedEdges);
 
-            float dToA = Dist(proj.x, proj.z, Nodes[e.A].X, Nodes[e.A].Z);
-            float dToB = Dist(proj.x, proj.z, Nodes[e.B].X, Nodes[e.B].Z);
+            float dToA = edgeBlocked ? float.MaxValue * 0.25f : Dist(proj.x, proj.z, Nodes[e.A].X, Nodes[e.A].Z);
+            float dToB = edgeBlocked ? float.MaxValue * 0.25f : Dist(proj.x, proj.z, Nodes[e.B].X, Nodes[e.B].Z);
+            if (edgeBlocked)
+            {
+                // Allow escaping off the currently occupied blocked edge back to the nearer end node
+                dToA = Dist(proj.x, proj.z, Nodes[e.A].X, Nodes[e.A].Z);
+                dToB = Dist(proj.x, proj.z, Nodes[e.B].X, Nodes[e.B].Z);
+            }
 
-            float totalA = dToA + distFromA;
-            float totalB = dToB + distFromB;
+            bool reachableA = pathFromA.Count > 0;
+            bool reachableB = pathFromB.Count > 0;
+            if (!reachableA && !reachableB)
+            {
+                g.Valid = false;
+                g.NodePath = new List<int>();
+                g.TotalRoadDistanceMeters = -1f;
+                return g;
+            }
+
+            float totalA = reachableA ? (dToA + distFromA) : float.MaxValue;
+            float totalB = reachableB ? (dToB + distFromB) : float.MaxValue;
 
             float fwdLen = (float)Math.Sqrt(fwdX * fwdX + fwdZ * fwdZ);
-            if (fwdLen > 0.01f)
+            if (fwdLen > 0.01f && reachableA && reachableB)
             {
                 float fx = fwdX / fwdLen, fz = fwdZ / fwdLen;
                 float dotA = DotUnit(fx, fz, Nodes[e.A].X - px, Nodes[e.A].Z - pz);
@@ -358,6 +401,11 @@ namespace Game.PortTrip.Core
 
         public List<int> FindShortestPath(int startIdx, int targetIdx, out float totalCost)
         {
+            return FindShortestPath(startIdx, targetIdx, out totalCost, BlockedEdges);
+        }
+
+        public List<int> FindShortestPath(int startIdx, int targetIdx, out float totalCost, ISet<int> blockedEdges)
+        {
             int n = Nodes.Count;
             var dist = new float[n];
             var prev = new int[n];
@@ -374,8 +422,9 @@ namespace Game.PortTrip.Core
                 if (u < 0 || u == targetIdx) break;
                 visited[u] = true;
 
-                foreach (var (to, len) in _adj[u])
+                foreach (var (to, len, edgeIdx) in _adj[u])
                 {
+                    if (blockedEdges != null && blockedEdges.Contains(edgeIdx)) continue;
                     float nd = dist[u] + len;
                     if (nd < dist[to])
                     {

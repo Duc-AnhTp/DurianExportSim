@@ -167,6 +167,7 @@ namespace Game.PortTrip.Core
         public bool UsedMrlLab;
         public bool UsedDeepFreeze;
         public bool UsedFxHedge;
+        public bool UsedAutoDrive; // Sticky assist badge — ranked together by NetProfit (Q14)
         public bool DrivingLate;
         public double ElapsedSeconds;
         public double DeadlineSeconds;
@@ -230,6 +231,7 @@ namespace Game.PortTrip.Core
         public string PayTerm = "LC30";
         public int PaymentDays = 30;
         public bool UsedCoFta;
+        public bool UsedAutoDrive; // Optional in legacy JSON (defaults false)
         public bool DrivingLate;
         public double ElapsedSeconds;
         public double DeadlineSeconds;

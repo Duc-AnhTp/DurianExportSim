@@ -238,6 +238,43 @@ namespace Game.PortTrip.Core
             ["cloud_queued"] = ("排队待发 ({0})", "Offline Queued ({0}) · Auto-Retry"),
             ["cloud_rejected"] = ("线上已退回：{0}", "Server Rejected: {0}"),
             ["cloud_error"] = ("暂未接通 · 本机已保存", "Cloud Unreachable · Saved Locally"),
+
+            // Auto Drive, 20ft Reefer Trailer, Seal & Time Scale (Q1–Q18, 100% R7 SDF glyphs)
+            ["btn_autodrive_on"] = ("Auto[G]", "Auto Drive [G]"),
+            ["btn_autodrive_off"] = ("自动开[G]", "Auto ON [G]"),
+            ["btn_speed_x1"] = ("×1", "×1"),
+            ["btn_speed_x2"] = ("×2", "×2"),
+            ["btn_speed_x4"] = ("×4", "×4"),
+            ["lbl_assist"] = ("自动", "Assist"),
+            ["lbl_assist_tag"] = ("[自动]", "[Assist]"),
+            ["lbl_jackknife_warn"] = ("转角过大！请缓倒车", "High hitch angle! Slow reverse"),
+            ["lbl_jackknife_crit"] = ("严重折角！请停并回正", "Jackknife alert! Stop & straighten"),
+            ["lbl_ad_red"] = ("自动：红灯等待", "Auto: Waiting at red"),
+            ["lbl_ad_drive"] = ("自动行驶中", "Auto driving"),
+            ["lbl_ad_park"] = ("自动进位停车", "Auto parking"),
+            ["lbl_ad_takeover"] = ("已接管 · ×1", "Manual takeover · ×1"),
+            ["lbl_ad_reroute"] = ("原路受堵，已转走安全路线", "Road blocked, rerouted safely"),
+            ["lbl_ad_blocked"] = ("路线不通，无可用车道！", "Route blocked, no safe path!"),
+            ["lbl_ad_blocked_body"] = ("当前路线受堵，车已安全停稳。请选择手动驾驶、放开路线或继续等待。", "Current path is blocked and the rig stopped safely. Choose manual drive, clear road, or wait."),
+            ["btn_ad_manual"] = ("手动驾驶", "Drive Manually"),
+            ["btn_ad_clear"] = ("放开路线", "Clear Block"),
+            ["lbl_next_title"] = ("本步已完成 · 前往站点", "Step Complete · Next Stop"),
+            ["btn_continue"] = ("继续前往", "Continue"),
+            ["reason_bank"] = ("前往冷链与贸融银行：办理贷款与冷链保值。", "Go to Trade Bank Hub to draw loan & cold-chain hedge."),
+            ["reason_agro_a"] = ("前往标准农业产区A：采购并装柜标准果。", "Go to Agro-Zone A to buy and load standard durian."),
+            ["reason_agro_b"] = ("前往精品农业产区B：采购并装柜精选果。", "Go to Agro-Zone B to buy and load premium durian."),
+            ["reason_pack"] = ("前往分拣质检中心：包装、检疫并锁签。", "Go to Packing & QC Center to pack, inspect & seal."),
+            ["reason_customs"] = ("前往海关与原产地中心：办理C/O并通关。", "Go to Customs Hall to file C/O and clear customs."),
+            ["reason_port_a"] = ("前往国际海运港A：交付货柜并结算损益。", "Go to Seaport A to deliver and settle ERP P&L."),
+            ["reason_border_b"] = ("前往跨境陆路口岸B：交付货柜并结算损益。", "Go to Land Port B to deliver and settle ERP P&L."),
+            ["lbl_loading_crates"] = ("正在装柜… 点击跳过", "Loading crates… Click to skip"),
+            ["lbl_sealing"] = ("正在关门锁签… 点击跳过", "Closing & sealing… Click to skip"),
+            ["btn_skip_anim"] = ("跳过", "Skip"),
+            ["lbl_trailer_not_in"] = ("请将冷链箱停入亮光区", "Pull 20ft reefer trailer into bay"),
+            ["lbl_seal_active"] = ("已锁签", "Sealed"),
+            ["lbl_empty_box"] = ("空箱", "Empty"),
+            ["erp_assist_note"] = ("本局使用：自动 [自动]（无额外费用 · 同榜按净利润排）", "Assist used: Auto Drive [Assist] ($0 fee · ranked together by Net Profit)"),
+            ["erp_manual_note"] = ("本局全程手动驾驶", "Manual driving throughout"),
         };
 
         public static string T(string key)
@@ -295,6 +332,18 @@ namespace Game.PortTrip.Core
             R7DemoPreset.MfnRedChannelStorm => T("preset_mfn"),
             R7DemoPreset.Net30LateCashCrunch => T("preset_late"),
             _ => T("preset_random")
+        };
+
+        public static string NextStopReason(R7HubId hub) => hub switch
+        {
+            R7HubId.Bank => T("reason_bank"),
+            R7HubId.AgroA => T("reason_agro_a"),
+            R7HubId.AgroB => T("reason_agro_b"),
+            R7HubId.Packing => T("reason_pack"),
+            R7HubId.Customs => T("reason_customs"),
+            R7HubId.SeaportA => T("reason_port_a"),
+            R7HubId.LandPortB => T("reason_border_b"),
+            _ => ""
         };
     }
 }

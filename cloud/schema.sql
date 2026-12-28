@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     used_mrl_lab INTEGER NOT NULL CHECK(used_mrl_lab IN (0, 1)),
     used_deep_freeze INTEGER NOT NULL CHECK(used_deep_freeze IN (0, 1)),
     used_fx_hedge INTEGER NOT NULL CHECK(used_fx_hedge IN (0, 1)),
+    used_auto_drive INTEGER NOT NULL DEFAULT 0 CHECK(used_auto_drive IN (0, 1)),
     macro_event TEXT NOT NULL,
     customs_event TEXT NOT NULL,
     customs_choice INTEGER NOT NULL CHECK(customs_choice IN (0, 1)),

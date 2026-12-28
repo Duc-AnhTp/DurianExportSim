@@ -283,10 +283,12 @@ namespace Game.PortTrip.Runtime
             Box(root, "LandHillsNE", new Vector3(205f, -1.0f, 152f), new Vector3(160f, 2.0f, 52f), MakeStd(new Color(0.42f, 0.56f, 0.36f), 0.08f), true);
 
             // Outer guard walls matching PortTripR7RoadGraph bounds [-250..250, -170..170]
+            // Closed continuous North wall spanning x = -243 .. +244 (fixed former gap x = 123 .. 160 at z = 131!)
             Box(root, "Wall_S", new Vector3(0f, 0.8f, -162f), new Vector3(490f, 1.6f, 1.8f), curb, true);
             Box(root, "Wall_W", new Vector3(-242f, 0.8f, -15f), new Vector3(1.8f, 1.6f, 296f), curb, true);
             Box(root, "Wall_E", new Vector3(242f, 0.8f, -15f), new Vector3(1.8f, 1.6f, 296f), curb, true);
             Box(root, "Wall_NW", new Vector3(-60f, 0.8f, 131f), new Vector3(366f, 1.6f, 1.6f), curb, true);
+            Box(root, "Wall_N_GapClose", new Vector3(141.5f, 0.8f, 131f), new Vector3(38f, 1.6f, 1.6f), curb, true);
             Box(root, "Wall_NE", new Vector3(202f, 0.8f, 131f), new Vector3(84f, 1.6f, 1.6f), curb, true);
 
             // Layered low-poly hills framing every horizon (no empty grass voids!)
@@ -1593,13 +1595,13 @@ namespace Game.PortTrip.Runtime
 
         void OnTriggerEnter(Collider other)
         {
-            if (other.GetComponentInParent<PortTripTruckController>() != null)
+            if (other.GetComponentInParent<PortTripTruckController>() != null || other.GetComponentInParent<PortTripTrailerMarker>() != null)
                 OnTruckEntered?.Invoke(Hub);
         }
 
         void OnTriggerExit(Collider other)
         {
-            if (other.GetComponentInParent<PortTripTruckController>() != null)
+            if (other.GetComponentInParent<PortTripTruckController>() != null || other.GetComponentInParent<PortTripTrailerMarker>() != null)
                 OnTruckExited?.Invoke(Hub);
         }
     }

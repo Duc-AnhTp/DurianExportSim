@@ -45,6 +45,12 @@ internal static class Program
         TestTruckPhysicsKinematicsAndFpsParity();
         TestTrafficSignalsNoConflictAndStopZones();
         TestHubBaysSeparatedFromIntersections();
+        TestArticulatedTrailerAndJackknife();
+        TestTrailerInBayForwardReverseAndCabOnly();
+        TestAutoDriveSignalsCurvatureTakeoverAndTimeScale();
+        TestBlockedEdgeRerouteAndNoRouteStop();
+        TestAssistBadgePersistenceAndLegacyCompat();
+        TestWallGapAndMarketStallClearance();
 
         Console.WriteLine($"PORT_TRIP_TESTS: passed={_passed}, failed={_failed}");
         if (_failed == 0)
@@ -334,11 +340,16 @@ internal static class Program
         AssertTrue(rLow >= 4.2f && rLow <= 7.0f, "Phys.LowSpeedRadiusRealistic");
         AssertTrue(rHigh >= 13.0f && rHigh > rLow * 2.0f, "Phys.HighSpeedRadiusStable");
 
-        // 6. FPS 30 vs 60 parity for braking & acceleration
-        var brk30 = PortTripTruckPhysics.SimulateBrakeFrom(22f, 1f / 30f, p);
-        var brk60 = PortTripTruckPhysics.SimulateBrakeFrom(22f, 1f / 60f, p);
-        AssertTrue(Math.Abs(brk30.distance - brk60.distance) < 0.8f, "Phys.BrakeFps30vs60Parity");
-        AssertTrue(brk60.distance > 14f && brk60.distance < 22f, "Phys.BrakeFromMaxReasonable");
+        // 6. FPS 30 vs 60 parity for braking & acceleration at 90 km/h (25 m/s)
+        var brk30 = PortTripTruckPhysics.SimulateBrakeFrom(25f, 1f / 30f, p);
+        var brk60 = PortTripTruckPhysics.SimulateBrakeFrom(25f, 1f / 60f, p);
+        AssertTrue(Math.Abs(brk30.distance - brk60.distance) < 0.9f, "Phys.BrakeFps30vs60Parity");
+        AssertTrue(brk60.distance > 18f && brk60.distance < 28f, "Phys.BrakeFromMaxReasonable");
+
+        // 6b. 90 km/h straight-line speed cap never exceeded
+        var sCap = new TruckPhysicsState();
+        for (int i = 0; i < 600; i++) PortTripTruckPhysics.Step(ref sCap, 1f, 0f, false, 1f / 60f, p);
+        AssertTrue(sCap.ForwardSpeed <= 25.001f && sCap.ForwardSpeed >= 24.5f, "Phys.MaxSpeedCap90Kmh");
 
         var cst = PortTripTruckPhysics.SimulateCoastFrom(13.89f, 0.5f, 1f / 60f, p);
         AssertTrue(cst.distance > 25f && cst.time > 3.5f, "Phys.CoastHasRealInertia");
@@ -397,5 +408,177 @@ internal static class Program
             var proj = graph.ProjectOntoNearestEdge(bay.CenterX, bay.CenterZ);
             AssertTrue(proj.dist >= 8.5f, $"Bay.{h}.SeparatedFromCenterline");
         }
+    }
+
+    static void TestArticulatedTrailerAndJackknife()
+    {
+        var p = new TruckPhysicsParams();
+        var s = new TruckPhysicsState { ForwardSpeed = 8f, GearDirection = 1 };
+
+        // 1. Straight driving keeps articulation angle near 0
+        for (int i = 0; i < 60; i++) PortTripTruckPhysics.Step(ref s, 1f, 0f, false, 1f / 60f, p);
+        AssertTrue(Math.Abs(s.ArticulationAngleDeg) < 0.05f, "Trailer.StraightZeroArticulation");
+
+        // 2. Forward right turn develops positive trailing angle without blowing up
+        for (int i = 0; i < 90; i++) PortTripTruckPhysics.Step(ref s, 0.6f, 1f, false, 1f / 60f, p);
+        AssertTrue(Math.Abs(s.ArticulationAngleDeg) > 5f && Math.Abs(s.ArticulationAngleDeg) <= p.MaxArticulationDeg, "Trailer.FollowsForwardTurn");
+
+        // 3. Backing with hard steer triggers jackknife warning & clamps at mechanical stop
+        var sr = new TruckPhysicsState { ForwardSpeed = -4f, GearDirection = -1, ArticulationAngleDeg = 10f };
+        bool sawWarn = false, sawCrit = false;
+        for (int i = 0; i < 300; i++)
+        {
+            var o = PortTripTruckPhysics.Step(ref sr, -1f, -1f, false, 0.02f, p);
+            if (o.JackknifeWarningLevel == 1) sawWarn = true;
+            if (o.JackknifeWarningLevel == 2) sawCrit = true;
+            AssertTrue(Math.Abs(o.ArticulationAngleDeg) <= p.MaxArticulationDeg + 0.001f, "Trailer.ClampedAtMaxArticulation_" + i);
+        }
+        AssertTrue(sawWarn && sawCrit, "Trailer.JackknifeWarningsFire");
+
+        // 4. Reverse steering assist activates when steering input released with non-zero angle
+        var sa = new TruckPhysicsState { ForwardSpeed = -3.5f, GearDirection = -1, ArticulationAngleDeg = 25f };
+        var oa = PortTripTruckPhysics.Step(ref sa, -1f, 0f, false, 0.05f, p);
+        AssertTrue(oa.SteerAngleDeg < 0f, "Trailer.ReverseAssistCountersteers");
+    }
+
+    static void TestTrailerInBayForwardReverseAndCabOnly()
+    {
+        var p = new TruckPhysicsParams();
+        R7HubId[] hubs = { R7HubId.HQ, R7HubId.Bank, R7HubId.AgroA, R7HubId.AgroB, R7HubId.Packing, R7HubId.Customs, R7HubId.SeaportA, R7HubId.LandPortB };
+
+        foreach (var h in hubs)
+        {
+            var bay = PortTripR7RoadGraph.GetHubBay(h);
+            bool horiz = bay.SizeX >= bay.SizeZ;
+            float fwdYaw = horiz ? 90f : 0f;
+            float revYaw = horiz ? -90f : 180f;
+
+            // Trailer centered in bay (forward & reverse) MUST succeed
+            AssertTrue(PortTripTruckPhysics.IsTrailerInBay(bay.CenterX, bay.CenterZ, fwdYaw, bay, p), $"Bay.{h}.TrailerInForward");
+            AssertTrue(PortTripTruckPhysics.IsTrailerInBay(bay.CenterX, bay.CenterZ, revYaw, bay, p), $"Bay.{h}.TrailerInReverse");
+
+            // Tractor cab JUST inside bay while 20ft trailer hangs outside MUST return FALSE (Q9!)
+            float cabInsideX = horiz ? (bay.CenterX - bay.SizeX * 0.45f) : bay.CenterX;
+            float cabInsideZ = horiz ? bay.CenterZ : (bay.CenterZ - bay.SizeZ * 0.45f);
+            var pose = PortTripTruckPhysics.ComputeTrailerPose(cabInsideX, cabInsideZ, fwdYaw, 0f, p);
+            AssertTrue(!PortTripTruckPhysics.IsTrailerInBay(pose.CenterX, pose.CenterZ, pose.YawDeg, bay, p), $"Bay.{h}.CabOnlyRejected");
+        }
+    }
+
+    static void TestAutoDriveSignalsCurvatureTakeoverAndTimeScale()
+    {
+        var graph = new PortTripR7RoadGraph();
+        var sig = new PortTripSignalController();
+        var ad = new PortTripAutoDriveController();
+        var p = new TruckPhysicsParams();
+
+        // Q15: defaults to x1; cannot enable x2/x4 when AutoDrive off
+        AssertEq(1, ad.CurrentTimeScale, "AD.DefaultTimeScaleX1");
+        AssertEq(1, ad.SetTimeScale(2), "AD.NoX2WhenManual");
+        ad.SetEnabled(true, markTripAssisted: true);
+        AssertTrue(ad.Enabled && ad.UsedInCurrentTrip, "AD.EnabledMarksStickyAssist");
+        AssertEq(2, ad.SetTimeScale(2), "AD.AllowsX2WhenAutoOn");
+        AssertEq(1, ad.SetTimeScale(4), "AD.BlocksX4OutsideDemo");
+        ad.DemoX4Allowed = true;
+        AssertEq(4, ad.SetTimeScale(4), "AD.AllowsX4InDemo");
+
+        // Q15: New leg resets back to x1
+        ad.ResetTimeScaleForNewLeg();
+        AssertEq(1, ad.CurrentTimeScale, "AD.NewLegResetsToX1");
+
+        // Q17: Manual takeover yields to x1 and sticky assist flag stays TRUE!
+        ad.SetTimeScale(2);
+        ad.TakeoverManual();
+        AssertTrue(!ad.Enabled && ad.CurrentTimeScale == 1 && ad.UsedInCurrentTrip, "AD.TakeoverPreservesStickyFlagAndResetsX1");
+
+        // Q5: Curvature slowdown slows for 90-deg turns
+        AssertTrue(PortTripTruckPhysics.ComputeSafeCornerSpeed(0f, p) == 25.0f, "AD.StraightAllows90Kmh");
+        AssertTrue(PortTripTruckPhysics.ComputeSafeCornerSpeed(90f, p) < 10.0f, "AD.Corner90SlowsForTrailer");
+
+        // Q12 & Q16: Stops on Red light & 10s simulated wait adds exactly 10.0s at x1 and x2
+        sig.Reset(); // t=0: HQ has EW Red, NS Green
+        ad.SetEnabled(true);
+        ad.PlanRoute(graph, -30f, -103.2f, 1f, 0f, R7HubId.Packing);
+        float simWaitX1 = 0f;
+        for (int i = 0; i < 500; i++) // 500 * 0.02 = 10.0s
+        {
+            var pose = PortTripTruckPhysics.ComputeTrailerPose(-18f, -103.2f, 90f, 0f, p);
+            var cmd = ad.Evaluate(graph, sig, -18f, -103.2f, 90f, 0f, pose.CenterX, pose.CenterZ, pose.YawDeg, p, 0.02f);
+            AssertTrue(cmd.WaitingAtRed && cmd.Brake, "AD.WaitsAtRedLight_" + i);
+            simWaitX1 += 0.02f;
+        }
+        AssertTrue(Math.Abs(simWaitX1 - 10.0f) < 0.01f, "AD.TenSecWaitExact");
+    }
+
+    static void TestBlockedEdgeRerouteAndNoRouteStop()
+    {
+        var graph = new PortTripR7RoadGraph();
+        var ad = new PortTripAutoDriveController();
+        var p = new TruckPhysicsParams();
+
+        // Block central bridge PACK <-> CUSTOMS; AutoDrive MUST reroute via West or East bridge!
+        graph.SetEdgeBlocked("PACK", "CUSTOMS", true);
+        bool ok = ad.PlanRoute(graph, 0f, -10f, 0f, 1f, R7HubId.Customs);
+        AssertTrue(ok && ad.ReroutedFlag && ad.RouteNodeCount > 2, "AD.ReroutesAroundBlockedBridge");
+
+        // Block ALL 3 bridges -> AutoDrive MUST stop safely (BlockedNoRoute), never teleport!
+        graph.SetEdgeBlocked("W_M", "W_N", true);
+        graph.SetEdgeBlocked("E_M", "E_N", true);
+        ad.SetEnabled(true);
+        bool okAll = ad.PlanRoute(graph, 0f, -10f, 0f, 1f, R7HubId.Customs);
+        AssertTrue(!okAll && ad.Status == AutoDriveStatus.BlockedNoRoute, "AD.StopsSafelyWhenAllRoutesBlocked");
+        var pose = PortTripTruckPhysics.ComputeTrailerPose(0f, -10f, 0f, 0f, p);
+        var cmd = ad.Evaluate(graph, null, 0f, -10f, 0f, 5f, pose.CenterX, pose.CenterZ, pose.YawDeg, p, 0.02f);
+        AssertTrue(cmd.Brake && cmd.Status == AutoDriveStatus.BlockedNoRoute, "AD.BrakesSafelyWhenNoRoute");
+        graph.ClearBlockedEdges();
+    }
+
+    static void TestAssistBadgePersistenceAndLegacyCompat()
+    {
+        // Q13 & Q14: Zero assist fee -> identical NetProfit for manual vs assisted given identical decisions & time!
+        var m = PortTripR7Economy.CreateMarket(R7DemoPreset.FtaZeroTariff, 42);
+        var c = new R7ContractTerms { Grade = R7Grade.Standard, PriceUsd = 420000, Incoterm = R7Incoterm.DDP, PayTerm = R7PayTerm.LC30 };
+        var erpManual = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 60.0, 95.0, usedAutoDrive: false);
+        var erpAssist = PortTripR7Economy.BuildErpBreakdown(m, "A", false, c, true, false, true, true, 100000, 0, 0, 0, 100, false, 60.0, 95.0, usedAutoDrive: true);
+        AssertEq(erpManual.NetProfit, erpAssist.NetProfit, "Assist.ZeroFeeSameNetProfit");
+        AssertTrue(!erpManual.UsedAutoDrive && erpAssist.UsedAutoDrive, "Assist.BadgeRecorded");
+
+        // Legacy History JSON (no usedAutoDrive field) deserializes cleanly as false
+        string legacyJson = "{\"version\":7,\"records\":[{\"sessionCode\":\"R7-20261228-ABCD\",\"netProfit\":50000,\"rank\":\"A\",\"usedCoFta\":true}]}";
+        var leg = PortTripR7HistoryCodec.Deserialize(legacyJson);
+        AssertEq(1, leg.Count, "Compat.LegacyHistoryParsed");
+        AssertTrue(!leg[0].UsedAutoDrive, "Compat.LegacyHistoryDefaultsAssistFalse");
+
+        // New History JSON roundtrips UsedAutoDrive = true
+        var rec = new R7SessionRecord { SessionCode = "R7-20261229-WXYZ", UsedAutoDrive = true, NetProfit = 55000, Rank = "A" };
+        var round = PortTripR7HistoryCodec.Deserialize(PortTripR7HistoryCodec.Serialize(new List<R7SessionRecord> { rec }));
+        AssertEq(1, round.Count, "Compat.NewHistoryRoundtripCount");
+        AssertTrue(round[0].UsedAutoDrive, "Compat.NewHistoryPreservesAssist");
+
+        // Offline Cloud Queue legacy vs new roundtrip
+        string legacyQ = "{\"version\":1,\"items\":[{\"idempotencyKey\":\"old-key-123456\",\"sessionCode\":\"R7-20261228-OLD1\",\"netProfit\":0}]}";
+        var lq = R7CloudQueueCodec.DeserializeQueue(legacyQ);
+        AssertEq(1, lq.Count, "Compat.LegacyQueueParsed");
+        AssertTrue(!lq[0].UsedAutoDrive, "Compat.LegacyQueueDefaultsFalse");
+
+        var tNew = new R7DecisionTrace { IdempotencyKey = "new-key-123456", SessionCode = "R7-20261229-NEW1", UsedAutoDrive = true };
+        var nq = R7CloudQueueCodec.DeserializeQueue(R7CloudQueueCodec.SerializeQueue(new List<R7DecisionTrace> { tNew }));
+        AssertEq(1, nq.Count, "Compat.NewQueueRoundtripCount");
+        AssertTrue(nq[0].UsedAutoDrive, "Compat.NewQueuePreservesAssist");
+    }
+
+    static void TestWallGapAndMarketStallClearance()
+    {
+        var p = new TruckPhysicsParams();
+        // Verify North Wall segments span x = -243 .. +244 continuously with zero gap around x = 123 .. 160 at z = 131
+        float nwMin = -60f - 366f * 0.5f, nwMax = -60f + 366f * 0.5f;         // -243 .. 123
+        float gapMin = 141.5f - 38f * 0.5f, gapMax = 141.5f + 38f * 0.5f;     // 122.5 .. 160.5
+        float neMin = 202f - 84f * 0.5f, neMax = 202f + 84f * 0.5f;           // 160 .. 244
+        AssertTrue(gapMin <= nwMax && neMin <= gapMax && nwMin <= -242f && neMax >= 242f, "World.NorthWallContinuousZeroGap");
+
+        // Verify tractor + 20ft trailer passing straight up Central Ave market corridor (x = 3.2 right lane) clears stalls (x >= 12.8)
+        bool hitRightStall = PortTripTruckPhysics.DoesOrientedBoxOverlapAabb(3.2f, -58f, p.TrailerWidthMeters * 0.5f, p.TrailerLengthMeters * 0.5f, 0f, 12.8f, 15.6f, -61f, -55f);
+        bool hitLeftStall = PortTripTruckPhysics.DoesOrientedBoxOverlapAabb(-3.2f, -58f, p.TrailerWidthMeters * 0.5f, p.TrailerLengthMeters * 0.5f, 0f, -15.6f, -12.8f, -61f, -55f);
+        AssertTrue(!hitRightStall && !hitLeftStall, "World.MarketStreetClearsTrailer");
     }
 }

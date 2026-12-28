@@ -77,6 +77,7 @@ namespace Game.PortTrip.Core
         public bool UsedMrlLab;
         public bool UsedDeepFreeze;
         public bool UsedFxHedge;
+        public bool UsedAutoDrive; // Backward-compatible optional flag (Q14)
         public int LoanPrincipalUsd;
         public int CustomsChoice; // 0 = wait free, 1 = pay overtime/express
         public int RouteChoice;   // 0 = none/safe/free/skip, 1 = pay nitrogen/fast-track
@@ -110,6 +111,7 @@ namespace Game.PortTrip.Core
             Bool(sb, "usedMrlLab", UsedMrlLab); sb.Append(',');
             Bool(sb, "usedDeepFreeze", UsedDeepFreeze); sb.Append(',');
             Bool(sb, "usedFxHedge", UsedFxHedge); sb.Append(',');
+            Bool(sb, "usedAutoDrive", UsedAutoDrive); sb.Append(',');
             Int(sb, "loanPrincipalUsd", LoanPrincipalUsd); sb.Append(',');
             Int(sb, "customsChoice", CustomsChoice); sb.Append(',');
             Int(sb, "routeChoice", RouteChoice); sb.Append(',');
@@ -246,6 +248,7 @@ namespace Game.PortTrip.Core
                     case "usedMrlLab": item.UsedMrlLab = PBool(v); break;
                     case "usedDeepFreeze": item.UsedDeepFreeze = PBool(v); break;
                     case "usedFxHedge": item.UsedFxHedge = PBool(v); break;
+                    case "usedAutoDrive": item.UsedAutoDrive = PBool(v); break;
                     case "loanPrincipalUsd": item.LoanPrincipalUsd = PInt(v); break;
                     case "customsChoice": item.CustomsChoice = PInt(v); break;
                     case "routeChoice": item.RouteChoice = PInt(v); break;

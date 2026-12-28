@@ -77,6 +77,7 @@ window.PORTTRIP_I18N = {
     ftaTag: "C/O 0%",
     mfnTag: "MFN 12%",
     stdTag: "无附加税",
+    assistTag: "自动",
     updatedAt: "更新于",
   },
   en: {
@@ -157,6 +158,7 @@ window.PORTTRIP_I18N = {
     ftaTag: "C/O 0%",
     mfnTag: "MFN 12%",
     stdTag: "No Tariff",
+    assistTag: "Assist",
     updatedAt: "Updated",
   }
 };

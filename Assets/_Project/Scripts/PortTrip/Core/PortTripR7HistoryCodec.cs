@@ -30,6 +30,7 @@ namespace Game.PortTrip.Core
                 AppendStr(sb, "payTerm", r.PayTerm); sb.Append(',');
                 AppendInt(sb, "paymentDays", r.PaymentDays); sb.Append(',');
                 AppendBool(sb, "usedCoFta", r.UsedCoFta); sb.Append(',');
+                AppendBool(sb, "usedAutoDrive", r.UsedAutoDrive); sb.Append(',');
                 AppendBool(sb, "drivingLate", r.DrivingLate); sb.Append(',');
                 AppendNum(sb, "elapsedSeconds", r.ElapsedSeconds); sb.Append(',');
                 AppendNum(sb, "deadlineSeconds", r.DeadlineSeconds); sb.Append(',');
@@ -102,6 +103,7 @@ namespace Game.PortTrip.Core
                     case "payTerm": rec.PayTerm = Unquote(v); break;
                     case "paymentDays": rec.PaymentDays = ParseInt(v, 30); break;
                     case "usedCoFta": rec.UsedCoFta = string.Equals(v, "true", StringComparison.OrdinalIgnoreCase); break;
+                    case "usedAutoDrive": rec.UsedAutoDrive = string.Equals(v, "true", StringComparison.OrdinalIgnoreCase); break;
                     case "drivingLate": rec.DrivingLate = string.Equals(v, "true", StringComparison.OrdinalIgnoreCase); break;
                     case "elapsedSeconds": rec.ElapsedSeconds = ParseDouble(v); break;
                     case "deadlineSeconds": rec.DeadlineSeconds = ParseDouble(v, R7Constants.BaseSlaSeconds); break;

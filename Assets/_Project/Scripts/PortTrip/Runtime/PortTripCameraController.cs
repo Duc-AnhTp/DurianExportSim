@@ -3,13 +3,20 @@ using UnityEngine;
 
 namespace Game.PortTrip.Runtime
 {
+    /// <summary>
+    /// Dynamic elevated rear chase camera tailored for the articulated tractor + 20ft reefer trailer (Q8):
+    /// - High behind tail so container rear doors, seal & road ahead stay crisp
+    /// - Smoothly widens FOV & pulls slightly back during turns to show trailer swing
+    /// - Transitions smoothly to an angled overhead yard camera when reversing (never flips 180!)
+    /// - Soft anti-occlusion sphere-cast so buildings never hide the rig
+    /// </summary>
     public sealed class PortTripCameraController : MonoBehaviour
     {
         public Transform Target;
         public PortTripTruckController Truck;
         public bool OrbitMode = true;
         public bool PanoramaMode;
-        public bool ChaseHeadingMode; // r7 Cloud: rotates smoothly behind truck heading (never flips on reverse/stop)
+        public bool ChaseHeadingMode;
         public MapLandmark PanoramaTarget = MapLandmark.SeaportA;
         public bool UseCustomPanorama;
         public Vector3 CustomPanoramaPos;
@@ -21,16 +28,24 @@ namespace Game.PortTrip.Runtime
         public float SmoothTime = 0.22f;
         public float LeadDistance = 9.5f;
 
-        // Chase heading-up 3D framing (truck lower-center, wide road ahead!)
-        public float ChaseDistance = 24.5f;
-        public float ChaseHeight = 14.5f;
-        public float ChaseLookAhead = 14.0f;
+        // Articulated high rear chase framing (Q8)
+        public float ChaseDistance = 26.5f;
+        public float ChaseHeight = 16.5f;
+        public float ChaseLookAhead = 12.5f;
+        public float BaseFov = 46f;
+        public float TurnFovBonus = 9.5f;
+        public float ReverseYardHeight = 25.5f;
+        public float ReverseYardBack = 20.0f;
         public float YawSmoothTime = 0.22f;
         public bool EnableAntiOcclusion = true;
-        public float MinOcclusionDistance = 9.5f;
-        public bool IsOccluded { get; private set; }
-        public float CurrentCameraDistance { get; private set; }
+        public float MinOcclusionDistance = 10.0f;
 
+        public bool IsOccluded { get; private set; }
+        public bool IsReverseYardMode { get; private set; }
+        public float CurrentCameraDistance { get; private set; }
+        public float CurrentCameraYaw => _currentYaw;
+
+        Camera _cam;
         Vector3 _velocity;
         float _orbitAngle = 215f;
         float _currentYaw;
@@ -39,9 +54,14 @@ namespace Game.PortTrip.Runtime
         float _shakeTime;
         float _shakeAmp;
         float _occlusionFrac = 1f;
+        float _turnBlend;
+        float _reverseBlend;
         readonly RaycastHit[] _occHits = new RaycastHit[12];
 
-        public float CurrentCameraYaw => _currentYaw;
+        void Awake()
+        {
+            _cam = GetComponent<Camera>();
+        }
 
         public void TriggerShake(float amplitude = 0.45f, float duration = 0.24f)
         {
@@ -54,6 +74,9 @@ namespace Game.PortTrip.Runtime
             if (Target == null) return;
             _velocity = Vector3.zero;
             _yawVelocity = 0f;
+            _turnBlend = 0f;
+            _reverseBlend = 0f;
+            if (_cam == null) _cam = GetComponent<Camera>();
             if (ChaseHeadingMode)
             {
                 _currentYaw = Target.eulerAngles.y;
@@ -64,6 +87,7 @@ namespace Game.PortTrip.Runtime
                 Vector3 lookPt = Target.position + (rot * Vector3.forward) * ChaseLookAhead + Vector3.up * 1.4f;
                 transform.position = desired;
                 transform.LookAt(lookPt);
+                if (_cam != null) _cam.fieldOfView = BaseFov;
             }
             else
             {
@@ -75,6 +99,7 @@ namespace Game.PortTrip.Runtime
 
         void LateUpdate()
         {
+            if (_cam == null) _cam = GetComponent<Camera>();
             float dt = Time.unscaledDeltaTime;
             float clampedDt = Mathf.Min(dt, 0.05f);
             Vector3 shakeOffset = Vector3.zero;
@@ -109,6 +134,7 @@ namespace Game.PortTrip.Runtime
                 }
                 transform.position = Vector3.SmoothDamp(transform.position, panPos, ref _velocity, 0.45f, Mathf.Infinity, clampedDt);
                 transform.LookAt(panLook);
+                if (_cam != null) _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, 45f, clampedDt * 4f);
                 return;
             }
 
@@ -120,6 +146,7 @@ namespace Game.PortTrip.Runtime
                 Vector3 orbitPos = center + new Vector3(Mathf.Cos(rad) * 195f, 115f, Mathf.Sin(rad) * 155f);
                 transform.position = Vector3.Lerp(transform.position, orbitPos, Mathf.Clamp01(dt * 3f)) + shakeOffset;
                 transform.LookAt(center);
+                if (_cam != null) _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, 45f, clampedDt * 4f);
                 return;
             }
 
@@ -127,7 +154,7 @@ namespace Game.PortTrip.Runtime
 
             if (ChaseHeadingMode)
             {
-                // Always follow truck NOSE yaw (eulerAngles.y), NEVER velocity — so reversing/stopping NEVER flips 180!
+                // Always follow tractor cab yaw (never flips 180 on reverse!)
                 float targetYaw = Target.eulerAngles.y;
                 if (!_yawInitialized)
                 {
@@ -136,22 +163,49 @@ namespace Game.PortTrip.Runtime
                 }
                 else
                 {
-                    // SmoothDampAngle uses Mathf.DeltaAngle internally -> ZERO 359/0 wrap-around jump!
                     _currentYaw = Mathf.SmoothDampAngle(_currentYaw, targetYaw, ref _yawVelocity, YawSmoothTime, Mathf.Infinity, clampedDt);
                 }
 
+                // Dynamic turn widening & reverse yard mode (Q8)
+                float turnTarget = 0f;
+                bool reversing = false;
+                if (Truck != null)
+                {
+                    float steerFrac = Mathf.Clamp01(Mathf.Abs(Truck.CurrentSteerDeg) / 28f);
+                    float psiFrac = Mathf.Clamp01(Mathf.Abs(Truck.ArticulationAngleDeg) / 42f);
+                    turnTarget = Mathf.Max(steerFrac, psiFrac);
+                    reversing = Truck.IsReversing;
+                }
+                IsReverseYardMode = reversing;
+
+                _turnBlend = Mathf.Lerp(_turnBlend, turnTarget, Mathf.Clamp01(clampedDt * 4.5f));
+                _reverseBlend = Mathf.Lerp(_reverseBlend, reversing ? 1f : 0f, Mathf.Clamp01(clampedDt * 3.8f));
+
                 Quaternion yawRot = Quaternion.Euler(0f, _currentYaw, 0f);
                 Vector3 headingFwd = yawRot * Vector3.forward;
+                Vector3 headingRight = yawRot * Vector3.right;
+
                 float speedBoost = 0f;
                 if (Truck != null && Truck.ForwardSpeed > 0.5f)
-                    speedBoost = Mathf.Clamp01(Truck.ForwardSpeed / Mathf.Max(1f, Truck.MaxForwardSpeed)) * 4.0f;
+                    speedBoost = Mathf.Clamp01(Truck.ForwardSpeed / Mathf.Max(1f, Truck.MaxForwardSpeed)) * 5.0f;
 
-                float fullDist = ChaseDistance + speedBoost * 0.35f;
-                Vector3 desiredPos = ClampCamera(Target.position - headingFwd * fullDist + Vector3.up * ChaseHeight);
+                float normalDist = ChaseDistance + speedBoost * 0.35f + _turnBlend * 3.5f;
+                float normalHeight = ChaseHeight + _turnBlend * 2.8f;
+
+                // Reverse yard view: elevated slightly offset angle to frame trailer tail + parking bay clearly
+                float activeDist = Mathf.Lerp(normalDist, ReverseYardBack, _reverseBlend);
+                float activeHeight = Mathf.Lerp(normalHeight, ReverseYardHeight, _reverseBlend);
+                float sideOffset = _reverseBlend * 5.2f;
+
                 Vector3 lookAnchor = Target.position + Vector3.up * 2.2f;
-                Vector3 lookPoint = Target.position + headingFwd * (ChaseLookAhead + speedBoost) + Vector3.up * 1.4f;
+                Vector3 focusBase = (Truck != null && _reverseBlend > 0.05f)
+                    ? Vector3.Lerp(Target.position, Truck.TrailerWorldCenter, _reverseBlend * 0.65f)
+                    : Target.position;
 
-                // Soft anti-occlusion: if a building/arch sits between truck and camera, pull closer & slightly higher
+                Vector3 desiredPos = ClampCamera(focusBase - headingFwd * activeDist + headingRight * sideOffset + Vector3.up * activeHeight);
+                Vector3 lookPoint = focusBase + headingFwd * Mathf.Lerp(ChaseLookAhead + speedBoost, -3.5f, _reverseBlend) + Vector3.up * 1.4f;
+
+                // Soft anti-occlusion sphere-cast ignoring both tractor AND trailer colliders!
                 float targetFrac = 1f;
                 IsOccluded = false;
                 if (EnableAntiOcclusion)
@@ -168,6 +222,7 @@ namespace Game.PortTrip.Runtime
                             var col = _occHits[i].collider;
                             if (col == null) continue;
                             if (col.transform == Target || col.transform.IsChildOf(Target)) continue;
+                            if (Truck != null && Truck.TrailerTransform != null && (col.transform == Truck.TrailerTransform || col.transform.IsChildOf(Truck.TrailerTransform))) continue;
                             string nm = col.gameObject.name;
                             if (nm.Contains("LandSouth") || nm.Contains("LandNorth") || nm.Contains("Ground") || nm.Contains("Deck") || nm.Contains("Road")) continue;
                             if (_occHits[i].distance < closest && _occHits[i].distance > 1.5f)
@@ -181,17 +236,22 @@ namespace Game.PortTrip.Runtime
                         }
                     }
                 }
-                // Fast pull-in when occluded, relaxed recovery when clear so camera never pumps
                 float fracSpeed = targetFrac < _occlusionFrac ? 9f : 2.8f;
                 _occlusionFrac = Mathf.Lerp(_occlusionFrac, targetFrac, Mathf.Clamp01(clampedDt * fracSpeed));
 
-                Vector3 finalDesired = Vector3.Lerp(lookAnchor + Vector3.up * (ChaseHeight * 0.45f), desiredPos, _occlusionFrac);
-                finalDesired.y = Mathf.Max(finalDesired.y, Target.position.y + 8.5f);
+                Vector3 finalDesired = Vector3.Lerp(lookAnchor + Vector3.up * (activeHeight * 0.52f), desiredPos, _occlusionFrac);
+                finalDesired.y = Mathf.Max(finalDesired.y, Target.position.y + 9.0f);
                 finalDesired = ClampCamera(finalDesired);
 
                 transform.position = Vector3.SmoothDamp(transform.position, finalDesired, ref _velocity, 0.14f, Mathf.Infinity, clampedDt) + shakeOffset;
                 transform.LookAt(lookPoint);
                 CurrentCameraDistance = Vector3.Distance(transform.position, Target.position);
+
+                if (_cam != null)
+                {
+                    float targetFov = BaseFov + _turnBlend * TurnFovBonus + _reverseBlend * 6.0f;
+                    _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, Mathf.Clamp01(clampedDt * 5.0f));
+                }
                 return;
             }
 

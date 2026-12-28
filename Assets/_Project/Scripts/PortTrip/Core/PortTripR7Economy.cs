@@ -203,7 +203,8 @@ namespace Game.PortTrip.Core
             int qualityPct,
             bool drivingLate,
             double elapsedSeconds,
-            double deadlineSeconds)
+            double deadlineSeconds,
+            bool usedAutoDrive = false)
         {
             int payDays = usedBroker
                 ? 10
@@ -263,6 +264,7 @@ namespace Game.PortTrip.Core
                 UsedMrlLab = usedMrlLab,
                 UsedDeepFreeze = usedDeepFreeze,
                 UsedFxHedge = usedFxHedge,
+                UsedAutoDrive = usedAutoDrive,
                 DrivingLate = drivingLate,
                 ElapsedSeconds = elapsedSeconds,
                 DeadlineSeconds = deadlineSeconds,

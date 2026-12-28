@@ -1,0 +1,426 @@
+using System;
+using System.Collections.Generic;
+
+namespace Game.PortTrip.Core
+{
+    public enum AutoDriveStatus
+    {
+        Off = 0,
+        Driving = 1,
+        WaitingSignal = 2,
+        ApproachBay = 3,
+        BrakingToPark = 4,
+        Arrived = 5,
+        BlockedNoRoute = 6
+    }
+
+    public struct AutoDriveCommand
+    {
+        public float Throttle;
+        public float Steer;
+        public bool Brake;
+        public float TargetSpeedMps;
+        public AutoDriveStatus Status;
+        public bool WaitingAtRed;
+        public bool ReroutedAroundBlock;
+    }
+
+    /// <summary>
+    /// Pure C# stage-by-stage AutoDrive planner & controller (Q5, Q11–Q18).
+    /// Shares the EXACT same physics, road graph, traffic signals, bay trailer check, and collision rules
+    /// as manual driving. NEVER teleports, NEVER skips stations, NEVER makes trade choices.
+    /// </summary>
+    public sealed class PortTripAutoDriveController
+    {
+        public bool Enabled { get; private set; }
+        public bool UsedInCurrentTrip { get; private set; } // Sticky per trip (Q14)
+        public AutoDriveStatus Status { get; private set; } = AutoDriveStatus.Off;
+        public R7HubId TargetHub { get; private set; } = R7HubId.None;
+        public int CurrentTimeScale { get; private set; } = 1; // 1, 2, or 4 (demo only)
+        public bool DemoX4Allowed { get; set; } = false;
+        public bool ReroutedFlag { get; private set; }
+        public float SignalWaitAccumSeconds { get; private set; }
+        public int RouteNodeCount => _waypoints.Count;
+
+        readonly List<(float x, float z, bool isBayEntry, bool isBayCenter)> _waypoints =
+            new List<(float, float, bool, bool)>();
+        int _wpIndex;
+        bool _forceStopUntilDecision;
+        string _lastBlockedSig = "";
+
+        public void ResetTrip()
+        {
+            Enabled = false;
+            UsedInCurrentTrip = false;
+            Status = AutoDriveStatus.Off;
+            TargetHub = R7HubId.None;
+            CurrentTimeScale = 1;
+            ReroutedFlag = false;
+            SignalWaitAccumSeconds = 0f;
+            _forceStopUntilDecision = false;
+            _waypoints.Clear();
+            _wpIndex = 0;
+            _lastBlockedSig = "";
+        }
+
+        public void ResetTimeScaleForNewLeg()
+        {
+            CurrentTimeScale = 1;
+        }
+
+        public void SetEnabled(bool enabled, bool markTripAssisted = true)
+        {
+            if (enabled)
+            {
+                Enabled = true;
+                if (markTripAssisted) UsedInCurrentTrip = true;
+                _forceStopUntilDecision = false;
+                if (Status == AutoDriveStatus.Off || Status == AutoDriveStatus.Arrived)
+                    Status = AutoDriveStatus.Driving;
+            }
+            else
+            {
+                Enabled = false;
+                CurrentTimeScale = 1; // Always return to x1 when disabling AutoDrive (Q15, Q17)
+                Status = AutoDriveStatus.Off;
+            }
+        }
+
+        public void TakeoverManual()
+        {
+            // Player pressed throttle/brake/steer: immediately yield at x1 without wiping velocity! (Q17)
+            if (Enabled || CurrentTimeScale != 1)
+            {
+                Enabled = false;
+                CurrentTimeScale = 1;
+                Status = AutoDriveStatus.Off;
+            }
+        }
+
+        public int SetTimeScale(int scale)
+        {
+            if (!Enabled)
+            {
+                CurrentTimeScale = 1;
+                return CurrentTimeScale;
+            }
+            if (scale == 4 && DemoX4Allowed) CurrentTimeScale = 4;
+            else if (scale == 2) CurrentTimeScale = 2;
+            else CurrentTimeScale = 1;
+            return CurrentTimeScale;
+        }
+
+        public int CycleTimeScale()
+        {
+            if (!Enabled) return 1;
+            if (CurrentTimeScale == 1) return SetTimeScale(2);
+            if (CurrentTimeScale == 2 && DemoX4Allowed) return SetTimeScale(4);
+            return SetTimeScale(1);
+        }
+
+        public void ClearBlockedStop()
+        {
+            _forceStopUntilDecision = false;
+            if (Enabled) Status = AutoDriveStatus.Driving;
+        }
+
+        public bool PlanRoute(
+            PortTripR7RoadGraph graph,
+            float px, float pz, float fwdX, float fwdZ,
+            R7HubId targetHub)
+        {
+            TargetHub = targetHub;
+            _waypoints.Clear();
+            _wpIndex = 0;
+            _lastBlockedSig = BuildBlockedSignature(graph);
+
+            if (graph == null || targetHub == R7HubId.None)
+            {
+                Status = AutoDriveStatus.Off;
+                return false;
+            }
+
+            string nodeId = PortTripR7RoadGraph.NodeIdForHub(targetHub);
+            var g = graph.ComputeGuidance(px, pz, fwdX, fwdZ, nodeId);
+            if (!g.Valid || g.NodePath == null || g.NodePath.Count == 0)
+            {
+                Status = AutoDriveStatus.BlockedNoRoute;
+                _forceStopUntilDecision = true;
+                return false;
+            }
+
+            ReroutedFlag = graph.BlockedEdges.Count > 0;
+
+            for (int i = 0; i < g.NodePath.Count; i++)
+            {
+                var n = graph.Nodes[g.NodePath[i]];
+                _waypoints.Add((n.X, n.Z, false, false));
+            }
+
+            // Append smooth entry approach point aligned with the bay axis so the 20ft trailer pulls cleanly in
+            var bay = PortTripR7RoadGraph.GetHubBay(targetHub);
+            if (bay.IsOffRoadBay && g.NodePath.Count > 0)
+            {
+                var hubNode = graph.Nodes[g.NodePath[g.NodePath.Count - 1]];
+                // Approach straight along bay corridor offset so cab + trailer align squarely in the bay
+                float dx = bay.CenterX - hubNode.X;
+                float dz = bay.CenterZ - hubNode.Z;
+                if (Math.Abs(dx) > Math.Abs(dz))
+                {
+                    // Bay is offset east/west of node (e.g. AgroA, AgroB)
+                    _waypoints.Add((bay.CenterX, bay.CenterZ, true, true));
+                }
+                else
+                {
+                    // Bay is offset north/south of node (e.g. HQ, Bank, Packing, Customs)
+                    // Insert an entry node along the road directly aligned with bay X if needed
+                    if (Math.Abs(hubNode.X - bay.CenterX) > 2.0f)
+                        _waypoints.Add((bay.CenterX, hubNode.Z, true, false));
+                    _waypoints.Add((bay.CenterX, bay.CenterZ, true, true));
+                }
+            }
+
+            Status = Enabled ? AutoDriveStatus.Driving : AutoDriveStatus.Off;
+            return true;
+        }
+
+        public AutoDriveCommand Evaluate(
+            PortTripR7RoadGraph graph,
+            PortTripSignalController signals,
+            float px, float pz, float tractorYawDeg,
+            float currentForwardSpeed,
+            float trailerCenterX, float trailerCenterZ, float trailerYawDeg,
+            TruckPhysicsParams p,
+            float dt)
+        {
+            var cmd = new AutoDriveCommand { Status = Status };
+            if (!Enabled || TargetHub == R7HubId.None)
+            {
+                cmd.Status = AutoDriveStatus.Off;
+                return cmd;
+            }
+
+            float rad = (float)(tractorYawDeg * Math.PI / 180.0);
+            float fwdX = (float)Math.Sin(rad);
+            float fwdZ = (float)Math.Cos(rad);
+
+            // Replan automatically if road blockage changed dynamically (Q18)
+            string curBlockedSig = BuildBlockedSignature(graph);
+            if (curBlockedSig != _lastBlockedSig || _waypoints.Count == 0)
+            {
+                bool ok = PlanRoute(graph, px, pz, fwdX, fwdZ, TargetHub);
+                if (!ok)
+                {
+                    cmd.Brake = true;
+                    cmd.Status = AutoDriveStatus.BlockedNoRoute;
+                    return cmd;
+                }
+            }
+
+            if (_forceStopUntilDecision)
+            {
+                cmd.Brake = true;
+                cmd.Status = AutoDriveStatus.BlockedNoRoute;
+                return cmd;
+            }
+
+            // Check if trailer is already inside the destination bay (Q9)
+            var bay = PortTripR7RoadGraph.GetHubBay(TargetHub);
+            bool trailerInBay = PortTripTruckPhysics.IsTrailerInBay(trailerCenterX, trailerCenterZ, trailerYawDeg, bay, p);
+            if (trailerInBay)
+            {
+                Status = Math.Abs(currentForwardSpeed) <= 0.35f ? AutoDriveStatus.Arrived : AutoDriveStatus.BrakingToPark;
+                cmd.Brake = Math.Abs(currentForwardSpeed) > 0.15f;
+                cmd.Throttle = 0f;
+                cmd.Steer = 0f;
+                cmd.TargetSpeedMps = 0f;
+                cmd.Status = Status;
+                cmd.ReroutedAroundBlock = ReroutedFlag;
+                return cmd;
+            }
+
+            // Advance waypoints passed by tractor
+            while (_wpIndex < _waypoints.Count - 1)
+            {
+                var wp = _waypoints[_wpIndex];
+                float dx = wp.x - px, dz = wp.z - pz;
+                float dist = (float)Math.Sqrt(dx * dx + dz * dz);
+                float passRadius = wp.isBayEntry ? 4.8f : 7.8f;
+                if (dist <= passRadius) _wpIndex++;
+                else break;
+            }
+
+            var target = _waypoints[_wpIndex];
+            float tx = target.x, tz = target.z;
+
+            // Keep slight right-hand lane discipline on straight road segments before turning into bay
+            if (!target.isBayCenter && !target.isBayEntry && _wpIndex > 0)
+            {
+                var prev = _waypoints[_wpIndex - 1];
+                float sdx = target.x - prev.x, sdz = target.z - prev.z;
+                float sLen = (float)Math.Sqrt(sdx * sdx + sdz * sdz);
+                if (sLen > 14f)
+                {
+                    float ndx = sdx / sLen, ndz = sdz / sLen;
+                    // Right perpendicular vector in XZ (+90 deg clockwise from forward): (ndz, -ndx)
+                    float rpx = ndz, rpz = -ndx;
+                    float distToTarget = (float)Math.Sqrt((target.x - px) * (target.x - px) + (target.z - pz) * (target.z - pz));
+                    if (distToTarget > 16f)
+                    {
+                        tx += rpx * 2.4f;
+                        tz += rpz * 2.4f;
+                    }
+                }
+            }
+
+            // Aim slightly deeper past the bay center so the 20ft TRAILER pulls completely into the bay!
+            if (target.isBayCenter)
+            {
+                float dBay = (float)Math.Sqrt((bay.CenterX - px) * (bay.CenterX - px) + (bay.CenterZ - pz) * (bay.CenterZ - pz));
+                float rigPullOffset = -p.HitchLocalZ + p.TrailerKingpinToCenter; // ~4.05m tractor ahead of trailer center
+                if (dBay > 1.5f)
+                {
+                    // Project forward along current bay approach direction
+                    float bx = bay.CenterX - px, bz = bay.CenterZ - pz;
+                    float bLen = (float)Math.Sqrt(bx * bx + bz * bz);
+                    if (bLen > 0.1f)
+                    {
+                        // Determine dominant entry axis so truck parks squarely aligned with bay
+                        if (bay.SizeX >= bay.SizeZ)
+                        {
+                            float sign = bx >= 0f ? 1f : -1f;
+                            tx = bay.CenterX + sign * rigPullOffset * 0.85f;
+                            tz = bay.CenterZ;
+                        }
+                        else
+                        {
+                            float sign = bz >= 0f ? 1f : -1f;
+                            tx = bay.CenterX;
+                            tz = bay.CenterZ + sign * rigPullOffset * 0.85f;
+                        }
+                    }
+                }
+            }
+
+            float toX = tx - px, toZ = tz - pz;
+            float distToAim = (float)Math.Sqrt(toX * toX + toZ * toZ);
+
+            // Compute heading error angle (+ right, - left)
+            float cross = fwdZ * toX - fwdX * toZ;
+            float dot = fwdX * toX + fwdZ * toZ;
+            float angDeg = (float)(Math.Atan2(cross, dot) * 180.0 / Math.PI);
+
+            float steer = Clamp(angDeg / 26f, -1f, 1f);
+
+            // 1. Traffic signal obey rule (Q12): identical PortTripSignalController as ambient traffic!
+            bool waitSignal = false;
+            if (signals != null && !target.isBayCenter)
+            {
+                float lookahead = Math.Max(18.0f, (currentForwardSpeed * currentForwardSpeed) / (2f * Math.Max(4f, p.BrakeDecel * 0.75f)) + 6.0f);
+                waitSignal = signals.ShouldAmbientVehicleStop(px, pz, fwdX, fwdZ, Math.Abs(currentForwardSpeed), lookahead);
+            }
+
+            if (waitSignal)
+            {
+                Status = AutoDriveStatus.WaitingSignal;
+                if (dt > 0f) SignalWaitAccumSeconds += dt;
+                cmd.Throttle = 0f;
+                cmd.Brake = true; // Hold brake (lights illuminated) while stopped at red/yellow!
+                cmd.Steer = steer * 0.35f;
+                cmd.TargetSpeedMps = 0f;
+                cmd.WaitingAtRed = true;
+                cmd.Status = Status;
+                cmd.ReroutedAroundBlock = ReroutedFlag;
+                return cmd;
+            }
+
+            // 2. Curvature slowdown considering tractor + 20ft trailer swept path (Q5)
+            float desiredSpeed = p.MaxForwardSpeed;
+
+            // Current heading error slowdown
+            desiredSpeed = Math.Min(desiredSpeed, PortTripTruckPhysics.ComputeSafeCornerSpeed(angDeg, p));
+
+            // Lookahead turn slowdown before reaching upcoming corner node
+            if (_wpIndex < _waypoints.Count - 1)
+            {
+                var curWp = _waypoints[_wpIndex];
+                var nxtWp = _waypoints[_wpIndex + 1];
+                float inX = curWp.x - px, inZ = curWp.z - pz;
+                float outX = nxtWp.x - curWp.x, outZ = nxtWp.z - curWp.z;
+                float distToTurn = (float)Math.Sqrt(inX * inX + inZ * inZ);
+                if (distToTurn > 0.5f && (outX * outX + outZ * outZ) > 1.0f)
+                {
+                    float turnAng = PortTripRoadGraph.SignedAngleDeg(inX, inZ, outX, outZ);
+                    float turnSpeed = PortTripTruckPhysics.ComputeSafeCornerSpeed(turnAng, p);
+                    // Account for safe braking distance from current speed down to turnSpeed
+                    float decel = p.BrakeDecel * 0.68f;
+                    float brakeDist = (Math.Max(0f, currentForwardSpeed * currentForwardSpeed - turnSpeed * turnSpeed)) / (2f * decel);
+                    if (distToTurn <= brakeDist + 10.0f)
+                        desiredSpeed = Math.Min(desiredSpeed, turnSpeed);
+                    else if (distToTurn <= brakeDist + 22.0f)
+                        desiredSpeed = Math.Min(desiredSpeed, Math.Max(turnSpeed, (turnSpeed + p.MaxForwardSpeed) * 0.5f));
+                }
+            }
+
+            // Slow smoothly for final bay entry so trailer doesn't overshoot!
+            if (target.isBayCenter)
+            {
+                Status = AutoDriveStatus.ApproachBay;
+                float approachCap = distToAim < 8f ? 4.5f : (distToAim < 18f ? 7.5f : 11.0f);
+                desiredSpeed = Math.Min(desiredSpeed, approachCap);
+            }
+            else if (target.isBayEntry)
+            {
+                Status = AutoDriveStatus.ApproachBay;
+                desiredSpeed = Math.Min(desiredSpeed, 8.0f);
+            }
+            else
+            {
+                Status = AutoDriveStatus.Driving;
+            }
+
+            // Longitudinal throttle/brake tracking
+            float spdErr = desiredSpeed - currentForwardSpeed;
+            bool brake = false;
+            float throttle = 0f;
+            if (spdErr < -1.2f)
+            {
+                brake = true;
+                throttle = 0f;
+            }
+            else if (spdErr > 0.25f)
+            {
+                throttle = Clamp(spdErr / 4.5f + 0.25f, 0.25f, 1.0f);
+            }
+            else
+            {
+                throttle = 0.08f; // hold speed softly
+            }
+
+            // If sharply misaligned in tight bay turn, slow gently to keep trailer clean
+            if (Math.Abs(angDeg) > 65f && !brake)
+            {
+                throttle = Math.Min(throttle, 0.35f);
+                if (currentForwardSpeed > 5.0f) { brake = true; throttle = 0f; }
+            }
+
+            cmd.Throttle = throttle;
+            cmd.Steer = steer;
+            cmd.Brake = brake;
+            cmd.TargetSpeedMps = desiredSpeed;
+            cmd.Status = Status;
+            cmd.ReroutedAroundBlock = ReroutedFlag;
+            return cmd;
+        }
+
+        static string BuildBlockedSignature(PortTripR7RoadGraph graph)
+        {
+            if (graph == null || graph.BlockedEdges.Count == 0) return "";
+            var list = new List<int>(graph.BlockedEdges);
+            list.Sort();
+            return string.Join(",", list);
+        }
+
+        static float Clamp(float v, float lo, float hi) => v < lo ? lo : (v > hi ? hi : v);
+    }
+}

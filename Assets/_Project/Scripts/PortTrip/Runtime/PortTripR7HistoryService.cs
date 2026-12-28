@@ -57,6 +57,7 @@ namespace Game.PortTrip.Runtime
                 PayTerm = erp.PayTerm.ToString(),
                 PaymentDays = erp.PaymentDays,
                 UsedCoFta = erp.UsedCoFta,
+                UsedAutoDrive = erp.UsedAutoDrive,
                 DrivingLate = erp.DrivingLate,
                 ElapsedSeconds = erp.ElapsedSeconds,
                 DeadlineSeconds = erp.DeadlineSeconds,

@@ -6,12 +6,22 @@ using UnityEngine.InputSystem;
 
 namespace Game.PortTrip.Runtime
 {
+    public sealed class PortTripTrailerMarker : MonoBehaviour
+    {
+        public PortTripTruckController Owner;
+    }
+
+    /// <summary>
+    /// Articulated White-Blue Mùa Vàng tractor + 20ft ISO reefer container semitrailer (Q1–Q10, Q17).
+    /// Uses pure C# PortTripTruckPhysics for BOTH tractor bicycle kinematics and kingpin trailer yaw,
+    /// with physical OverlapBox + ComputePenetration solid collision resolution on the trailer too.
+    /// </summary>
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed class PortTripTruckController : MonoBehaviour
     {
-        public float MaxForwardSpeed = 22.0f;   // ~79.2 km/h harbor highway speed (synced to PhysicsParams)
+        public float MaxForwardSpeed = 25.0f;   // 90 km/h straight-line cap (Q2)
         public float MaxReverseSpeed = 6.5f;    // ~23.4 km/h controlled backing
-        public float Acceleration = 9.5f;       // m/s^2 realistic launch with speed taper
+        public float Acceleration = 11.5f;      // m/s^2 brisk launch tapering with speed (Q3)
         public float BrakeDecel = 13.5f;        // m/s^2 firm progressive brake
         public float TurnRateDeg = 112f;        // legacy fallback property
         public float WheelRadius = 0.45f;
@@ -19,11 +29,26 @@ namespace Game.PortTrip.Runtime
         public TruckPhysicsParams PhysicsParams { get; } = new TruckPhysicsParams();
         public TruckPhysicsState PhysicsState;
         public float CurrentSteerDeg => PhysicsState.SteerAngleDeg;
+        public float ArticulationAngleDeg => PhysicsState.ArticulationAngleDeg;
+        public int JackknifeWarningLevel => PhysicsState.JackknifeWarningLevel;
         public bool IsBraking { get; private set; }
         public bool IsReversing { get; private set; }
         public bool UseKinematicBicycle = true;
 
-        // Playable region bounds (defaults to r5 quay; r6/r7 overrides from RoadGraph!)
+        // Articulated 20ft reefer trailer world pose telemetry
+        public Transform TrailerTransform => _trailerRoot;
+        public Vector3 TrailerWorldCenter { get; private set; }
+        public Vector3 TrailerRearPos { get; private set; }
+        public Vector3 HitchWorldPos { get; private set; }
+        public float TrailerYawDeg { get; private set; }
+        public int TrailerCollisionCount { get; private set; }
+
+        // Container cargo animation state (Q10)
+        public CargoStage CurrentCargoStage { get; private set; } = CargoStage.Empty;
+        public bool IsCargoAnimating => _cargoAnimActive;
+        public string ActiveCargoAnimLabelKey { get; private set; } = "";
+
+        // Playable region bounds
         public float BoundsMinX = -63.5f;
         public float BoundsMaxX = 63.5f;
         public float BoundsMinZ = -41.5f;
@@ -37,6 +62,8 @@ namespace Game.PortTrip.Runtime
         public event Action<string> OnPhysicalCollision;
         public event Action<string> OnWallSeparated;
         public event Action OnUnstuckUsed;
+        public event Action OnManualInputDuringAutoDrive;
+        public event Action OnCargoAnimCompleted;
 
         string _activeContactWall = "";
         float _lastWallContactTime = -100f;
@@ -46,12 +73,18 @@ namespace Game.PortTrip.Runtime
 
         Rigidbody _rb;
         Transform _visualTiltRoot;
+        Transform _trailerRoot;
+        BoxCollider _trailerCol;
         Material _tailMat;
         Color _tailBaseColor;
         readonly List<Transform> _allWheels = new List<Transform>();
         readonly List<Transform> _frontWheelPivots = new List<Transform>();
-        GameObject _cargoDurian;
-        GameObject _cargoSealed;
+        readonly List<Transform> _trailerWheels = new List<Transform>();
+
+        // 20ft container animated visuals
+        Transform _doorLeftPivot, _doorRightPivot;
+        GameObject _sealGroup, _sealStrapGroup, _sealBeaconObj;
+        readonly List<Transform> _crateItems = new List<Transform>();
         Renderer _cabRenderer;
         Color _cabBaseColor;
         float _flashTimer;
@@ -59,9 +92,18 @@ namespace Game.PortTrip.Runtime
         float _wheelAngle;
         bool _built;
 
-        // Input override hook used ONLY by QA automated driving tests if needed,
-        // normally zeroed and real InputSystem keyboard events drive everything!
+        // Cargo animation timeline (0..1)
+        bool _cargoAnimActive;
+        float _cargoAnimTime;
+        float _cargoAnimDur;
+        CargoStage _cargoAnimTargetStage;
+        float _doorOpenAngleDeg = 120f; // 120 = open showing empty interior, 0 = closed!
+        float _lastTrailerHitTime = -100f;
+        readonly Collider[] _overlapBuf = new Collider[16];
+
+        // AutoDrive / QA external input hooks
         public bool UseExternalOverride;
+        public bool ExternalOverrideIsAutoDrive;
         public float OverrideThrottle;
         public float OverrideSteer;
         public bool OverrideBrake;
@@ -78,7 +120,7 @@ namespace Game.PortTrip.Runtime
 
         void ConfigureRigidbody()
         {
-            _rb.mass = 2400f;
+            _rb.mass = 3200f;
             _rb.drag = 0f;
             _rb.angularDrag = 0f;
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
@@ -86,7 +128,7 @@ namespace Game.PortTrip.Runtime
             _rb.constraints = RigidbodyConstraints.FreezeRotationX
                             | RigidbodyConstraints.FreezeRotationZ
                             | RigidbodyConstraints.FreezePositionY;
-            _rb.centerOfMass = new Vector3(0f, 0.55f, 0f);
+            _rb.centerOfMass = new Vector3(0f, 0.58f, 0f);
         }
 
         public void SyncPhysicsParamsFromFields()
@@ -103,16 +145,16 @@ namespace Game.PortTrip.Runtime
             _spawnPos = spawnPos;
             _spawnRot = spawnRot;
             _roadRecoveryPoints = recoveryPoints;
-            if (!_built) BuildTruckVisuals(stdTemplate);
+            if (!_built) BuildRigVisuals(stdTemplate);
             ResetTruck();
         }
 
-        void BuildTruckVisuals(Material stdTemplate)
+        void BuildRigVisuals(Material stdTemplate)
         {
             _built = true;
             var col = GetComponent<BoxCollider>();
-            col.center = new Vector3(0f, 1.25f, 0f);
-            col.size = new Vector3(2.25f, 2.2f, 5.1f);
+            col.center = new Vector3(0f, 1.35f, 0.25f);
+            col.size = new Vector3(2.35f, 2.5f, 5.1f);
 
             Material MakeMat(Color c, float smoothness = 0.35f, float metallic = 0.08f, Texture2D tex = null)
             {
@@ -124,130 +166,103 @@ namespace Game.PortTrip.Runtime
                 return m;
             }
 
-            var cabMat = MakeMat(new Color(0.96f, 0.68f, 0.14f), 0.55f, 0.12f); // Durian gold cab!
-            var trimMat = MakeMat(new Color(0.11f, 0.36f, 0.27f), 0.45f, 0.1f); // Forest emerald accent
-            var chassisMat = MakeMat(new Color(0.20f, 0.23f, 0.26f), 0.25f, 0.25f);
-            var glassMat = MakeMat(new Color(0.68f, 0.88f, 0.96f), 0.88f, 0.18f);
-            var rubberMat = MakeMat(new Color(0.14f, 0.15f, 0.17f), 0.15f, 0f);
-            var rimMat = MakeMat(new Color(0.84f, 0.86f, 0.88f), 0.72f, 0.65f);
-            var lightMat = MakeMat(new Color(1.0f, 0.96f, 0.75f), 0.8f, 0f);
+            // White-Blue Mùa Vàng brand palette (Q1)
+            var cabWhiteMat = MakeMat(new Color(0.96f, 0.98f, 1.00f), 0.62f, 0.14f);  // Crisp pearl white cab
+            var brandBlueMat = MakeMat(new Color(0.08f, 0.38f, 0.78f), 0.55f, 0.16f); // Mùa Vàng ocean/cobalt blue
+            var goldTrimMat = MakeMat(new Color(0.95f, 0.72f, 0.14f), 0.52f, 0.18f);  // Subtle Golden Season stripe
+            var emeraldMat = MakeMat(new Color(0.08f, 0.58f, 0.40f), 0.45f, 0.08f);   // Seal / brand emblem emerald
+            var chassisMat = MakeMat(new Color(0.18f, 0.21f, 0.25f), 0.25f, 0.28f);
+            var glassMat = MakeMat(new Color(0.56f, 0.84f, 0.97f), 0.90f, 0.20f);
+            var rubberMat = MakeMat(new Color(0.13f, 0.14f, 0.16f), 0.15f, 0f);
+            var rimMat = MakeMat(new Color(0.84f, 0.87f, 0.90f), 0.72f, 0.65f);
+            var reeferBodyMat = MakeMat(new Color(0.94f, 0.97f, 0.99f), 0.42f, 0.06f); // Insulated white reefer
+            var interiorMat = MakeMat(new Color(0.76f, 0.82f, 0.86f), 0.20f, 0.04f);  // Cool aluminum interior
+            var floorMat = MakeMat(new Color(0.52f, 0.56f, 0.60f), 0.25f, 0.15f);
+            var lightMat = MakeMat(new Color(1.0f, 0.96f, 0.76f), 0.8f, 0f);
             lightMat.EnableKeyword("_EMISSION");
-            lightMat.SetColor("_EmissionColor", new Color(0.95f, 0.85f, 0.4f) * 0.6f);
-            var tailMat = MakeMat(new Color(0.90f, 0.20f, 0.18f), 0.6f, 0f);
+            lightMat.SetColor("_EmissionColor", new Color(0.95f, 0.88f, 0.5f) * 0.65f);
+            var tailMat = MakeMat(new Color(0.90f, 0.18f, 0.16f), 0.6f, 0f);
             tailMat.EnableKeyword("_EMISSION");
             _tailBaseColor = new Color(0.35f, 0.04f, 0.04f);
             tailMat.SetColor("_EmissionColor", _tailBaseColor);
             _tailMat = tailMat;
-            var bedMat = MakeMat(new Color(0.58f, 0.44f, 0.26f), 0.2f, 0f);
             var crateMat = MakeMat(Color.white, 0.22f, 0f, PortTripTextures.CreateCrateTex());
-            var sealMat = MakeMat(new Color(0.08f, 0.60f, 0.42f), 0.38f, 0.06f);
-            var strapMat = MakeMat(new Color(0.98f, 0.88f, 0.35f), 0.4f, 0.1f);
+            var durianFruitMat = MakeMat(new Color(0.95f, 0.80f, 0.16f), 0.25f, 0f);
+            var sealBadgeMat = MakeMat(new Color(0.14f, 0.92f, 0.52f), 0.55f, 0.06f);
+            sealBadgeMat.EnableKeyword("_EMISSION");
+            sealBadgeMat.SetColor("_EmissionColor", new Color(0.10f, 0.85f, 0.48f) * 0.78f);
 
-            _cabBaseColor = cabMat.color;
+            _cabBaseColor = cabWhiteMat.color;
 
+            // ============ TRACTOR ============
             var body = new GameObject("TruckVisual");
             body.transform.SetParent(transform, false);
 
-            // Soft ground contact shadow blob under truck (never lifts/rotates with suspension)
             var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
             shadowGo.name = "TruckContactShadow";
             Destroy(shadowGo.GetComponent<Collider>());
             shadowGo.transform.SetParent(body.transform, false);
-            shadowGo.transform.localPosition = new Vector3(0f, 0.08f, -0.05f);
+            shadowGo.transform.localPosition = new Vector3(0f, 0.08f, 0.15f);
             shadowGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            shadowGo.transform.localScale = new Vector3(3.1f, 6.2f, 1f);
+            shadowGo.transform.localScale = new Vector3(3.2f, 6.0f, 1f);
             var shMat = new Material(Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent"));
             shMat.mainTexture = PortTripTextures.CreateContactShadowTex();
-            shMat.color = new Color(0f, 0f, 0f, 0.45f);
+            shMat.color = new Color(0f, 0f, 0f, 0.44f);
             var shRend = shadowGo.GetComponent<Renderer>();
             shRend.sharedMaterial = shMat;
             shRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             shRend.receiveShadows = false;
 
-            // Suspension tilt root wraps cab/bed/cargo (wheels stay anchored flat on asphalt!)
             _visualTiltRoot = new GameObject("SuspensionBody").transform;
             _visualTiltRoot.SetParent(body.transform, false);
             var bp = _visualTiltRoot;
 
-            // Chassis frame
-            Part(bp, "Chassis", PrimitiveType.Cube, new Vector3(0f, 0.56f, 0f), new Vector3(1.85f, 0.28f, 4.9f), chassisMat);
-            // Front bumper
-            Part(bp, "BumperF", PrimitiveType.Cube, new Vector3(0f, 0.54f, 2.50f), new Vector3(2.2f, 0.28f, 0.22f), rimMat);
-            // Rear bumper
-            Part(bp, "BumperR", PrimitiveType.Cube, new Vector3(0f, 0.52f, -2.50f), new Vector3(2.15f, 0.24f, 0.18f), chassisMat);
+            // Heavy tractor chassis & rear fifth-wheel frame
+            Part(bp, "Chassis", PrimitiveType.Cube, new Vector3(0f, 0.58f, -0.05f), new Vector3(1.88f, 0.30f, 4.95f), chassisMat);
+            Part(bp, "BumperF", PrimitiveType.Cube, new Vector3(0f, 0.56f, 2.58f), new Vector3(2.28f, 0.32f, 0.24f), brandBlueMat);
+            Part(bp, "BumperGold", PrimitiveType.Cube, new Vector3(0f, 0.42f, 2.66f), new Vector3(2.00f, 0.10f, 0.12f), goldTrimMat);
+            Part(bp, "BumperR", PrimitiveType.Cube, new Vector3(0f, 0.52f, -2.50f), new Vector3(2.15f, 0.22f, 0.18f), chassisMat);
+            // Rear tractor mudguards / fenders
+            Part(bp, "FenderL", PrimitiveType.Cube, new Vector3(-1.05f, 0.88f, -1.55f), new Vector3(0.42f, 0.22f, 1.42f), brandBlueMat);
+            Part(bp, "FenderR", PrimitiveType.Cube, new Vector3( 1.05f, 0.88f, -1.55f), new Vector3(0.42f, 0.22f, 1.42f), brandBlueMat);
+            // Visible fifth-wheel kingpin coupler plate at HitchLocalZ (-1.65m)
+            Part(bp, "FifthWheelPlate", PrimitiveType.Cylinder, new Vector3(0f, 0.88f, PhysicsParams.HitchLocalZ), new Vector3(0.96f, 0.12f, 0.96f), chassisMat);
+            Part(bp, "KingpinRing", PrimitiveType.Cylinder, new Vector3(0f, 0.98f, PhysicsParams.HitchLocalZ), new Vector3(0.36f, 0.08f, 0.36f), goldTrimMat);
 
-            // Cab main box + emerald stripe + roof visor
-            var cab = Part(bp, "Cab", PrimitiveType.Cube, new Vector3(0f, 1.48f, 1.48f), new Vector3(2.12f, 1.56f, 1.68f), cabMat);
+            // Cab main pearl-white body + cobalt blue band + emerald/gold Mùa Vàng emblem
+            var cab = Part(bp, "Cab", PrimitiveType.Cube, new Vector3(0f, 1.62f, 1.52f), new Vector3(2.24f, 1.82f, 1.88f), cabWhiteMat);
             _cabRenderer = cab.GetComponent<Renderer>();
-            Part(bp, "CabStripe", PrimitiveType.Cube, new Vector3(0f, 1.05f, 1.48f), new Vector3(2.16f, 0.24f, 1.72f), trimMat);
-            Part(bp, "CabRoofCap", PrimitiveType.Cube, new Vector3(0f, 2.34f, 1.42f), new Vector3(1.94f, 0.22f, 1.32f), new ColorMatRef { Mat = trimMat }.Mat);
+            Part(bp, "CabBlueStripe", PrimitiveType.Cube, new Vector3(0f, 1.12f, 1.52f), new Vector3(2.28f, 0.34f, 1.92f), brandBlueMat);
+            Part(bp, "CabGoldPinstripe", PrimitiveType.Cube, new Vector3(0f, 1.32f, 1.52f), new Vector3(2.30f, 0.08f, 1.94f), goldTrimMat);
+            // Aerodynamic roof fairing in blue + gold cap
+            Part(bp, "CabRoofFairing", PrimitiveType.Cube, new Vector3(0f, 2.74f, 1.24f), new Vector3(2.08f, 0.48f, 1.38f), brandBlueMat);
+            Part(bp, "CabRoofGold", PrimitiveType.Cube, new Vector3(0f, 2.98f, 1.32f), new Vector3(1.40f, 0.09f, 0.90f), goldTrimMat);
+            // Mùa Vàng side badges on cab doors
+            Part(bp, "DoorBadgeL", PrimitiveType.Cube, new Vector3(-1.14f, 1.22f, 1.44f), new Vector3(0.05f, 0.28f, 0.68f), emeraldMat);
+            Part(bp, "DoorBadgeR", PrimitiveType.Cube, new Vector3( 1.14f, 1.22f, 1.44f), new Vector3(0.05f, 0.28f, 0.68f), emeraldMat);
+
             // Windshield & side windows
-            Part(bp, "Windshield", PrimitiveType.Cube, new Vector3(0f, 1.68f, 2.33f), new Vector3(1.78f, 0.66f, 0.06f), glassMat);
-            Part(bp, "SideWinL", PrimitiveType.Cube, new Vector3(-1.07f, 1.68f, 1.64f), new Vector3(0.06f, 0.56f, 0.96f), glassMat);
-            Part(bp, "SideWinR", PrimitiveType.Cube, new Vector3(1.07f, 1.68f, 1.64f), new Vector3(0.06f, 0.56f, 0.96f), glassMat);
-            // Headlights & Taillights
-            Part(bp, "HeadlightL", PrimitiveType.Cube, new Vector3(-0.74f, 0.86f, 2.35f), new Vector3(0.36f, 0.22f, 0.08f), lightMat);
-            Part(bp, "HeadlightR", PrimitiveType.Cube, new Vector3(0.74f, 0.86f, 2.35f), new Vector3(0.36f, 0.22f, 0.08f), lightMat);
-            Part(bp, "TaillightL", PrimitiveType.Cube, new Vector3(-0.82f, 0.72f, -2.52f), new Vector3(0.34f, 0.16f, 0.08f), tailMat);
-            Part(bp, "TaillightR", PrimitiveType.Cube, new Vector3(0.82f, 0.72f, -2.52f), new Vector3(0.34f, 0.16f, 0.08f), tailMat);
-            // Side mirrors
-            Part(bp, "MirrorL", PrimitiveType.Cube, new Vector3(-1.24f, 1.66f, 2.04f), new Vector3(0.14f, 0.34f, 0.18f), chassisMat);
-            Part(bp, "MirrorR", PrimitiveType.Cube, new Vector3(1.24f, 1.66f, 2.04f), new Vector3(0.14f, 0.34f, 0.18f), chassisMat);
-            // Grill
-            Part(bp, "Grill", PrimitiveType.Cube, new Vector3(0f, 0.92f, 2.34f), new Vector3(0.95f, 0.34f, 0.06f), chassisMat);
-            // Exhaust stack behind cab
-            Part(bp, "Exhaust", PrimitiveType.Cylinder, new Vector3(-0.96f, 1.85f, 0.56f), new Vector3(0.14f, 0.7f, 0.14f), rimMat);
+            Part(bp, "Windshield", PrimitiveType.Cube, new Vector3(0f, 1.88f, 2.47f), new Vector3(1.92f, 0.72f, 0.06f), glassMat);
+            Part(bp, "SideWinL", PrimitiveType.Cube, new Vector3(-1.13f, 1.86f, 1.70f), new Vector3(0.06f, 0.62f, 1.04f), glassMat);
+            Part(bp, "SideWinR", PrimitiveType.Cube, new Vector3( 1.13f, 1.86f, 1.70f), new Vector3(0.06f, 0.62f, 1.04f), glassMat);
+            // Headlights, grille & mirrors
+            Part(bp, "HeadlightL", PrimitiveType.Cube, new Vector3(-0.80f, 0.88f, 2.49f), new Vector3(0.40f, 0.22f, 0.08f), lightMat);
+            Part(bp, "HeadlightR", PrimitiveType.Cube, new Vector3( 0.80f, 0.88f, 2.49f), new Vector3(0.40f, 0.22f, 0.08f), lightMat);
+            Part(bp, "Grill", PrimitiveType.Cube, new Vector3(0f, 0.96f, 2.48f), new Vector3(1.02f, 0.42f, 0.06f), chassisMat);
+            Part(bp, "GrillEmblem", PrimitiveType.Cube, new Vector3(0f, 1.00f, 2.52f), new Vector3(0.32f, 0.16f, 0.05f), goldTrimMat);
+            Part(bp, "MirrorL", PrimitiveType.Cube, new Vector3(-1.32f, 1.86f, 2.18f), new Vector3(0.14f, 0.42f, 0.18f), chassisMat);
+            Part(bp, "MirrorR", PrimitiveType.Cube, new Vector3( 1.32f, 1.86f, 2.18f), new Vector3(0.14f, 0.42f, 0.18f), chassisMat);
+            // Twin chrome exhaust stacks behind cab
+            Part(bp, "ExhaustL", PrimitiveType.Cylinder, new Vector3(-1.02f, 2.10f, 0.48f), new Vector3(0.14f, 0.92f, 0.14f), rimMat);
+            Part(bp, "ExhaustR", PrimitiveType.Cylinder, new Vector3( 1.02f, 2.10f, 0.48f), new Vector3(0.14f, 0.92f, 0.14f), rimMat);
 
-            // Flatbed with low side rails
-            Part(bp, "BedFloor", PrimitiveType.Cube, new Vector3(0f, 0.76f, -0.96f), new Vector3(2.18f, 0.16f, 3.05f), bedMat);
-            Part(bp, "BedRailL", PrimitiveType.Cube, new Vector3(-1.05f, 1.02f, -0.96f), new Vector3(0.08f, 0.42f, 3.02f), trimMat);
-            Part(bp, "BedRailR", PrimitiveType.Cube, new Vector3(1.05f, 1.02f, -0.96f), new Vector3(0.08f, 0.42f, 3.02f), trimMat);
-            Part(bp, "BedRailBack", PrimitiveType.Cube, new Vector3(0f, 1.02f, -2.44f), new Vector3(2.16f, 0.42f, 0.08f), trimMat);
-            Part(bp, "BedRailFront", PrimitiveType.Cube, new Vector3(0f, 1.24f, 0.54f), new Vector3(2.16f, 0.84f, 0.08f), trimMat);
-
-            // Dynamic Cargo Stage 1: Loaded golden durian crates
-            _cargoDurian = new GameObject("Cargo_DurianCrates");
-            _cargoDurian.transform.SetParent(bp, false);
-            for (int row = 0; row < 2; row++)
-            for (int layer = 0; layer < 2; layer++)
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * 0.48f;
-                float y = 1.22f + layer * 0.66f;
-                float z = -0.26f - row * 1.18f;
-                Part(_cargoDurian.transform, $"Crate_{row}_{layer}_{side}", PrimitiveType.Cube, new Vector3(x, y, z), new Vector3(0.86f, 0.62f, 1.02f), crateMat);
-            }
-            // Top highlight durian spheres peeking out
-            var durianFruitMat = MakeMat(new Color(0.95f, 0.80f, 0.16f), 0.25f, 0f);
-            for (int i = 0; i < 4; i++)
-            {
-                float x = (i % 2 == 0 ? -0.46f : 0.46f);
-                float z = (i < 2 ? -0.26f : -1.44f);
-                Part(_cargoDurian.transform, $"Durian_{i}", PrimitiveType.Sphere, new Vector3(x, 2.28f, z), new Vector3(0.46f, 0.40f, 0.46f), durianFruitMat);
-            }
-
-            // Dynamic Cargo Stage 2: Quarantine-sealed export canopy / container with bright seal stripe
-            _cargoSealed = new GameObject("Cargo_QuarantineSealed");
-            _cargoSealed.transform.SetParent(bp, false);
-            Part(_cargoSealed.transform, "SealBox", PrimitiveType.Cube, new Vector3(0f, 1.72f, -0.96f), new Vector3(2.04f, 1.72f, 2.86f), sealMat);
-            Part(_cargoSealed.transform, "SealStrap1", PrimitiveType.Cube, new Vector3(0f, 1.74f, -0.22f), new Vector3(2.10f, 1.76f, 0.18f), strapMat);
-            Part(_cargoSealed.transform, "SealStrap2", PrimitiveType.Cube, new Vector3(0f, 1.74f, -1.68f), new Vector3(2.10f, 1.76f, 0.18f), strapMat);
-            Part(_cargoSealed.transform, "SealRoofGlow", PrimitiveType.Cube, new Vector3(0f, 2.60f, -0.96f), new Vector3(1.56f, 0.10f, 2.20f), lightMat);
-            // Green quarantine checkmark beacon on roof
-            var sealBadgeMat = MakeMat(new Color(0.18f, 0.92f, 0.56f), 0.55f, 0f);
-            sealBadgeMat.EnableKeyword("_EMISSION");
-            sealBadgeMat.SetColor("_EmissionColor", new Color(0.12f, 0.85f, 0.48f) * 0.65f);
-            Part(_cargoSealed.transform, "SealBeacon", PrimitiveType.Cylinder, new Vector3(0f, 2.74f, -0.96f), new Vector3(0.65f, 0.12f, 0.65f), sealBadgeMat);
-
-            SetCargoStage(CargoStage.Empty);
-
-            // 4 Wheels (front pair inside steering pivots!)
+            // 4 Tractor Wheels (front pair in steering pivots)
             Vector3[] wheelOffsets =
             {
-                new Vector3(-1.08f, WheelRadius, 1.48f),  // FL
-                new Vector3( 1.08f, WheelRadius, 1.48f),  // FR
-                new Vector3(-1.08f, WheelRadius, -1.48f), // RL
-                new Vector3( 1.08f, WheelRadius, -1.48f), // RR
+                new Vector3(-1.12f, WheelRadius, 1.62f),   // FL
+                new Vector3( 1.12f, WheelRadius, 1.62f),   // FR
+                new Vector3(-1.12f, WheelRadius, -1.58f),  // RL
+                new Vector3( 1.12f, WheelRadius, -1.58f),  // RR
             };
             for (int i = 0; i < 4; i++)
             {
@@ -259,26 +274,149 @@ namespace Game.PortTrip.Runtime
                 var wheelSpin = new GameObject($"WheelSpin_{i}").transform;
                 wheelSpin.SetParent(pivot, false);
                 _allWheels.Add(wheelSpin);
-
-                var tire = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                tire.name = "Tire";
-                Destroy(tire.GetComponent<Collider>());
-                tire.transform.SetParent(wheelSpin, false);
-                tire.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                tire.transform.localScale = new Vector3(WheelRadius * 2f, 0.22f, WheelRadius * 2f);
-                tire.GetComponent<Renderer>().sharedMaterial = rubberMat;
-
-                var hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                hub.name = "Hub";
-                Destroy(hub.GetComponent<Collider>());
-                hub.transform.SetParent(wheelSpin, false);
-                hub.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                hub.transform.localScale = new Vector3(WheelRadius * 1.05f, 0.24f, WheelRadius * 1.05f);
-                hub.GetComponent<Renderer>().sharedMaterial = rimMat;
+                BuildWheelMesh(wheelSpin, WheelRadius, 0.24f, rubberMat, rimMat);
             }
+
+            // ============ ARTICULATED 20FT REEFER CONTAINER TRAILER ============
+            var trGo = new GameObject("ReeferTrailer20ft");
+            var marker = trGo.AddComponent<PortTripTrailerMarker>();
+            marker.Owner = this;
+            _trailerRoot = trGo.transform;
+
+            _trailerCol = trGo.AddComponent<BoxCollider>();
+            // Trailer local origin sits at the trailer BOX CENTER (6.06m x 2.44m)
+            float tLen = PhysicsParams.TrailerLengthMeters;
+            float tWid = PhysicsParams.TrailerWidthMeters;
+            _trailerCol.center = new Vector3(0f, 2.05f, 0f);
+            _trailerCol.size = new Vector3(tWid, 2.55f, tLen);
+
+            // Ground shadow under 20ft trailer
+            var trShadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            trShadow.name = "TrailerContactShadow";
+            Destroy(trShadow.GetComponent<Collider>());
+            trShadow.transform.SetParent(_trailerRoot, false);
+            trShadow.transform.localPosition = new Vector3(0f, 0.075f, 0f);
+            trShadow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            trShadow.transform.localScale = new Vector3(3.3f, 7.2f, 1f);
+            var trShRend = trShadow.GetComponent<Renderer>();
+            trShRend.sharedMaterial = shMat;
+            trShRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            trShRend.receiveShadows = false;
+
+            // Trailer flatbed steel chassis + kingpin gooseneck arm
+            Part(_trailerRoot, "TrailerFrame", PrimitiveType.Cube, new Vector3(0f, 0.88f, 0f), new Vector3(2.26f, 0.24f, tLen + 0.1f), chassisMat);
+            Part(_trailerRoot, "TrailerBumperR", PrimitiveType.Cube, new Vector3(0f, 0.68f, -tLen * 0.5f - 0.06f), new Vector3(2.38f, 0.22f, 0.18f), brandBlueMat);
+            Part(_trailerRoot, "TrailerTaillightL", PrimitiveType.Cube, new Vector3(-0.88f, 0.72f, -tLen * 0.5f - 0.16f), new Vector3(0.42f, 0.18f, 0.08f), tailMat);
+            Part(_trailerRoot, "TrailerTaillightR", PrimitiveType.Cube, new Vector3( 0.88f, 0.72f, -tLen * 0.5f - 0.16f), new Vector3(0.42f, 0.18f, 0.08f), tailMat);
+
+            // Hollow 20ft container shell (open back so player clearly sees empty interior & crate loading! Q10)
+            float wallT = 0.12f;
+            float boxH = 2.40f;
+            float floorY = 1.04f;
+            float midY = floorY + boxH * 0.5f;
+            Part(_trailerRoot, "BoxFloor", PrimitiveType.Cube, new Vector3(0f, floorY, 0f), new Vector3(tWid, 0.14f, tLen), floorMat);
+            Part(_trailerRoot, "BoxRoof", PrimitiveType.Cube, new Vector3(0f, floorY + boxH, 0f), new Vector3(tWid, 0.14f, tLen), reeferBodyMat);
+            Part(_trailerRoot, "BoxFrontWall", PrimitiveType.Cube, new Vector3(0f, midY, tLen * 0.5f - wallT * 0.5f), new Vector3(tWid, boxH, wallT), reeferBodyMat);
+            Part(_trailerRoot, "BoxWallL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f + wallT * 0.5f, midY, 0f), new Vector3(wallT, boxH, tLen), reeferBodyMat);
+            Part(_trailerRoot, "BoxWallR", PrimitiveType.Cube, new Vector3( tWid * 0.5f - wallT * 0.5f, midY, 0f), new Vector3(wallT, boxH, tLen), reeferBodyMat);
+            // Subtle inner lining trim for readability when doors open
+            Part(_trailerRoot, "InnerLinerL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f + 0.14f, midY, 0f), new Vector3(0.04f, boxH - 0.25f, tLen - 0.3f), interiorMat);
+            Part(_trailerRoot, "InnerLinerR", PrimitiveType.Cube, new Vector3( tWid * 0.5f - 0.14f, midY, 0f), new Vector3(0.04f, boxH - 0.25f, tLen - 0.3f), interiorMat);
+            // External blue/gold Mùa Vàng side livery stripes
+            Part(_trailerRoot, "SideStripeL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f - 0.02f, 2.05f, 0f), new Vector3(0.05f, 0.44f, tLen - 0.16f), brandBlueMat);
+            Part(_trailerRoot, "SideStripeR", PrimitiveType.Cube, new Vector3( tWid * 0.5f + 0.02f, 2.05f, 0f), new Vector3(0.05f, 0.44f, tLen - 0.16f), brandBlueMat);
+            Part(_trailerRoot, "SideGoldL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f - 0.03f, 1.72f, 0f), new Vector3(0.04f, 0.10f, tLen - 0.16f), goldTrimMat);
+            Part(_trailerRoot, "SideGoldR", PrimitiveType.Cube, new Vector3( tWid * 0.5f + 0.03f, 1.72f, 0f), new Vector3(0.04f, 0.10f, tLen - 0.16f), goldTrimMat);
+            // Front Reefer refrigeration unit mounted ahead of container box
+            Part(_trailerRoot, "ReeferUnit", PrimitiveType.Cube, new Vector3(0f, 2.38f, tLen * 0.5f + 0.26f), new Vector3(1.88f, 1.65f, 0.46f), brandBlueMat);
+            Part(_trailerRoot, "ReeferVent", PrimitiveType.Cube, new Vector3(0f, 2.72f, tLen * 0.5f + 0.50f), new Vector3(1.32f, 0.72f, 0.06f), chassisMat);
+            Part(_trailerRoot, "ReeferUnitCap", PrimitiveType.Cube, new Vector3(0f, 3.24f, tLen * 0.5f + 0.26f), new Vector3(1.94f, 0.14f, 0.50f), goldTrimMat);
+
+            // Animated Durian Crates inside container (2 rows x 2 cols x 2 layers = 8 crates)
+            _crateItems.Clear();
+            for (int row = 0; row < 2; row++)
+            for (int layer = 0; layer < 2; layer++)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 0.52f;
+                float y = floorY + 0.48f + layer * 0.86f;
+                float z = 1.45f - row * 1.95f;
+                var cr = Part(_trailerRoot, $"ReeferCrate_{row}_{layer}_{side}", PrimitiveType.Cube, new Vector3(x, y, z), new Vector3(0.92f, 0.78f, 1.52f), crateMat);
+                // Golden durian peak indicator on upper layer
+                if (layer == 1)
+                    Part(cr.transform, "FruitTop", PrimitiveType.Sphere, new Vector3(0f, 0.52f, 0f), new Vector3(0.55f, 0.42f, 0.42f), durianFruitMat);
+                _crateItems.Add(cr.transform);
+            }
+
+            // Hinged Rear Container Doors (open outward showing empty box / loading!)
+            _doorLeftPivot = new GameObject("RearDoorLeftPivot").transform;
+            _doorLeftPivot.SetParent(_trailerRoot, false);
+            _doorLeftPivot.localPosition = new Vector3(-tWid * 0.5f + 0.06f, midY, -tLen * 0.5f);
+            Part(_doorLeftPivot, "DoorLPanel", PrimitiveType.Cube, new Vector3(tWid * 0.25f - 0.03f, 0f, -0.05f), new Vector3(tWid * 0.48f, boxH - 0.12f, 0.09f), reeferBodyMat);
+            Part(_doorLeftPivot, "DoorLStripe", PrimitiveType.Cube, new Vector3(tWid * 0.25f - 0.03f, -0.18f, -0.10f), new Vector3(tWid * 0.46f, 0.40f, 0.04f), brandBlueMat);
+
+            _doorRightPivot = new GameObject("RearDoorRightPivot").transform;
+            _doorRightPivot.SetParent(_trailerRoot, false);
+            _doorRightPivot.localPosition = new Vector3(tWid * 0.5f - 0.06f, midY, -tLen * 0.5f);
+            Part(_doorRightPivot, "DoorRPanel", PrimitiveType.Cube, new Vector3(-tWid * 0.25f + 0.03f, 0f, -0.05f), new Vector3(tWid * 0.48f, boxH - 0.12f, 0.09f), reeferBodyMat);
+            Part(_doorRightPivot, "DoorRStripe", PrimitiveType.Cube, new Vector3(-tWid * 0.25f + 0.03f, -0.18f, -0.10f), new Vector3(tWid * 0.46f, 0.40f, 0.04f), brandBlueMat);
+
+            // Prominent Quarantine Seal Latch & Straps (clearly visible on rear doors + roof while driving! Q10)
+            _sealGroup = new GameObject("CargoSealRear");
+            _sealGroup.transform.SetParent(_trailerRoot, false);
+            Part(_sealGroup.transform, "SealLatchPlate", PrimitiveType.Cube, new Vector3(0f, 2.02f, -tLen * 0.5f - 0.18f), new Vector3(0.68f, 0.92f, 0.10f), emeraldMat);
+            Part(_sealGroup.transform, "SealLockTag", PrimitiveType.Cube, new Vector3(0f, 1.98f, -tLen * 0.5f - 0.26f), new Vector3(0.38f, 0.44f, 0.08f), goldTrimMat);
+            Part(_sealGroup.transform, "SealGlowDot", PrimitiveType.Sphere, new Vector3(0f, 2.34f, -tLen * 0.5f - 0.25f), Vector3.one * 0.28f, sealBadgeMat);
+
+            _sealStrapGroup = new GameObject("CargoSealStraps");
+            _sealStrapGroup.transform.SetParent(_trailerRoot, false);
+            Part(_sealStrapGroup.transform, "SealStrap1", PrimitiveType.Cube, new Vector3(0f, midY, -0.95f), new Vector3(tWid + 0.12f, boxH + 0.18f, 0.20f), goldTrimMat);
+            Part(_sealStrapGroup.transform, "SealStrap2", PrimitiveType.Cube, new Vector3(0f, midY, 0.95f), new Vector3(tWid + 0.12f, boxH + 0.18f, 0.20f), goldTrimMat);
+            Part(_sealStrapGroup.transform, "SealRearBar", PrimitiveType.Cube, new Vector3(0f, floorY + boxH + 0.12f, -tLen * 0.5f + 0.25f), new Vector3(tWid * 0.85f, 0.14f, 0.30f), emeraldMat);
+
+            _sealBeaconObj = new GameObject("SealRoofBadge");
+            _sealBeaconObj.transform.SetParent(_trailerRoot, false);
+            Part(_sealBeaconObj.transform, "BeaconDisc", PrimitiveType.Cylinder, new Vector3(0f, floorY + boxH + 0.20f, -1.65f), new Vector3(0.86f, 0.12f, 0.86f), sealBadgeMat);
+
+            // 4 Trailer Rear Tandem Wheels (aligned at TrailerKingpinToAxle behind kingpin!)
+            float trailerAxleLocalZ = PhysicsParams.TrailerKingpinToCenter - PhysicsParams.TrailerKingpinToAxle; // -2.25m
+            Vector3[] trWheelOffsets =
+            {
+                new Vector3(-1.14f, WheelRadius, trailerAxleLocalZ + 0.55f),
+                new Vector3( 1.14f, WheelRadius, trailerAxleLocalZ + 0.55f),
+                new Vector3(-1.14f, WheelRadius, trailerAxleLocalZ - 0.55f),
+                new Vector3( 1.14f, WheelRadius, trailerAxleLocalZ - 0.55f),
+            };
+            for (int i = 0; i < trWheelOffsets.Length; i++)
+            {
+                var ws = new GameObject($"TrailerWheel_{i}").transform;
+                ws.SetParent(_trailerRoot, false);
+                ws.localPosition = trWheelOffsets[i];
+                _trailerWheels.Add(ws);
+                BuildWheelMesh(ws, WheelRadius, 0.24f, rubberMat, rimMat);
+            }
+
+            SetCargoStage(CargoStage.Empty, animate: false);
         }
 
-        struct ColorMatRef { public Material Mat; }
+        static void BuildWheelMesh(Transform parent, float radius, float halfWidth, Material rubberMat, Material rimMat)
+        {
+            var tire = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tire.name = "Tire";
+            Destroy(tire.GetComponent<Collider>());
+            tire.transform.SetParent(parent, false);
+            tire.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            tire.transform.localScale = new Vector3(radius * 2f, halfWidth, radius * 2f);
+            tire.GetComponent<Renderer>().sharedMaterial = rubberMat;
+
+            var hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            hub.name = "Hub";
+            Destroy(hub.GetComponent<Collider>());
+            hub.transform.SetParent(parent, false);
+            hub.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            hub.transform.localScale = new Vector3(radius * 1.05f, halfWidth + 0.02f, radius * 1.05f);
+            hub.GetComponent<Renderer>().sharedMaterial = rimMat;
+        }
 
         static GameObject Part(Transform parent, string name, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat)
         {
@@ -296,16 +434,116 @@ namespace Game.PortTrip.Runtime
             return go;
         }
 
-        public void SetCargoStage(CargoStage stage)
+        public void SetCargoStage(CargoStage stage, bool animate = false)
         {
-            if (_cargoDurian != null) _cargoDurian.SetActive(stage == CargoStage.LoadedDurian);
-            if (_cargoSealed != null) _cargoSealed.SetActive(stage == CargoStage.QuarantineSealed);
+            if (animate && stage == CargoStage.LoadedDurian)
+            {
+                _cargoAnimActive = true;
+                _cargoAnimTime = 0f;
+                _cargoAnimDur = 1.6f;
+                _cargoAnimTargetStage = stage;
+                ActiveCargoAnimLabelKey = "lbl_loading_crates";
+                CurrentCargoStage = stage;
+                _doorOpenAngleDeg = 120f;
+                SetSealVisible(false);
+                ApplyCargoVisualState(0f);
+                return;
+            }
+            if (animate && stage == CargoStage.QuarantineSealed)
+            {
+                _cargoAnimActive = true;
+                _cargoAnimTime = 0f;
+                _cargoAnimDur = 1.3f;
+                _cargoAnimTargetStage = stage;
+                ActiveCargoAnimLabelKey = "lbl_sealing";
+                CurrentCargoStage = stage;
+                ApplyCargoVisualState(0f);
+                return;
+            }
+
+            _cargoAnimActive = false;
+            ActiveCargoAnimLabelKey = "";
+            CurrentCargoStage = stage;
+            ApplyFinalCargoState(stage);
+        }
+
+        public void SkipCargoAnimation()
+        {
+            if (!_cargoAnimActive) return;
+            _cargoAnimActive = false;
+            ActiveCargoAnimLabelKey = "";
+            ApplyFinalCargoState(_cargoAnimTargetStage);
+            OnCargoAnimCompleted?.Invoke();
+        }
+
+        void ApplyFinalCargoState(CargoStage stage)
+        {
+            if (stage == CargoStage.Empty)
+            {
+                _doorOpenAngleDeg = 120f; // Empty interior clearly visible!
+                foreach (var c in _crateItems) if (c != null) c.gameObject.SetActive(false);
+                SetSealVisible(false);
+            }
+            else if (stage == CargoStage.LoadedDurian)
+            {
+                _doorOpenAngleDeg = 95f; // Doors open showing loaded golden durian crates!
+                foreach (var c in _crateItems) if (c != null) { c.gameObject.SetActive(true); c.localScale = Vector3.one; }
+                SetSealVisible(false);
+            }
+            else // QuarantineSealed or Delivered
+            {
+                _doorOpenAngleDeg = 0f; // Doors locked shut with visible green/gold seal!
+                foreach (var c in _crateItems) if (c != null) { c.gameObject.SetActive(true); c.localScale = Vector3.one; }
+                SetSealVisible(true);
+            }
+            ApplyDoorAngles();
+        }
+
+        void ApplyCargoVisualState(float t)
+        {
+            if (_cargoAnimTargetStage == CargoStage.LoadedDurian)
+            {
+                _doorOpenAngleDeg = 120f;
+                int total = _crateItems.Count;
+                for (int i = 0; i < total; i++)
+                {
+                    float start = (float)i / total * 0.72f;
+                    float localT = Mathf.Clamp01((t - start) / 0.28f);
+                    var c = _crateItems[i];
+                    if (c == null) continue;
+                    c.gameObject.SetActive(localT > 0.01f);
+                    c.localScale = Vector3.Lerp(new Vector3(0.2f, 0.2f, 0.2f), Vector3.one, localT);
+                }
+                SetSealVisible(false);
+            }
+            else if (_cargoAnimTargetStage == CargoStage.QuarantineSealed)
+            {
+                foreach (var c in _crateItems) if (c != null) { c.gameObject.SetActive(true); c.localScale = Vector3.one; }
+                float doorT = Mathf.Clamp01(t / 0.65f);
+                _doorOpenAngleDeg = Mathf.Lerp(95f, 0f, doorT);
+                SetSealVisible(t >= 0.72f);
+            }
+            ApplyDoorAngles();
+        }
+
+        void SetSealVisible(bool vis)
+        {
+            if (_sealGroup != null) _sealGroup.SetActive(vis);
+            if (_sealStrapGroup != null) _sealStrapGroup.SetActive(vis);
+            if (_sealBeaconObj != null) _sealBeaconObj.SetActive(vis);
+        }
+
+        void ApplyDoorAngles()
+        {
+            if (_doorLeftPivot != null) _doorLeftPivot.localRotation = Quaternion.Euler(0f, _doorOpenAngleDeg, 0f);
+            if (_doorRightPivot != null) _doorRightPivot.localRotation = Quaternion.Euler(0f, -_doorOpenAngleDeg, 0f);
         }
 
         public void ResetTruck()
         {
             TouchState.ClearAll();
             UseExternalOverride = false;
+            ExternalOverrideIsAutoDrive = false;
             OverrideThrottle = 0f;
             OverrideSteer = 0f;
             OverrideBrake = false;
@@ -314,6 +552,8 @@ namespace Game.PortTrip.Runtime
             _deflectVel = Vector3.zero;
             _activeContactWall = "";
             _lastWallContactTime = -100f;
+            _lastTrailerHitTime = -100f;
+            TrailerCollisionCount = 0;
             PhysicsState = new TruckPhysicsState();
             IsBraking = false;
             IsReversing = false;
@@ -324,7 +564,7 @@ namespace Game.PortTrip.Runtime
             CurrentSpeed = 0f;
             ForwardSpeed = 0f;
             _steerVisual = 0f;
-            SetCargoStage(CargoStage.Empty);
+            SetCargoStage(CargoStage.Empty, animate: false);
         }
 
         public void Teleport(Vector3 position, Quaternion rotation)
@@ -333,6 +573,9 @@ namespace Game.PortTrip.Runtime
             PhysicsState.GearDirection = 0;
             PhysicsState.ShiftGateTimer = 0f;
             PhysicsState.SteerAngleDeg = 0f;
+            PhysicsState.ArticulationAngleDeg = 0f;
+            PhysicsState.TrailerYawRateRad = 0f;
+            PhysicsState.JackknifeWarningLevel = 0;
             PhysicsState.VisualPitchDeg = 0f;
             PhysicsState.VisualRollDeg = 0f;
             _collisionYieldTimer = 0f;
@@ -356,6 +599,7 @@ namespace Game.PortTrip.Runtime
             {
                 transform.SetPositionAndRotation(position, rotation);
             }
+            SyncTrailerTransformNow();
         }
 
         public void UnstuckToNearestRoad()
@@ -380,6 +624,25 @@ namespace Game.PortTrip.Runtime
             _flashTimer = 0.28f;
         }
 
+        public bool HasManualDrivingInput(out float throttle, out float steer, out bool brake)
+        {
+            throttle = 0f;
+            steer = 0f;
+            brake = false;
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) throttle += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) throttle -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) steer += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) steer -= 1f;
+                if (kb.spaceKey.isPressed) brake = true;
+            }
+            throttle = Mathf.Clamp(throttle + TouchState.Throttle, -1f, 1f);
+            steer = Mathf.Clamp(steer + TouchState.Steer, -1f, 1f);
+            return Mathf.Abs(throttle) > 0.05f || Mathf.Abs(steer) > 0.05f || brake;
+        }
+
         void Update()
         {
             if (_flashTimer > 0f)
@@ -389,23 +652,37 @@ namespace Game.PortTrip.Runtime
                     _cabRenderer.material.color = _flashTimer > 0f ? new Color(0.98f, 0.30f, 0.22f) : _cabBaseColor;
             }
 
+            if (_cargoAnimActive)
+            {
+                _cargoAnimTime += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(_cargoAnimTime / Mathf.Max(0.1f, _cargoAnimDur));
+                ApplyCargoVisualState(t);
+                if (t >= 1f)
+                {
+                    _cargoAnimActive = false;
+                    ActiveCargoAnimLabelKey = "";
+                    ApplyFinalCargoState(_cargoAnimTargetStage);
+                    OnCargoAnimCompleted?.Invoke();
+                }
+            }
+
             if (_tailMat != null)
             {
-                Color targetEm = IsBraking ? new Color(1.0f, 0.14f, 0.10f) * 1.6f
-                               : (IsReversing ? new Color(1.0f, 0.88f, 0.65f) * 0.9f : _tailBaseColor);
+                Color targetEm = IsBraking ? new Color(1.0f, 0.14f, 0.10f) * 1.7f
+                               : (IsReversing ? new Color(1.0f, 0.90f, 0.68f) * 1.0f : _tailBaseColor);
                 _tailMat.SetColor("_EmissionColor", targetEm);
             }
 
             if (_visualTiltRoot != null)
                 _visualTiltRoot.localRotation = Quaternion.Euler(PhysicsState.VisualPitchDeg, 0f, PhysicsState.VisualRollDeg);
 
-            // Animate wheel rotation & steering angle synchronized 1:1 with bicycle physics!
             if (_allWheels.Count > 0)
             {
                 if (UseKinematicBicycle)
                 {
                     var spinRot = Quaternion.Euler(PhysicsState.WheelSpinDeg, 0f, 0f);
                     foreach (var w in _allWheels) w.localRotation = spinRot;
+                    foreach (var tw in _trailerWheels) tw.localRotation = spinRot;
                     var pivotRot = Quaternion.Euler(0f, PhysicsState.SteerAngleDeg, 0f);
                     foreach (var p in _frontWheelPivots) p.localRotation = pivotRot;
                 }
@@ -413,8 +690,7 @@ namespace Game.PortTrip.Runtime
                 {
                     float dt = IsPaused ? 0f : Time.deltaTime;
                     float circumference = Mathf.Max(0.1f, 2f * Mathf.PI * WheelRadius);
-                    float degPerMeter = 360f / circumference;
-                    _wheelAngle += ForwardSpeed * dt * degPerMeter;
+                    _wheelAngle += ForwardSpeed * dt * (360f / circumference);
                     var spinRot = Quaternion.Euler(_wheelAngle, 0f, 0f);
                     foreach (var w in _allWheels) w.localRotation = spinRot;
                     var pivotRot = Quaternion.Euler(0f, _steerVisual * 26f, 0f);
@@ -429,6 +705,7 @@ namespace Game.PortTrip.Runtime
             {
                 _rb.velocity = Vector3.zero;
                 _rb.angularVelocity = Vector3.zero;
+                SyncTrailerTransformNow();
                 return;
             }
 
@@ -438,29 +715,31 @@ namespace Game.PortTrip.Runtime
 
             if (UseExternalOverride)
             {
-                throttle = Mathf.Clamp(OverrideThrottle, -1f, 1f);
-                steer = Mathf.Clamp(OverrideSteer, -1f, 1f);
-                brake = OverrideBrake;
+                // Q17: If player presses real manual controls during AutoDrive, yield immediately at x1 preserving velocity!
+                if (ExternalOverrideIsAutoDrive && HasManualDrivingInput(out float mt, out float ms, out bool mb))
+                {
+                    UseExternalOverride = false;
+                    ExternalOverrideIsAutoDrive = false;
+                    throttle = mt;
+                    steer = ms;
+                    brake = mb;
+                    OnManualInputDuringAutoDrive?.Invoke();
+                }
+                else
+                {
+                    throttle = Mathf.Clamp(OverrideThrottle, -1f, 1f);
+                    steer = Mathf.Clamp(OverrideSteer, -1f, 1f);
+                    brake = OverrideBrake;
+                }
             }
             else
             {
-                var kb = Keyboard.current;
-                if (kb != null)
-                {
-                    if (kb.wKey.isPressed || kb.upArrowKey.isPressed) throttle += 1f;
-                    if (kb.sKey.isPressed || kb.downArrowKey.isPressed) throttle -= 1f;
-                    if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) steer += 1f;
-                    if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) steer -= 1f;
-                    if (kb.spaceKey.isPressed) brake = true;
-                }
-                throttle = Mathf.Clamp(throttle + TouchState.Throttle, -1f, 1f);
-                steer = Mathf.Clamp(steer + TouchState.Steer, -1f, 1f);
+                HasManualDrivingInput(out throttle, out steer, out brake);
             }
 
             SyncPhysicsParamsFromFields();
             float fdt = Time.fixedDeltaTime;
 
-            // Respect brief post-collision bounce deflection so physics impacts never get wiped immediately!
             if (_collisionYieldTimer > 0f)
             {
                 _collisionYieldTimer -= fdt;
@@ -481,7 +760,6 @@ namespace Game.PortTrip.Runtime
                     _rb.MoveRotation(_rb.rotation * Quaternion.Euler(0f, yawDeg, 0f));
                 }
 
-                // Velocity aligned with updated heading using midpoint rotation angle for accuracy at 30/50/60Hz
                 Vector3 fwd = transform.forward;
                 Vector3 desiredVel = fwd * outStep.ForwardSpeed;
                 _rb.velocity = new Vector3(desiredVel.x, 0f, desiredVel.z);
@@ -515,7 +793,9 @@ namespace Game.PortTrip.Runtime
                 PhysicsState.ForwardSpeed *= 0.2f;
             }
 
-            // Re-arm collision counter once truck genuinely separates (> 2.0m & > 0.45s without contact)
+            SyncTrailerTransformNow();
+            ResolveTrailerCollisions();
+
             if (!string.IsNullOrEmpty(_activeContactWall))
             {
                 float sepDist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(_lastWallContactPos.x, _lastWallContactPos.z));
@@ -528,15 +808,110 @@ namespace Game.PortTrip.Runtime
             }
         }
 
+        public void SyncTrailerTransformNow()
+        {
+            var pose = PortTripTruckPhysics.ComputeTrailerPose(
+                transform.position.x, transform.position.z,
+                transform.eulerAngles.y,
+                PhysicsState.ArticulationAngleDeg,
+                PhysicsParams);
+
+            HitchWorldPos = new Vector3(pose.HitchX, _spawnPos.y + 0.95f, pose.HitchZ);
+            TrailerWorldCenter = new Vector3(pose.CenterX, _spawnPos.y, pose.CenterZ);
+            TrailerRearPos = new Vector3(pose.RearX, _spawnPos.y, pose.RearZ);
+            TrailerYawDeg = pose.YawDeg;
+
+            if (_trailerRoot != null)
+            {
+                _trailerRoot.SetPositionAndRotation(TrailerWorldCenter, Quaternion.Euler(0f, pose.YawDeg, 0f));
+            }
+        }
+
+        /// <summary>
+        /// Solidly prevents the articulated 20ft trailer tail/sides from clipping through buildings,
+        /// market stalls, bridge parapets, or the north boundary wall — pushing back along penetration MTV
+        /// and damping speed cleanly without tunneling at x1/x2/x4!
+        /// </summary>
+        void ResolveTrailerCollisions()
+        {
+            if (_trailerRoot == null || _trailerCol == null || !PhysicsParams.EnableTrailerArticulation) return;
+
+            Vector3 boxCenter = _trailerRoot.TransformPoint(_trailerCol.center);
+            Vector3 halfExtents = _trailerCol.size * 0.5f;
+            Quaternion boxRot = _trailerRoot.rotation;
+
+            int count = Physics.OverlapBoxNonAlloc(boxCenter, halfExtents, _overlapBuf, boxRot, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            bool hitAny = false;
+            Vector3 pushAccum = Vector3.zero;
+            string hitName = "";
+
+            for (int i = 0; i < count; i++)
+            {
+                var other = _overlapBuf[i];
+                if (other == null || other == _trailerCol) continue;
+                if (other.transform == transform || other.transform.IsChildOf(transform)) continue;
+                if (other.transform.IsChildOf(_trailerRoot)) continue;
+
+                string nm = other.gameObject.name;
+                if (IsFloorSurfaceName(nm)) continue;
+
+                if (Physics.ComputePenetration(
+                    _trailerCol, _trailerRoot.position, _trailerRoot.rotation,
+                    other, other.transform.position, other.transform.rotation,
+                    out Vector3 dir, out float dist))
+                {
+                    if (dir.y > 0.65f) continue;
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude < 0.001f || dist <= 0.01f) continue;
+                    dir.Normalize();
+                    pushAccum += dir * dist;
+                    hitAny = true;
+                    hitName = nm;
+                }
+            }
+
+            if (hitAny && pushAccum.sqrMagnitude > 0.0004f)
+            {
+                float mag = Mathf.Min(pushAccum.magnitude, 1.5f);
+                Vector3 pushDir = pushAccum.normalized;
+                // Push tractor rig back gently so trailer stays attached at exact kingpin geometry
+                Vector3 newTractorPos = _rb.position + pushDir * mag;
+                newTractorPos.y = _spawnPos.y;
+                _rb.position = newTractorPos;
+                transform.position = newTractorPos;
+
+                float vDotPush = Vector3.Dot(_rb.velocity, pushDir);
+                if (vDotPush < 0f)
+                {
+                    _rb.velocity -= pushDir * vDotPush;
+                    PhysicsState.ForwardSpeed = Vector3.Dot(_rb.velocity, transform.forward) * 0.6f;
+                }
+                // Gently relieve articulation if rear pressed sideways into wall
+                SyncTrailerTransformNow();
+
+                if (Time.unscaledTime - _lastTrailerHitTime > 0.45f)
+                {
+                    _lastTrailerHitTime = Time.unscaledTime;
+                    TrailerCollisionCount++;
+                    OnPhysicalCollision?.Invoke("Trailer:" + hitName);
+                }
+            }
+        }
+
+        static bool IsFloorSurfaceName(string hitName)
+        {
+            return hitName.Contains("Ground") || hitName.Contains("LandSouth") || hitName.Contains("LandNorth")
+                || hitName.Contains("Road") || hitName.Contains("QuayFloor") || hitName.Contains("Deck")
+                || hitName.Contains("LandHillsNE");
+        }
+
         void OnCollisionEnter(Collision collision)
         {
             if (IsPaused) return;
             if (collision.collider == null || collision.collider.isTrigger) return;
+            if (collision.collider.transform == _trailerRoot) return;
             string hitName = collision.collider.gameObject.name;
-            if (hitName.Contains("Ground") || hitName.Contains("LandSouth") || hitName.Contains("LandNorth")
-                || hitName.Contains("Road") || hitName.Contains("QuayFloor") || hitName.Contains("Deck")) return;
-
-            // Ignore horizontal floor normals (contacts pointing mostly UP)
+            if (IsFloorSurfaceName(hitName)) return;
             if (collision.contactCount > 0 && collision.GetContact(0).normal.y > 0.65f) return;
 
             bool sameWallStillHeld = (_activeContactWall == hitName);
@@ -567,7 +942,6 @@ namespace Game.PortTrip.Runtime
                     }
                     else
                     {
-                        // Continuous wall lean: remove inward component so truck slides cleanly without tunneling
                         float vn = curVel.x * n.x + curVel.z * n.z;
                         if (vn < 0f)
                         {
@@ -583,16 +957,15 @@ namespace Game.PortTrip.Runtime
         {
             if (IsPaused) return;
             if (collision.collider == null || collision.collider.isTrigger) return;
+            if (collision.collider.transform == _trailerRoot) return;
             string hitName = collision.collider.gameObject.name;
-            if (hitName.Contains("Ground") || hitName.Contains("LandSouth") || hitName.Contains("LandNorth")
-                || hitName.Contains("Road") || hitName.Contains("QuayFloor") || hitName.Contains("Deck")) return;
+            if (IsFloorSurfaceName(hitName)) return;
             if (collision.contactCount > 0 && collision.GetContact(0).normal.y > 0.65f) return;
 
             _activeContactWall = hitName;
             _lastWallContactTime = Time.unscaledTime;
             _lastWallContactPos = _rb.position;
 
-            // Keep scraping smoothly without sticking or burying into walls
             if (collision.contactCount > 0)
             {
                 Vector3 n = collision.GetContact(0).normal;
@@ -621,6 +994,11 @@ namespace Game.PortTrip.Runtime
         void OnDisable()
         {
             TouchState.ClearAll();
+        }
+
+        void OnDestroy()
+        {
+            if (_trailerRoot != null) Destroy(_trailerRoot.gameObject);
         }
     }
 }

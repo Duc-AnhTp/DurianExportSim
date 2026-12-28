@@ -74,6 +74,7 @@ export interface R7DecisionInput {
   usedMrlLab: boolean;
   usedDeepFreeze: boolean;
   usedFxHedge: boolean;
+  usedAutoDrive?: boolean; // Optional for backward compatibility with older clients (defaults false)
   loanPrincipalUsd: number;
   customsChoice: 0 | 1; // 0 = wait free, 1 = pay overtime/express
   routeChoice: 0 | 1;   // 0 = none/immune/wait/skip, 1 = pay nitrogen/fast-track

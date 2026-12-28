@@ -27,6 +27,9 @@ namespace Game.PortTrip.Runtime
         public PortTripCameraController CamCtrl { get; private set; }
         public PortTripAudio Audio { get; private set; }
         public PortTripR7CloudService Cloud { get; private set; }
+        public PortTripAutoDriveController AutoDrive { get; } = new PortTripAutoDriveController();
+        public int CurrentTimeScale => AutoDrive.CurrentTimeScale;
+        public bool DemoX4Allowed { get => AutoDrive.DemoX4Allowed; set => AutoDrive.DemoX4Allowed = value; }
 
         // Market & Trade state
         public R7DemoPreset SelectedPreset { get; private set; } = R7DemoPreset.RandomMarket;
@@ -85,7 +88,9 @@ namespace Game.PortTrip.Runtime
         public bool IsSummaryOpen => _summaryOverlay != null && _summaryOverlay.activeSelf;
         public bool IsHistoryOpen => _historyOverlay != null && _historyOverlay.activeSelf;
         public bool IsDeliverBannerOpen => _deliverBanner != null && _deliverBanner.activeSelf;
-        public bool AnyFreezeModalOpen => IsNegOpen || IsBankOpen || IsAgroOpen || IsPackOpen || IsCustomsOpen || IsEventOpen || IsMapOpen || IsPauseOpen || IsConfirmOpen || IsHistoryOpen;
+        public bool IsNextStopOpen => _nextStopModal != null && _nextStopModal.activeSelf;
+        public bool IsBlockedOpen => _blockedModal != null && _blockedModal.activeSelf;
+        public bool AnyFreezeModalOpen => IsNegOpen || IsBankOpen || IsAgroOpen || IsPackOpen || IsCustomsOpen || IsEventOpen || IsMapOpen || IsPauseOpen || IsConfirmOpen || IsHistoryOpen || IsNextStopOpen || IsBlockedOpen;
 
         TMP_FontAsset _font;
         Canvas _canvas;
@@ -93,6 +98,11 @@ namespace Game.PortTrip.Runtime
         int _currentSeed = 20261228;
 
         GameObject _startOverlay, _hudOverlay, _touchGroup, _mapOverlay, _negModal, _bankModal, _agroModal, _packModal, _customsModal, _eventModal, _deliverBanner, _summaryOverlay, _pauseOverlay, _confirmOverlay, _historyOverlay, _toastObj;
+        GameObject _nextStopModal, _blockedModal, _hudStatusObj, _cargoSkipBanner;
+        TextMeshProUGUI _nextStopTitle, _nextStopHubTxt, _nextStopReasonTxt, _blockedTitle, _blockedBody, _hudStatusTxt, _cargoSkipTxt, _sumAssistNote;
+        Button _btnHudAuto, _btnHudSpeed, _btnNextContinue, _btnBlockedManual, _btnBlockedClear, _btnSkipAnim;
+        R7HubId _pendingNextHub = R7HubId.None;
+        bool _warnedTrailerOutside;
         GameObject _focusRing, _focusBeforeConfirm;
         RectTransform _focusRingRt;
 
@@ -166,7 +176,10 @@ namespace Game.PortTrip.Runtime
             PortTripWindowManager.ApplyDefaultWindowedIfNoScreenArg();
 #endif
             foreach (var arg in System.Environment.GetCommandLineArgs())
+            {
                 if (arg == "-qa-no-focus-pause") _noFocusPauseFlag = true;
+                if (arg == "-demo-x4") AutoDrive.DemoX4Allowed = true;
+            }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             Application.targetFrameRate = -1; // optimize-web: let browser requestAnimationFrame pace frames
@@ -203,9 +216,10 @@ namespace Game.PortTrip.Runtime
             Truck.BoundsMaxX = PortTripR7RoadGraph.MapMaxX - 6f;
             Truck.BoundsMinZ = PortTripR7RoadGraph.MapMinZ + 6f;
             Truck.BoundsMaxZ = PortTripR7RoadGraph.MapMaxZ - 6f;
-            Truck.MaxForwardSpeed = 22.0f;
+            Truck.MaxForwardSpeed = 25.0f; // 90 km/h straight-line cap (Q2)
             Truck.SyncPhysicsParamsFromFields();
             Truck.Initialize(World.TruckSpawnPos, World.TruckSpawnRot, World.RoadRecoveryPoints, StandardMaterialTemplate);
+            Truck.OnManualInputDuringAutoDrive += HandleManualTakeover;
             Truck.OnPhysicalCollision += _ =>
             {
                 CollisionCount++;
@@ -278,6 +292,8 @@ namespace Game.PortTrip.Runtime
             BuildPackModal(root);
             BuildCustomsModal(root);
             BuildEventModal(root);
+            BuildNextStopModal(root);
+            BuildBlockedModal(root);
             BuildDeliverBanner(root);
             BuildSummaryOverlay(root);
             BuildHistoryOverlay(root);
@@ -423,28 +439,46 @@ namespace Game.PortTrip.Runtime
 
             _hudGps = PortTripUiTheme.Label(top.transform, _font, "", 18f, FontStyles.Bold, PortTripUiTheme.Hex("#1E3A8A"), TextAlignmentOptions.MidlineLeft, false);
             _hudGps.enableAutoSizing = true; _hudGps.fontSizeMin = 13f; _hudGps.fontSizeMax = 18.5f;
-            PortTripUiTheme.Rect(_hudGps.gameObject, new Vector2(0, 0.46f), new Vector2(0.36f, 1), new Vector2(14, 0), new Vector2(-4, -2));
+            PortTripUiTheme.Rect(_hudGps.gameObject, new Vector2(0, 0.46f), new Vector2(0.30f, 1), new Vector2(14, 0), new Vector2(-4, -2));
             _hudHub = PortTripUiTheme.Label(top.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Hex("#0F766E"), TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudHub.gameObject, new Vector2(0, 0), new Vector2(0.36f, 0.48f), new Vector2(14, 2), new Vector2(-4, 0));
+            PortTripUiTheme.Rect(_hudHub.gameObject, new Vector2(0, 0), new Vector2(0.30f, 0.48f), new Vector2(14, 2), new Vector2(-4, 0));
 
             _hudCash = PortTripUiTheme.Label(top.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudCash.gameObject, new Vector2(0.36f, 0.48f), new Vector2(0.53f, 1), new Vector2(4, 0), new Vector2(-2, -2));
+            PortTripUiTheme.Rect(_hudCash.gameObject, new Vector2(0.30f, 0.48f), new Vector2(0.45f, 1), new Vector2(4, 0), new Vector2(-2, -2));
             _hudQual = PortTripUiTheme.Label(top.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.Teal, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudQual.gameObject, new Vector2(0.36f, 0), new Vector2(0.53f, 0.48f), new Vector2(4, 2), new Vector2(-2, 0));
+            PortTripUiTheme.Rect(_hudQual.gameObject, new Vector2(0.30f, 0), new Vector2(0.45f, 0.48f), new Vector2(4, 2), new Vector2(-2, 0));
 
             _hudTimer = PortTripUiTheme.Label(top.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Hex("#C2410C"), TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudTimer.gameObject, new Vector2(0.53f, 0.48f), new Vector2(0.68f, 1), new Vector2(2, 0), new Vector2(-2, -2));
+            PortTripUiTheme.Rect(_hudTimer.gameObject, new Vector2(0.45f, 0.48f), new Vector2(0.58f, 1), new Vector2(2, 0), new Vector2(-2, -2));
             _hudSpeed = PortTripUiTheme.Label(top.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudSpeed.gameObject, new Vector2(0.53f, 0), new Vector2(0.68f, 0.48f), new Vector2(2, 2), new Vector2(-2, 0));
+            PortTripUiTheme.Rect(_hudSpeed.gameObject, new Vector2(0.45f, 0), new Vector2(0.58f, 0.48f), new Vector2(2, 2), new Vector2(-2, 0));
 
             var acts = new GameObject("HudActs", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             acts.transform.SetParent(top.transform, false);
-            PortTripUiTheme.Rect(acts, new Vector2(0.68f, 0.14f), new Vector2(1, 0.86f), new Vector2(0, 0), new Vector2(-8, 0));
+            PortTripUiTheme.Rect(acts, new Vector2(0.58f, 0.14f), new Vector2(1, 0.86f), new Vector2(0, 0), new Vector2(-8, 0));
             var hl = acts.GetComponent<HorizontalLayoutGroup>(); hl.spacing = 4; hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = true;
-            _btnHudMap = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnMap", "", PortTripUiTheme.Hex("#2563EB"), Color.white, 12f, ToggleMap);
-            _btnHudUnstuck = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnUnstuck", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Ink, 12f, () => Truck.UnstuckToNearestRoad());
-            _btnHudTouch = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnTouch", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 12f, () => { _touchVisible = !_touchVisible; _touchGroup.SetActive(_touchVisible); });
-            _btnHudPause = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnPause", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 12f, () => SetPaused(true));
+            _btnHudAuto = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnAutoDrive", "", PortTripUiTheme.Hex("#0E7490"), Color.white, 11.5f, ToggleAutoDrive);
+            _btnHudSpeed = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnTimeScale", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 12f, CycleTimeScale);
+            _btnHudMap = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnMap", "", PortTripUiTheme.Hex("#2563EB"), Color.white, 11.5f, ToggleMap);
+            _btnHudUnstuck = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnUnstuck", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Ink, 11.5f, () => Truck.UnstuckToNearestRoad());
+            _btnHudTouch = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnTouch", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 11.5f, () => { _touchVisible = !_touchVisible; _touchGroup.SetActive(_touchVisible); });
+            _btnHudPause = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnPause", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 11.5f, () => SetPaused(true));
+
+            // Dynamic AutoDrive / Jackknife Warning Status Pill
+            _hudStatusObj = PortTripUiTheme.Card(_hudOverlay.transform, "HudStatusPill", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#0284C7"), 1.8f);
+            PortTripUiTheme.Rect(_hudStatusObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -110), new Vector2(615, -79));
+            _hudStatusTxt = PortTripUiTheme.Label(_hudStatusObj.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.Hex("#0C4A6E"), TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Stretch(_hudStatusTxt.gameObject, 4f);
+            _hudStatusObj.SetActive(false);
+
+            // Cargo loading / door-closing / sealing skip bar (Q10)
+            _cargoSkipBanner = PortTripUiTheme.Card(_hudOverlay.transform, "CargoSkipBanner", PortTripUiTheme.Hex("#ECFDF5"), PortTripUiTheme.Emerald, 2f);
+            PortTripUiTheme.Rect(_cargoSkipBanner, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-190f, 84f), new Vector2(190f, 126f));
+            _cargoSkipTxt = PortTripUiTheme.Label(_cargoSkipBanner.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_cargoSkipTxt.gameObject, new Vector2(0, 0), new Vector2(0.72f, 1), new Vector2(12, 0), new Vector2(0, 0));
+            _btnSkipAnim = PortTripUiTheme.MakeButton(_cargoSkipBanner.transform, _font, "BtnSkipAnim", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 13f, () => Truck?.SkipCargoAnimation());
+            PortTripUiTheme.Rect(_btnSkipAnim.gameObject, new Vector2(0.74f, 0.14f), new Vector2(0.97f, 0.86f), Vector2.zero, Vector2.zero);
+            _cargoSkipBanner.SetActive(false);
 
             // Emergency Overdraft Warning Badge
             _hudOdObj = PortTripUiTheme.Card(_hudOverlay.transform, "OverdraftBadge", PortTripUiTheme.CrimsonBg, PortTripUiTheme.Crimson, 2f);
@@ -691,6 +725,40 @@ namespace Game.PortTrip.Runtime
             _eventModal.SetActive(false);
         }
 
+        void BuildNextStopModal(Transform root)
+        {
+            _nextStopModal = PortTripUiTheme.Panel(root, "NextStopModal", PortTripUiTheme.ScrimSoft, false, true);
+            PortTripUiTheme.Stretch(_nextStopModal);
+            var c = PortTripUiTheme.Card(_nextStopModal.transform, "NextStopCard", PortTripUiTheme.CreamPaper, PortTripUiTheme.Emerald, 3f);
+            PortTripUiTheme.Rect(c, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-360, -135), new Vector2(360, 135));
+            _nextStopTitle = PortTripUiTheme.Label(c.transform, _font, "", 16f, FontStyles.Bold, PortTripUiTheme.Teal, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_nextStopTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -46), new Vector2(-20, -12));
+            _nextStopHubTxt = PortTripUiTheme.Label(c.transform, _font, "", 22f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_nextStopHubTxt.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -88), new Vector2(-20, -50));
+            _nextStopReasonTxt = PortTripUiTheme.Label(c.transform, _font, "", 15.5f, FontStyles.Normal, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, true);
+            PortTripUiTheme.Rect(_nextStopReasonTxt.gameObject, new Vector2(0.06f, 0.34f), new Vector2(0.94f, 0.64f), Vector2.zero, Vector2.zero);
+            _btnNextContinue = PortTripUiTheme.MakeButton(c.transform, _font, "BtnNextContinue", "", PortTripUiTheme.Emerald, Color.white, 17f, ConfirmContinueNextLeg);
+            PortTripUiTheme.Rect(_btnNextContinue.gameObject, new Vector2(0.24f, 0.09f), new Vector2(0.76f, 0.28f), Vector2.zero, Vector2.zero);
+            _nextStopModal.SetActive(false);
+        }
+
+        void BuildBlockedModal(Transform root)
+        {
+            _blockedModal = PortTripUiTheme.Panel(root, "BlockedModal", PortTripUiTheme.ScrimSoft, false, true);
+            PortTripUiTheme.Stretch(_blockedModal);
+            var c = PortTripUiTheme.Card(_blockedModal.transform, "BlockedCard", PortTripUiTheme.Hex("#FFF4D6"), PortTripUiTheme.Crimson, 3f);
+            PortTripUiTheme.Rect(c, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-370, -135), new Vector2(370, 135));
+            _blockedTitle = PortTripUiTheme.Label(c.transform, _font, "", 19f, FontStyles.Bold, PortTripUiTheme.Crimson, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_blockedTitle.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -50), new Vector2(-20, -12));
+            _blockedBody = PortTripUiTheme.Label(c.transform, _font, "", 15f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.Center, true);
+            PortTripUiTheme.Rect(_blockedBody.gameObject, new Vector2(0.06f, 0.34f), new Vector2(0.94f, 0.72f), Vector2.zero, Vector2.zero);
+            _btnBlockedManual = PortTripUiTheme.MakeButton(c.transform, _font, "BtnBlockedManual", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 15.5f, () => { _blockedModal.SetActive(false); AutoDrive.TakeoverManual(); Truck.UseExternalOverride = false; Truck.ExternalOverrideIsAutoDrive = false; RefreshAutoDriveUi(); ResumeIfUnblocked(); });
+            PortTripUiTheme.Rect(_btnBlockedManual.gameObject, new Vector2(0.08f, 0.10f), new Vector2(0.48f, 0.29f), Vector2.zero, Vector2.zero);
+            _btnBlockedClear = PortTripUiTheme.MakeButton(c.transform, _font, "BtnBlockedClear", "", PortTripUiTheme.Emerald, Color.white, 15.5f, () => { World.Graph.ClearBlockedEdges(); AutoDrive.ClearBlockedStop(); _blockedModal.SetActive(false); RefreshAutoDriveUi(); ResumeIfUnblocked(); });
+            PortTripUiTheme.Rect(_btnBlockedClear.gameObject, new Vector2(0.52f, 0.10f), new Vector2(0.92f, 0.29f), Vector2.zero, Vector2.zero);
+            _blockedModal.SetActive(false);
+        }
+
         void BuildDeliverBanner(Transform root)
         {
             _deliverBanner = PortTripUiTheme.Card(root, "DeliveryBanner", PortTripUiTheme.CreamPaper, PortTripUiTheme.Gold, 3f);
@@ -747,10 +815,12 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.Rect(sl, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, -24), new Vector2(68, 24));
             var si = sl.GetComponent<Image>(); si.sprite = SchoolLogoSprite; si.preserveAspect = true;
             _sumStudent = PortTripUiTheme.Label(idStrip.transform, _font, "", 16f, FontStyles.Bold, PortTripUiTheme.Hex("#0B355C"), TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_sumStudent.gameObject, new Vector2(0, 0), new Vector2(0.45f, 1), new Vector2(78, 0), new Vector2(-8, 0));
-            _sumCloudTxt = PortTripUiTheme.Label(idStrip.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Hex("#0F766E"), TextAlignmentOptions.MidlineRight, false);
-            _sumCloudTxt.enableAutoSizing = true; _sumCloudTxt.fontSizeMin = 10.5f; _sumCloudTxt.fontSizeMax = 13.5f;
-            PortTripUiTheme.Rect(_sumCloudTxt.gameObject, new Vector2(0.46f, 0), new Vector2(0.84f, 1), new Vector2(4, 0), new Vector2(-8, 0));
+            PortTripUiTheme.Rect(_sumStudent.gameObject, new Vector2(0, 0), new Vector2(0.38f, 1), new Vector2(78, 0), new Vector2(-4, 0));
+            _sumAssistNote = PortTripUiTheme.Label(idStrip.transform, _font, "", 12f, FontStyles.Bold, PortTripUiTheme.Hex("#0E7490"), TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_sumAssistNote.gameObject, new Vector2(0.38f, 0), new Vector2(0.62f, 1), new Vector2(2, 0), new Vector2(-2, 0));
+            _sumCloudTxt = PortTripUiTheme.Label(idStrip.transform, _font, "", 13f, FontStyles.Bold, PortTripUiTheme.Hex("#0F766E"), TextAlignmentOptions.MidlineRight, false);
+            _sumCloudTxt.enableAutoSizing = true; _sumCloudTxt.fontSizeMin = 10f; _sumCloudTxt.fontSizeMax = 13f;
+            PortTripUiTheme.Rect(_sumCloudTxt.gameObject, new Vector2(0.62f, 0), new Vector2(0.84f, 1), new Vector2(4, 0), new Vector2(-8, 0));
             _btnSumSync = PortTripUiTheme.MakeButton(idStrip.transform, _font, "BtnSumSync", "", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#1E3A8A"), 12.5f, () => Cloud?.TriggerManualSync());
             PortTripUiTheme.Rect(_btnSumSync.gameObject, new Vector2(0.85f, 0.16f), new Vector2(0.985f, 0.84f), Vector2.zero, Vector2.zero);
 
@@ -896,7 +966,12 @@ namespace Game.PortTrip.Runtime
             CustomsChoice = 0; RouteChoice = 0;
             SlaElapsedSeconds = 0.0; SlaDeadlineSeconds = PortTripR7Economy.GetSlaDeadlineSeconds(CurrentMarket);
             CollisionCount = 0; _insideHub = R7HubId.None; _dismissedHub = R7HubId.None; _openedThisEntry = false; _stopDwell = 0f;
+            _pendingNextHub = R7HubId.None; _warnedTrailerOutside = false;
+            AutoDrive.ResetTrip();
+            World?.Graph.ClearBlockedEdges();
             if (_hudOdObj != null) _hudOdObj.SetActive(false);
+            if (_hudStatusObj != null) _hudStatusObj.SetActive(false);
+            if (_cargoSkipBanner != null) _cargoSkipBanner.SetActive(false);
         }
 
         public void OpenNegotiationAtHQ()
@@ -987,6 +1062,8 @@ namespace Game.PortTrip.Runtime
 
             _hudOverlay.SetActive(true);
             _touchGroup.SetActive(_touchVisible);
+            AutoDrive.ResetTimeScaleForNewLeg();
+            RefreshAutoDriveUi();
             Time.timeScale = 1f;
             Audio?.Play(PortSfx.Checkpoint, 0.9f);
             ShowToastKey("neg_accepted", PortTripUiTheme.EmeraldTint, 2.8f);
@@ -1049,7 +1126,7 @@ namespace Game.PortTrip.Runtime
             _bankModal.SetActive(false);
             Stage = R7Stage.DriveToAgro;
             World.SetActiveTarget(ActiveTargetHub);
-            ResumeIfUnblocked();
+            ShowNextStopModal(ActiveTargetHub);
             UpdateGpsNow();
         }
 
@@ -1058,7 +1135,7 @@ namespace Game.PortTrip.Runtime
             _agroModal.SetActive(false);
             Stage = R7Stage.DriveToBank;
             World.SetActiveTarget(R7HubId.Bank);
-            ResumeIfUnblocked();
+            ShowNextStopModal(R7HubId.Bank);
             UpdateGpsNow();
         }
 
@@ -1070,10 +1147,10 @@ namespace Game.PortTrip.Runtime
             AgroLotBought = true;
             _agroModal.SetActive(false);
             Stage = R7Stage.DriveToPacking;
-            Truck.SetCargoStage(CargoStage.LoadedDurian);
+            Truck.SetCargoStage(CargoStage.LoadedDurian, animate: true);
             World.SetActiveTarget(R7HubId.Packing);
             Audio?.Play(PortSfx.Checkpoint, 0.9f);
-            ResumeIfUnblocked();
+            ShowNextStopModal(R7HubId.Packing);
             UpdateGpsNow();
         }
 
@@ -1092,11 +1169,11 @@ namespace Game.PortTrip.Runtime
             SpendCashWithOverdraft(R7Constants.PackingCost);
             _packModal.SetActive(false);
             Stage = R7Stage.DriveToCustoms;
-            Truck.SetCargoStage(CargoStage.QuarantineSealed);
+            Truck.SetCargoStage(CargoStage.QuarantineSealed, animate: true);
             World.SetPackingOpen(true);
             World.SetActiveTarget(R7HubId.Customs);
             Audio?.Play(PortSfx.Checkpoint, 0.9f);
-            ResumeIfUnblocked();
+            ShowNextStopModal(R7HubId.Customs);
             UpdateGpsNow();
         }
 
@@ -1123,7 +1200,7 @@ namespace Game.PortTrip.Runtime
             }
             else
             {
-                ResumeIfUnblocked();
+                ShowNextStopModal(ActiveTargetHub);
             }
             UpdateGpsNow();
         }
@@ -1137,8 +1214,8 @@ namespace Game.PortTrip.Runtime
                 _evBody.text = PortTripR7Loc.T("ev_c_red_body");
                 PortTripUiTheme.SetBtnText(_btnEvOpt1, PortTripR7Loc.T("ev_c_red_free"));
                 PortTripUiTheme.SetBtnText(_btnEvOpt2, PortTripR7Loc.T("ev_c_red_pay"));
-                _evAct1 = () => { CustomsChoice = 0; SlaElapsedSeconds += 10.0; World.SetCustomsSignal(false, true); };
-                _evAct2 = () => { CustomsChoice = 1; SlaElapsedSeconds += 2.0; IncidentFeesUsd += R7Constants.RedChannelOvertimeCost; SpendCashWithOverdraft(R7Constants.RedChannelOvertimeCost); World.SetCustomsSignal(false, true); };
+                _evAct1 = () => { CustomsChoice = 0; SlaElapsedSeconds += 10.0; World.SetCustomsSignal(false, true); ShowNextStopModal(ActiveTargetHub); };
+                _evAct2 = () => { CustomsChoice = 1; SlaElapsedSeconds += 2.0; IncidentFeesUsd += R7Constants.RedChannelOvertimeCost; SpendCashWithOverdraft(R7Constants.RedChannelOvertimeCost); World.SetCustomsSignal(false, true); ShowNextStopModal(ActiveTargetHub); };
             }
             else
             {
@@ -1146,8 +1223,8 @@ namespace Game.PortTrip.Runtime
                 _evBody.text = PortTripR7Loc.T("ev_c_cold_body");
                 PortTripUiTheme.SetBtnText(_btnEvOpt1, PortTripR7Loc.T("ev_c_cold_free"));
                 PortTripUiTheme.SetBtnText(_btnEvOpt2, PortTripR7Loc.T("ev_c_cold_pay"));
-                _evAct1 = () => { CustomsChoice = 0; SlaElapsedSeconds += 8.0; World.SetCustomsSignal(false, true); };
-                _evAct2 = () => { CustomsChoice = 1; SlaElapsedSeconds += 1.0; IncidentFeesUsd += R7Constants.ColdCertExpressCost; SpendCashWithOverdraft(R7Constants.ColdCertExpressCost); World.SetCustomsSignal(false, true); };
+                _evAct1 = () => { CustomsChoice = 0; SlaElapsedSeconds += 8.0; World.SetCustomsSignal(false, true); ShowNextStopModal(ActiveTargetHub); };
+                _evAct2 = () => { CustomsChoice = 1; SlaElapsedSeconds += 1.0; IncidentFeesUsd += R7Constants.ColdCertExpressCost; SpendCashWithOverdraft(R7Constants.ColdCertExpressCost); World.SetCustomsSignal(false, true); ShowNextStopModal(ActiveTargetHub); };
             }
             _eventModal.SetActive(true);
             SelectControl(_btnEvOpt2);
@@ -1191,18 +1268,133 @@ namespace Game.PortTrip.Runtime
             }
         }
 
+        public void ShowNextStopModal(R7HubId nextHub)
+        {
+            if (nextHub == R7HubId.None || _nextStopModal == null) { ResumeIfUnblocked(); return; }
+            _pendingNextHub = nextHub;
+            AutoDrive.ResetTimeScaleForNewLeg(); // New leg ALWAYS starts at x1 (Q15)
+            AutoDrive.PlanRoute(World.Graph, Truck.transform.position.x, Truck.transform.position.z, Truck.transform.forward.x, Truck.transform.forward.z, nextHub);
+            FreezeForModal();
+            _nextStopTitle.text = PortTripR7Loc.T("lbl_next_title");
+            _nextStopHubTxt.text = PortTripR7Loc.HubName(nextHub, false);
+            _nextStopReasonTxt.text = PortTripR7Loc.NextStopReason(nextHub);
+            PortTripUiTheme.SetBtnText(_btnNextContinue, PortTripR7Loc.T("btn_continue"));
+            _nextStopModal.SetActive(true);
+            RefreshAutoDriveUi();
+            SelectControl(_btnNextContinue);
+        }
+
+        public void ConfirmContinueNextLeg()
+        {
+            if (_nextStopModal != null) _nextStopModal.SetActive(false);
+            AutoDrive.ResetTimeScaleForNewLeg();
+            if (_pendingNextHub != R7HubId.None)
+                AutoDrive.PlanRoute(World.Graph, Truck.transform.position.x, Truck.transform.position.z, Truck.transform.forward.x, Truck.transform.forward.z, _pendingNextHub);
+            _pendingNextHub = R7HubId.None;
+            RefreshAutoDriveUi();
+            ResumeIfUnblocked();
+        }
+
+        public void ToggleAutoDrive()
+        {
+            if (IsStartOpen || IsSummaryOpen || IsDeliverBannerOpen || AnyFreezeModalOpen) return;
+            bool next = !AutoDrive.Enabled;
+            AutoDrive.SetEnabled(next, markTripAssisted: true);
+            if (next)
+            {
+                bool ok = AutoDrive.PlanRoute(World.Graph, Truck.transform.position.x, Truck.transform.position.z, Truck.transform.forward.x, Truck.transform.forward.z, ActiveTargetHub);
+                if (!ok)
+                {
+                    OpenBlockedModal();
+                }
+                else
+                {
+                    Truck.UseExternalOverride = true;
+                    Truck.ExternalOverrideIsAutoDrive = true;
+                }
+            }
+            else
+            {
+                Truck.UseExternalOverride = false;
+                Truck.ExternalOverrideIsAutoDrive = false;
+                Time.timeScale = 1f;
+            }
+            RefreshAutoDriveUi();
+        }
+
+        public void CycleTimeScale()
+        {
+            if (!AutoDrive.Enabled)
+            {
+                Time.timeScale = 1f;
+                RefreshAutoDriveUi();
+                return;
+            }
+            int ts = AutoDrive.CycleTimeScale();
+            if (!AnyFreezeModalOpen && !IsStartOpen && !IsSummaryOpen)
+                Time.timeScale = ts;
+            RefreshAutoDriveUi();
+        }
+
+        public void SetAutoDriveTimeScale(int scale)
+        {
+            int ts = AutoDrive.SetTimeScale(scale);
+            if (!AnyFreezeModalOpen && !IsStartOpen && !IsSummaryOpen)
+                Time.timeScale = ts;
+            RefreshAutoDriveUi();
+        }
+
+        void HandleManualTakeover()
+        {
+            AutoDrive.TakeoverManual();
+            Time.timeScale = 1f;
+            RefreshAutoDriveUi();
+            ShowToastKey("lbl_ad_takeover", PortTripUiTheme.Hex("#EFF6FF"), 1.6f);
+        }
+
+        void OpenBlockedModal()
+        {
+            if (_blockedModal == null) return;
+            Truck.OverrideThrottle = 0f; Truck.OverrideBrake = true;
+            FreezeForModal();
+            _blockedTitle.text = PortTripR7Loc.T("lbl_ad_blocked");
+            _blockedBody.text = PortTripR7Loc.T("lbl_ad_blocked_body");
+            PortTripUiTheme.SetBtnText(_btnBlockedManual, PortTripR7Loc.T("btn_ad_manual"));
+            PortTripUiTheme.SetBtnText(_btnBlockedClear, PortTripR7Loc.T("btn_ad_clear"));
+            _blockedModal.SetActive(true);
+            SelectControl(_btnBlockedManual);
+        }
+
+        void RefreshAutoDriveUi()
+        {
+            if (_btnHudAuto != null)
+            {
+                bool on = AutoDrive.Enabled;
+                PortTripUiTheme.SetBtnText(_btnHudAuto, PortTripR7Loc.T(on ? "btn_autodrive_off" : "btn_autodrive_on"));
+                _btnHudAuto.GetComponent<Image>().color = on ? PortTripUiTheme.Emerald : PortTripUiTheme.Hex("#0E7490");
+            }
+            if (_btnHudSpeed != null)
+            {
+                int ts = AutoDrive.CurrentTimeScale;
+                PortTripUiTheme.SetBtnText(_btnHudSpeed, PortTripR7Loc.T(ts == 4 ? "btn_speed_x4" : (ts == 2 ? "btn_speed_x2" : "btn_speed_x1")));
+                _btnHudSpeed.interactable = AutoDrive.Enabled;
+                _btnHudSpeed.GetComponent<Image>().color = ts > 1 ? PortTripUiTheme.Gold : PortTripUiTheme.CreamDeep;
+            }
+        }
+
         void HandleHubEnter(R7HubId hub)
         {
             _insideHub = hub;
             _stopDwell = 0f;
             _openedThisEntry = false;
+            _warnedTrailerOutside = false;
             if (hub == ActiveTargetHub && Truck.CurrentSpeed > 1.25f)
                 ShowToastKey("toast_brake", PortTripUiTheme.Gold, 2.2f);
         }
 
         void HandleHubExit(R7HubId hub)
         {
-            if (_insideHub == hub) { _insideHub = R7HubId.None; _stopDwell = 0f; _openedThisEntry = false; }
+            if (_insideHub == hub) { _insideHub = R7HubId.None; _stopDwell = 0f; _openedThisEntry = false; _warnedTrailerOutside = false; }
             if (_dismissedHub == hub) _dismissedHub = R7HubId.None;
             if (_btnReopen != null) _btnReopen.gameObject.SetActive(false);
         }
@@ -1236,7 +1428,15 @@ namespace Game.PortTrip.Runtime
         }
 
         void FreezeForModal() { Truck.IsPaused = true; Truck.TouchState.ClearAll(); Time.timeScale = 0f; }
-        void ResumeIfUnblocked() { if (!AnyFreezeModalOpen && !IsStartOpen && !IsSummaryOpen) { Truck.TouchState.ClearAll(); Truck.IsPaused = false; Time.timeScale = 1f; } }
+        void ResumeIfUnblocked()
+        {
+            if (!AnyFreezeModalOpen && !IsStartOpen && !IsSummaryOpen)
+            {
+                Truck.TouchState.ClearAll();
+                Truck.IsPaused = false;
+                Time.timeScale = AutoDrive.Enabled ? AutoDrive.CurrentTimeScale : 1f;
+            }
+        }
 
         public void DismissActiveModal()
         {
@@ -1269,7 +1469,8 @@ namespace Game.PortTrip.Runtime
                 CurrentMarket, SignedBuyerCode, UsedBroker, SignedContract,
                 CoFtaBought, MrlLabBought, DeepFreezeBought, FxHedgeBought,
                 LoanPrincipalUsd, OverdraftPrincipalUsd, OverdraftCount, IncidentFeesUsd,
-                QualityPct, late, SlaElapsedSeconds, SlaDeadlineSeconds);
+                QualityPct, late, SlaElapsedSeconds, SlaDeadlineSeconds,
+                usedAutoDrive: AutoDrive.UsedInCurrentTrip);
 
             if (!_deliverySaved)
             {
@@ -1293,6 +1494,7 @@ namespace Game.PortTrip.Runtime
                         UsedMrlLab = MrlLabBought,
                         UsedDeepFreeze = DeepFreezeBought,
                         UsedFxHedge = FxHedgeBought,
+                        UsedAutoDrive = AutoDrive.UsedInCurrentTrip,
                         LoanPrincipalUsd = LoanPrincipalUsd,
                         CustomsChoice = CustomsChoice,
                         RouteChoice = RouteChoice,
@@ -1350,7 +1552,7 @@ namespace Game.PortTrip.Runtime
             _mapOverlay.SetActive(open);
             bool freeze = open || _pausedByUser || AnyFreezeModalOpen;
             Truck.IsPaused = freeze; Truck.TouchState.ClearAll();
-            Time.timeScale = freeze ? 0f : 1f;
+            Time.timeScale = freeze ? 0f : (AutoDrive.Enabled ? AutoDrive.CurrentTimeScale : 1f);
             if (open) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
         }
 
@@ -1361,7 +1563,7 @@ namespace Game.PortTrip.Runtime
             _pauseOverlay.SetActive(paused);
             bool freeze = paused || AnyFreezeModalOpen;
             Truck.IsPaused = freeze; Truck.TouchState.ClearAll();
-            Time.timeScale = freeze ? 0f : 1f;
+            Time.timeScale = freeze ? 0f : (AutoDrive.Enabled ? AutoDrive.CurrentTimeScale : 1f);
             if (paused) SelectControl(_btnResume);
         }
 
@@ -1398,8 +1600,9 @@ namespace Game.PortTrip.Runtime
             {
                 var row = PortTripUiTheme.Card(_histContent, $"Row_{r.SessionCode}", PortTripUiTheme.CreamPaper, PortTripUiTheme.BorderSoft, 1.5f);
                 row.GetComponent<RectTransform>().sizeDelta = new Vector2(0, 42);
-                string txt = $"{r.SessionCode}  |  {r.Buyer} · {r.Grade} · {r.Incoterm} · {r.PayTerm}  |  {PortTripR7Economy.FormatUsd(r.NetProfit)}  [{r.Rank}]";
-                PortTripUiTheme.Stretch(PortTripUiTheme.Label(row.transform, _font, txt, 14f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false).gameObject, 12f);
+                string assistBadge = r.UsedAutoDrive ? $" {PortTripR7Loc.T("lbl_assist_tag")}" : "";
+                string txt = $"{r.SessionCode}{assistBadge}  |  {r.Buyer} · {r.Grade} · {r.Incoterm} · {r.PayTerm}  |  {PortTripR7Economy.FormatUsd(r.NetProfit)}  [{r.Rank}]";
+                PortTripUiTheme.Stretch(PortTripUiTheme.Label(row.transform, _font, txt, 13.5f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false).gameObject, 12f);
             }
         }
 
@@ -1416,6 +1619,14 @@ namespace Game.PortTrip.Runtime
             if (IsCustomsOpen) RefreshCustomsModal();
             if (IsSummaryOpen) RenderSummaryErp();
             if (IsMapOpen) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+            if (IsNextStopOpen && _pendingNextHub != R7HubId.None)
+            {
+                _nextStopTitle.text = PortTripR7Loc.T("lbl_next_title");
+                _nextStopHubTxt.text = PortTripR7Loc.HubName(_pendingNextHub, false);
+                _nextStopReasonTxt.text = PortTripR7Loc.NextStopReason(_pendingNextHub);
+                PortTripUiTheme.SetBtnText(_btnNextContinue, PortTripR7Loc.T("btn_continue"));
+            }
+            RefreshAutoDriveUi();
         }
 
         // ============ UI REFRESH ============
@@ -1466,6 +1677,7 @@ namespace Game.PortTrip.Runtime
 
             UpdateHudCash();
             UpdateOverdraftBadge();
+            RefreshAutoDriveUi();
             UpdateGpsNow();
         }
 
@@ -1686,6 +1898,11 @@ namespace Game.PortTrip.Runtime
             _sumSlaBadge.text = e.DrivingLate
                 ? PortTripR7Loc.F("erp_sla_late", e.ElapsedSeconds, e.DeadlineSeconds)
                 : PortTripR7Loc.F("erp_sla_ok", e.ElapsedSeconds, e.DeadlineSeconds);
+            if (_sumAssistNote != null)
+            {
+                _sumAssistNote.text = e.UsedAutoDrive ? PortTripR7Loc.T("lbl_assist_tag") : "";
+                _sumAssistNote.gameObject.SetActive(e.UsedAutoDrive);
+            }
 
             string taxTag = e.MfnTariffCost > 0 ? $" [MFN 12%]" : (e.UsedCoFta ? " [C/O 0%]" : "");
             _erpLabels.text =
@@ -1765,20 +1982,114 @@ namespace Game.PortTrip.Runtime
             if (!IsStartOpen && !IsSummaryOpen && !IsDeliverBannerOpen && Time.timeScale > 0f)
             {
                 if (SignedContract != null) SlaElapsedSeconds += Time.deltaTime;
-                _gpsTimer -= Time.deltaTime;
+                _gpsTimer -= Time.unscaledDeltaTime;
                 if (_gpsTimer <= 0f) { _gpsTimer = 0.08f; UpdateGpsNow(); }
                 if (_hudTimer != null)
                     _hudTimer.text = SignedContract != null ? $"{SlaElapsedSeconds:0.0}s / {SlaDeadlineSeconds:0}s" : PortTripR7Loc.T("hud_sla_wait");
                 if (_hudSpeed != null) _hudSpeed.text = $"{Truck.CurrentSpeed * 3.6f:0} km/h";
 
+                // Step AutoDrive using identical physics, signals, and bay rules (Q11–Q18)
+                if (AutoDrive.Enabled && ActiveTargetHub != R7HubId.None)
+                {
+                    var adCmd = AutoDrive.Evaluate(
+                        World.Graph, World.Town.Signals,
+                        Truck.transform.position.x, Truck.transform.position.z,
+                        Truck.transform.eulerAngles.y,
+                        Truck.ForwardSpeed,
+                        Truck.TrailerWorldCenter.x, Truck.TrailerWorldCenter.z, Truck.TrailerYawDeg,
+                        Truck.PhysicsParams,
+                        Time.deltaTime);
+
+                    if (adCmd.Status == AutoDriveStatus.BlockedNoRoute)
+                    {
+                        OpenBlockedModal();
+                    }
+                    else
+                    {
+                        Truck.UseExternalOverride = true;
+                        Truck.ExternalOverrideIsAutoDrive = true;
+                        Truck.OverrideThrottle = adCmd.Throttle;
+                        Truck.OverrideSteer = adCmd.Steer;
+                        Truck.OverrideBrake = adCmd.Brake;
+                    }
+                }
+
+                // Update dynamic HUD status strip (jackknife warning / AutoDrive status)
+                if (_hudStatusObj != null)
+                {
+                    int jk = Truck.JackknifeWarningLevel;
+                    if (jk >= 2)
+                    {
+                        _hudStatusObj.SetActive(true);
+                        _hudStatusObj.GetComponent<Image>().color = PortTripUiTheme.CrimsonBg;
+                        _hudStatusTxt.color = PortTripUiTheme.Crimson;
+                        _hudStatusTxt.text = PortTripR7Loc.T("lbl_jackknife_crit");
+                    }
+                    else if (jk == 1)
+                    {
+                        _hudStatusObj.SetActive(true);
+                        _hudStatusObj.GetComponent<Image>().color = PortTripUiTheme.Hex("#FEF3C7");
+                        _hudStatusTxt.color = PortTripUiTheme.Hex("#92400E");
+                        _hudStatusTxt.text = PortTripR7Loc.T("lbl_jackknife_warn");
+                    }
+                    else if (AutoDrive.Enabled)
+                    {
+                        _hudStatusObj.SetActive(true);
+                        _hudStatusObj.GetComponent<Image>().color = AutoDrive.Status == AutoDriveStatus.WaitingSignal ? PortTripUiTheme.Hex("#FEF3C7") : PortTripUiTheme.Hex("#ECFDF5");
+                        _hudStatusTxt.color = AutoDrive.Status == AutoDriveStatus.WaitingSignal ? PortTripUiTheme.Hex("#B45309") : PortTripUiTheme.Emerald;
+                        string key = AutoDrive.Status == AutoDriveStatus.WaitingSignal ? "lbl_ad_red"
+                                   : (AutoDrive.Status == AutoDriveStatus.BrakingToPark || AutoDrive.Status == AutoDriveStatus.Arrived ? "lbl_ad_park"
+                                   : (AutoDrive.ReroutedFlag ? "lbl_ad_reroute" : "lbl_ad_drive"));
+                        _hudStatusTxt.text = PortTripR7Loc.T(key);
+                    }
+                    else
+                    {
+                        _hudStatusObj.SetActive(false);
+                    }
+                }
+
+                // Update cargo animation skip pill (Q10)
+                if (_cargoSkipBanner != null)
+                {
+                    bool showSkip = Truck.IsCargoAnimating;
+                    _cargoSkipBanner.SetActive(showSkip);
+                    if (showSkip)
+                    {
+                        _cargoSkipTxt.text = PortTripR7Loc.T(Truck.ActiveCargoAnimLabelKey);
+                        PortTripUiTheme.SetBtnText(_btnSkipAnim, PortTripR7Loc.T("btn_skip_anim"));
+                    }
+                }
+
                 CheckTriggerEnRouteEvent();
 
+                // Q9: Open transaction ONLY ONCE when stopped inside bay AND 20ft trailer container is inside bay!
                 if (_insideHub != R7HubId.None && _insideHub == ActiveTargetHub && _insideHub != _dismissedHub && !_openedThisEntry)
                 {
+                    var bay = PortTripR7RoadGraph.GetHubBay(_insideHub);
+                    bool trailerInside = PortTripTruckPhysics.IsTrailerInBay(
+                        Truck.TrailerWorldCenter.x, Truck.TrailerWorldCenter.z, Truck.TrailerYawDeg, bay, Truck.PhysicsParams);
+
                     if (Truck.CurrentSpeed <= 1.25f)
                     {
-                        _stopDwell += Time.deltaTime;
-                        if (_stopDwell >= 0.28f) { _stopDwell = 0f; OpenActiveHubModal(_insideHub); }
+                        if (trailerInside)
+                        {
+                            _stopDwell += Time.deltaTime;
+                            if (_stopDwell >= 0.28f)
+                            {
+                                _stopDwell = 0f;
+                                if (AutoDrive.Enabled) { AutoDrive.SetEnabled(false, markTripAssisted: true); Truck.UseExternalOverride = false; Truck.ExternalOverrideIsAutoDrive = false; RefreshAutoDriveUi(); }
+                                OpenActiveHubModal(_insideHub);
+                            }
+                        }
+                        else
+                        {
+                            _stopDwell = 0f;
+                            if (!_warnedTrailerOutside)
+                            {
+                                _warnedTrailerOutside = true;
+                                ShowToastKey("lbl_trailer_not_in", PortTripUiTheme.Gold, 2.5f);
+                            }
+                        }
                     }
                     else _stopDwell = 0f;
                 }
@@ -1787,14 +2098,15 @@ namespace Game.PortTrip.Runtime
             var kb = Keyboard.current;
             if (kb != null)
             {
-                // Avoid triggering driving/UI hotkeys while typing a nickname!
                 bool typingNick = _nickInput != null && _nickInput.isFocused;
 #if !UNITY_WEBGL || UNITY_EDITOR
                 if (!typingNick && kb.f11Key.wasPressedThisFrame) { PortTripWindowManager.ToggleFullscreen(); RefreshAllStrings(); }
 #endif
                 if (!typingNick && kb.tabKey.wasPressedThisFrame) CycleFocus(kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed ? -1 : 1);
+                else if (IsNextStopOpen && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ConfirmContinueNextLeg();
+                else if (!typingNick && kb.gKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) ToggleAutoDrive();
                 else if (!typingNick && kb.eKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) TryReopenHubModal();
-                else if (!typingNick && kb.mKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsBankOpen && !IsAgroOpen && !IsPackOpen && !IsCustomsOpen && !IsEventOpen && !IsPauseOpen && !IsConfirmOpen) ToggleMap();
+                else if (!typingNick && kb.mKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsBankOpen && !IsAgroOpen && !IsPackOpen && !IsCustomsOpen && !IsEventOpen && !IsPauseOpen && !IsConfirmOpen && !IsNextStopOpen && !IsBlockedOpen) ToggleMap();
                 else if (!typingNick && kb.escapeKey.wasPressedThisFrame)
                 {
                     if (IsConfirmOpen) CloseConfirm();
@@ -1802,7 +2114,7 @@ namespace Game.PortTrip.Runtime
                     else if (IsBankOpen || IsAgroOpen || IsPackOpen || IsCustomsOpen) DismissActiveModal();
                     else if (IsMapOpen) ToggleMap();
                     else if (IsPauseOpen) SetPaused(false);
-                    else if (!IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsEventOpen) SetPaused(true);
+                    else if (!IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsEventOpen && !IsNextStopOpen && !IsBlockedOpen) SetPaused(true);
                 }
                 else if (!typingNick && kb.rKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) Truck.UnstuckToNearestRoad();
                 else if (IsDeliverBannerOpen && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) FinishDeliveryToSummary();
@@ -1812,7 +2124,7 @@ namespace Game.PortTrip.Runtime
 
         void CycleFocus(int dir)
         {
-            Transform scope = IsConfirmOpen ? _confirmOverlay.transform : IsHistoryOpen ? _historyOverlay.transform : IsPauseOpen ? _pauseOverlay.transform : IsMapOpen ? _mapOverlay.transform : IsEventOpen ? _eventModal.transform : IsCustomsOpen ? _customsModal.transform : IsPackOpen ? _packModal.transform : IsAgroOpen ? _agroModal.transform : IsBankOpen ? _bankModal.transform : IsNegOpen ? _negModal.transform : IsSummaryOpen ? _summaryOverlay.transform : _startOverlay.transform;
+            Transform scope = IsConfirmOpen ? _confirmOverlay.transform : IsHistoryOpen ? _historyOverlay.transform : IsPauseOpen ? _pauseOverlay.transform : IsMapOpen ? _mapOverlay.transform : IsBlockedOpen ? _blockedModal.transform : IsNextStopOpen ? _nextStopModal.transform : IsEventOpen ? _eventModal.transform : IsCustomsOpen ? _customsModal.transform : IsPackOpen ? _packModal.transform : IsAgroOpen ? _agroModal.transform : IsBankOpen ? _bankModal.transform : IsNegOpen ? _negModal.transform : IsSummaryOpen ? _summaryOverlay.transform : _startOverlay.transform;
             var list = new List<Button>();
             foreach (var b in scope.GetComponentsInChildren<Button>(false))
                 if (b.interactable && b.gameObject.activeInHierarchy) list.Add(b);
@@ -1840,6 +2152,7 @@ namespace Game.PortTrip.Runtime
             _startOverlay.SetActive(false); _hudOverlay.SetActive(false); _mapOverlay.SetActive(false);
             _negModal.SetActive(false); _bankModal.SetActive(false); _agroModal.SetActive(false);
             _packModal.SetActive(false); _customsModal.SetActive(false); _eventModal.SetActive(false);
+            _nextStopModal.SetActive(false); _blockedModal.SetActive(false);
             _deliverBanner.SetActive(false); _summaryOverlay.SetActive(false); _pauseOverlay.SetActive(false);
             _confirmOverlay.SetActive(false); _historyOverlay.SetActive(false);
         }

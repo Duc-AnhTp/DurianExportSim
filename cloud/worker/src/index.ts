@@ -269,6 +269,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     usedMrlLab: Boolean(body.usedMrlLab),
     usedDeepFreeze: Boolean(body.usedDeepFreeze),
     usedFxHedge: Boolean(body.usedFxHedge),
+    usedAutoDrive: Boolean(body.usedAutoDrive),
     loanPrincipalUsd: body.loanPrincipalUsd,
     customsChoice: customsChoice as 0 | 1,
     routeChoice: routeChoice as 0 | 1,
@@ -371,7 +372,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     `INSERT OR IGNORE INTO sessions (
       idempotency_key, session_code, nickname, client_platform, preset, seed,
       buyer_code, used_broker, grade, price_usd, incoterm, pay_term, payment_days,
-      used_co_fta, used_mrl_lab, used_deep_freeze, used_fx_hedge,
+      used_co_fta, used_mrl_lab, used_deep_freeze, used_fx_hedge, used_auto_drive,
       macro_event, customs_event, customs_choice, route_event, route_choice,
       loan_principal_usd, overdraft_principal_usd, overdraft_count, quality_pct,
       elapsed_seconds, deadline_seconds, driving_late,
@@ -383,7 +384,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     ) VALUES (
       ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?,
@@ -412,6 +413,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
       decision.usedMrlLab ? 1 : 0,
       decision.usedDeepFreeze ? 1 : 0,
       decision.usedFxHedge ? 1 : 0,
+      decision.usedAutoDrive ? 1 : 0,
       erp.market.macroEvent,
       erp.market.customsEvent,
       decision.customsChoice,
@@ -508,7 +510,7 @@ async function handleLedger(request: Request, env: Env): Promise<Response> {
   const rows = await env.DB.prepare(
     `SELECT id, session_code, nickname, client_platform, preset, buyer_code, used_broker,
             grade, price_usd, incoterm, pay_term, payment_days, used_co_fta, used_mrl_lab,
-            used_deep_freeze, used_fx_hedge, driving_late, elapsed_seconds, deadline_seconds,
+            used_deep_freeze, used_fx_hedge, used_auto_drive, driving_late, elapsed_seconds, deadline_seconds,
             gross_sales_revenue, early_payment_discount, procurement_cost, packing_cost,
             cold_chain_cost, freight_cost, mrl_and_hedge_cost, co_filing_fee, mfn_tariff_cost,
             incident_fees, sla_penalty, quality_claim_deduction, loan_interest, lc_fee,
@@ -550,6 +552,7 @@ async function handleLeaderboard(request: Request, env: Env): Promise<Response> 
         COUNT(*) AS run_count,
         MIN(CASE rank_grade WHEN 'S' THEN 1 WHEN 'A' THEN 2 WHEN 'B' THEN 3 WHEN 'C' THEN 4 WHEN 'D' THEN 5 ELSE 6 END) AS rank_ord,
         MAX(created_at_iso) AS last_run_iso,
+        MAX(CASE WHEN used_auto_drive = 1 THEN 1 ELSE 0 END) AS used_auto_drive_ever,
         GROUP_CONCAT(DISTINCT client_platform) AS platforms
      FROM sessions
      ${whereSql}
@@ -571,6 +574,7 @@ async function handleLeaderboard(request: Request, env: Env): Promise<Response> 
     runCount: r.run_count,
     bestRank: ordToRank[Number(r.rank_ord) || 6] || "F",
     lastRunIso: r.last_run_iso,
+    usedAutoDrive: Boolean(r.used_auto_drive_ever),
     platforms: String(r.platforms || "").split(",").filter(Boolean),
   }));
 

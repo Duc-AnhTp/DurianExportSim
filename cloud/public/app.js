@@ -112,7 +112,13 @@
       tr.appendChild(tdCode);
 
       tr.appendChild(el("td", "", r.nickname));
-      tr.appendChild(el("td", "", r.buyer_code + " · " + r.grade + " · " + r.incoterm + " · " + r.pay_term));
+      var dealTd = document.createElement("td");
+      dealTd.appendChild(document.createTextNode(r.buyer_code + " · " + r.grade + " · " + r.incoterm + " · " + r.pay_term));
+      if (Number(r.used_auto_drive) === 1) {
+        dealTd.appendChild(document.createTextNode(" "));
+        dealTd.appendChild(el("span", "badge badge-plat", t("assistTag")));
+      }
+      tr.appendChild(dealTd);
 
       var tariffTxt = r.mfn_tariff_cost > 0 ? t("mfnTag") : (r.used_co_fta ? t("ftaTag") : t("stdTag"));
       var tdTariff = document.createElement("td");
@@ -164,7 +170,13 @@
     items.forEach(function (r) {
       var tr = document.createElement("tr");
       tr.appendChild(el("td", "num", "#" + r.position));
-      tr.appendChild(el("td", "", r.nickname));
+      var pTd = document.createElement("td");
+      pTd.appendChild(document.createTextNode(r.nickname));
+      if (r.usedAutoDrive) {
+        pTd.appendChild(document.createTextNode(" "));
+        pTd.appendChild(el("span", "badge badge-plat", t("assistTag")));
+      }
+      tr.appendChild(pTd);
       tr.appendChild(el("td", "num " + (Number(r.bestNetProfit) >= 0 ? "pos" : "neg"), fmtUsd(r.bestNetProfit)));
       var tdRank = document.createElement("td");
       tdRank.appendChild(el("span", "badge badge-rank-" + r.bestRank, r.bestRank));

@@ -66,6 +66,7 @@ namespace Game.PortTrip.Runtime
 
             RunEconomyAndErpTests();
             RunHarborTownPhysicsAndSignalTests(app);
+            RunAutoDriveAndTrailerCoreTests(app);
             CheckZeroMissingGlyphs(app);
             CheckZeroViInLiveUi();
 
@@ -183,6 +184,51 @@ namespace Game.PortTrip.Runtime
             app.CamCtrl.SnapToTarget();
             yield return WaitFrames(4);
 
+            // Verify closed North Wall gap at x = 141.5, z = 131 (rig MUST NOT escape past z=131!)
+            app.Truck.Teleport(new Vector3(141.5f, 0f, 118f), Quaternion.Euler(0f, 0f, 0f));
+            app.CamCtrl.SnapToTarget();
+            app.Truck.UseExternalOverride = true;
+            app.Truck.OverrideThrottle = 1f;
+            app.Truck.OverrideSteer = 0f;
+            app.Truck.OverrideBrake = false;
+            float wallT = 0f;
+            while (wallT < 2.2f) { wallT += Time.deltaTime; yield return null; }
+            app.Truck.OverrideThrottle = 0f;
+            app.Truck.UseExternalOverride = false;
+            Assert(app.Truck.transform.position.z < 130.5f && app.Truck.TrailerRearPos.z < 130.5f, "World.NorthGapBlocksTractorAndTrailer");
+            yield return Capture("after-autodrive-north-wall-closed.png");
+
+            // Test reverse yard camera & empty container doors open!
+            app.Truck.Teleport(new Vector3(-21.0f, 0f, -96.8f), Quaternion.Euler(0f, -90f, 0f));
+            app.Truck.SetCargoStage(CargoStage.Empty, animate: false);
+            app.CamCtrl.SnapToTarget();
+            yield return WaitFrames(8);
+            yield return Capture("after-autodrive-empty-box-whiteblue.png");
+
+            // Restore exact spawn pose before continuous zero-teleport Drive 1!
+            app.Truck.Teleport(savedPos, savedRot);
+            app.CamCtrl.SnapToTarget();
+            yield return WaitFrames(4);
+
+            // Capture AutoDrive ON at x2 button screenshot!
+            app.ToggleAutoDrive();
+            app.SetAutoDriveTimeScale(2);
+            yield return WaitFrames(6);
+            yield return Capture("after-autodrive-on-x2.png");
+            Assert(app.AutoDrive.Enabled && app.CurrentTimeScale == 2 && app.AutoDrive.UsedInCurrentTrip, "AD.ActiveAndX2");
+            // Manual takeover test preserving velocity!
+            app.Truck.OverrideThrottle = 1f;
+            float vBeforeTake = app.Truck.CurrentSpeed;
+            app.AutoDrive.TakeoverManual();
+            app.Truck.UseExternalOverride = false;
+            app.Truck.ExternalOverrideIsAutoDrive = false;
+            Time.timeScale = 1f;
+            Assert(!app.AutoDrive.Enabled && app.CurrentTimeScale == 1 && app.AutoDrive.UsedInCurrentTrip, "AD.TakeoverStickyAssistAndX1");
+            Assert(Math.Abs(app.Truck.CurrentSpeed - vBeforeTake) < 1.0f, "AD.TakeoverPreservesVelocity");
+            app.Truck.Teleport(savedPos, savedRot);
+            app.CamCtrl.SnapToTarget();
+            yield return WaitFrames(4);
+
             // Real continuous drive #1: HQ -> Bank -> AgroA -> Pack -> Customs -> Seaport A
             float d1Start = (float)app.SlaElapsedSeconds;
             yield return DriveRoadPath(app, new[] { new Vector2(-95, -96.8f), new Vector2(-95, -111.2f) }, "Drive1_ToBank");
@@ -193,7 +239,13 @@ namespace Game.PortTrip.Runtime
             GameObject.Find("BtnBankBuf")?.GetComponent<Button>()?.onClick.Invoke();
             GameObject.Find("BtnDeepFreeze")?.GetComponent<Button>()?.onClick.Invoke();
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke();
-            yield return WaitFrames(3);
+            yield return WaitFrames(4);
+            if (app.IsNextStopOpen)
+            {
+                yield return Capture("after-autodrive-next-stop-en.png");
+                app.ConfirmContinueNextLeg();
+                yield return WaitFrames(3);
+            }
             Assert(app.Stage == R7Stage.DriveToAgro && app.DeepFreezeBought, "Drive1.BankConfigured");
 
             yield return DriveRoadPath(app, new[] { new Vector2(-95, -100), new Vector2(-180, -100), new Vector2(-180, -35), new Vector2(-190.5f, -35) }, "Drive1_ToAgroA");
@@ -201,7 +253,16 @@ namespace Game.PortTrip.Runtime
             Assert(app.IsAgroOpen, "Drive1.AgroAAutoOpened");
             yield return Capture("11_r7_agro_ready_en_1280x720.png");
             GameObject.Find("BtnAgroBuy")?.GetComponent<Button>()?.onClick.Invoke();
-            yield return WaitFrames(3);
+            yield return WaitFrames(4);
+            if (app.IsNextStopOpen)
+            {
+                app.ConfirmContinueNextLeg();
+                yield return WaitFrames(3);
+            }
+            // Capture crates loading then skip animation (must preserve exact same state & cash!)
+            int cashBeforeSkip = app.CashUsd;
+            app.Truck.SkipCargoAnimation();
+            Assert(app.CashUsd == cashBeforeSkip && app.Truck.CurrentCargoStage == CargoStage.LoadedDurian, "Cargo.SkipPreservesStateAndCost");
             Assert(app.AgroLotBought && app.Stage == R7Stage.DriveToPacking, "Drive1.AgroABought");
 
             yield return DriveRoadPath(app, new[] { new Vector2(-180, -35), new Vector2(-180, -10), new Vector2(-95, -10), new Vector2(-24.5f, -10), new Vector2(-24.5f, -20.5f) }, "Drive1_ToPack");
@@ -209,7 +270,15 @@ namespace Game.PortTrip.Runtime
             Assert(app.IsPackOpen, "Drive1.PackAutoOpened");
             yield return Capture("12_r7_pack_en_1280x720.png");
             GameObject.Find("BtnPackDone")?.GetComponent<Button>()?.onClick.Invoke();
-            yield return WaitFrames(3);
+            yield return WaitFrames(4);
+            if (app.IsNextStopOpen)
+            {
+                app.ConfirmContinueNextLeg();
+                yield return WaitFrames(3);
+            }
+            app.Truck.SkipCargoAnimation();
+            yield return WaitFrames(5);
+            yield return Capture("after-autodrive-sealed-driving.png");
             Assert(app.PackingDone && app.Stage == R7Stage.DriveToCustoms, "Drive1.PackDone");
 
             yield return DriveRoadPath(app, new[] { new Vector2(-24.5f, -10), new Vector2(0, -10), new Vector2(0, 55), new Vector2(23.0f, 55), new Vector2(23.0f, 65.5f) }, "Drive1_ToCustoms");
@@ -221,7 +290,12 @@ namespace Game.PortTrip.Runtime
             Assert(app.IsEventOpen, "Drive1.RedChannelEventTriggered");
             yield return Capture("14_r7_event_red_en_1280x720.png");
             GameObject.Find("BtnEvOpt2")?.GetComponent<Button>()?.onClick.Invoke(); // Overtime $5.5k (+2s)
-            yield return WaitFrames(3);
+            yield return WaitFrames(4);
+            if (app.IsNextStopOpen)
+            {
+                app.ConfirmContinueNextLeg();
+                yield return WaitFrames(3);
+            }
 
             // Drive continuous to Seaport A!
             yield return DriveRoadPath(app, new[] { new Vector2(23.0f, 55), new Vector2(0, 55), new Vector2(0, 115), new Vector2(-95, 115), new Vector2(-185, 115) }, "Drive1_ToPortA");
@@ -235,6 +309,7 @@ namespace Game.PortTrip.Runtime
             }
             yield return WaitFrames(4);
             Assert(app.IsSummaryOpen, "Drive1.SummaryOpened");
+            Assert(app.LastErp != null && app.LastErp.UsedAutoDrive, "Drive1.StickyAssistBadgePreserved");
             Assert(app.LastErp != null && app.LastErp.UsedCoFta && app.LastErp.MfnTariffCost == 0, "Drive1.ZeroTariffVerified");
             if (app.LastErp != null) AssertErpExactSum(app.LastErp, "Drive1.ErpMathExact");
             yield return Capture("16_r7_erp_co0_en_1280x720.png");
@@ -257,22 +332,31 @@ namespace Game.PortTrip.Runtime
             yield return DriveRoadPath(app, new[] { new Vector2(-95, -96.8f), new Vector2(-95, -111.2f) }, "Drive2_ToBank");
             yield return WaitForModal(() => app.IsBankOpen, 5f);
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke(); // Intentionally skip loan & deep-freeze!
+            yield return WaitFrames(3);
+            if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
             yield return DriveRoadPath(app, new[] { new Vector2(-95, -100), new Vector2(-180, -100), new Vector2(-180, -35), new Vector2(-190.5f, -35) }, "Drive2_ToAgroA");
             yield return WaitForModal(() => app.IsAgroOpen, 5f);
             yield return Capture("18_r7_agro_shortfall_zh_1280x720.png");
             GameObject.Find("BtnAgroBuy")?.GetComponent<Button>()?.onClick.Invoke(); // Forces Emergency Overdraft!
             yield return WaitFrames(3);
+            if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
+            app.Truck.SkipCargoAnimation();
             Assert(app.OverdraftPrincipalUsd > 0, "Drive2.EmergencyOverdraftTriggered");
 
             yield return DriveRoadPath(app, new[] { new Vector2(-180, -35), new Vector2(-180, -10), new Vector2(-95, -10), new Vector2(-24.5f, -10), new Vector2(-24.5f, -20.5f) }, "Drive2_ToPack");
             yield return WaitForModal(() => app.IsPackOpen, 5f);
             GameObject.Find("BtnPackDone")?.GetComponent<Button>()?.onClick.Invoke();
+            yield return WaitFrames(3);
+            if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
+            app.Truck.SkipCargoAnimation();
 
             yield return DriveRoadPath(app, new[] { new Vector2(-24.5f, -10), new Vector2(0, -10), new Vector2(0, 55), new Vector2(23.0f, 55), new Vector2(23.0f, 65.5f) }, "Drive2_ToCustoms");
             yield return WaitForModal(() => app.IsCustomsOpen, 5f);
             GameObject.Find("BtnSkipCO")?.GetComponent<Button>()?.onClick.Invoke(); // Skip C/O -> MFN 12%!
             yield return WaitFrames(4);
             if (app.IsEventOpen) GameObject.Find("BtnEvOpt1")?.GetComponent<Button>()?.onClick.Invoke();
+            yield return WaitFrames(3);
+            if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
 
             // Drive North toward Land Port B — triggers Reefer Temp Spike!
             StartCoroutine(AutoAnswerReeferSpike());
@@ -350,18 +434,18 @@ namespace Game.PortTrip.Runtime
             Assert(sCtr.SteerAngleDeg < 18f && sCtr.SteerAngleDeg >= 0f, "Phys.SteerAutoCenters");
 
             float rLow = PortTripTruckPhysics.ComputeTurnRadius(3f, PortTripTruckPhysics.ComputeMaxSteerDeg(3f, p), p.WheelbaseMeters);
-            float rHigh = PortTripTruckPhysics.ComputeTurnRadius(22f, PortTripTruckPhysics.ComputeMaxSteerDeg(22f, p), p.WheelbaseMeters);
+            float rHigh = PortTripTruckPhysics.ComputeTurnRadius(25f, PortTripTruckPhysics.ComputeMaxSteerDeg(25f, p), p.WheelbaseMeters);
             Assert(rLow >= 4.2f && rLow <= 7.0f && rHigh >= 13.0f && rHigh > rLow * 2f, "Phys.TurnRadiusSpeedScaled");
 
-            var brk30 = PortTripTruckPhysics.SimulateBrakeFrom(22f, 1f / 30f, p);
-            var brk60 = PortTripTruckPhysics.SimulateBrakeFrom(22f, 1f / 60f, p);
+            var brk30 = PortTripTruckPhysics.SimulateBrakeFrom(25f, 1f / 30f, p);
+            var brk60 = PortTripTruckPhysics.SimulateBrakeFrom(25f, 1f / 60f, p);
             var cst50 = PortTripTruckPhysics.SimulateCoastFrom(13.89f, 0.5f, 1f / 60f, p);
-            var accMax = PortTripTruckPhysics.SimulateAccelTo(21.5f, 1f / 60f, p);
-            Assert(Math.Abs(brk30.distance - brk60.distance) < 0.8f, "Phys.BrakeFps30vs60Parity");
+            var accMax = PortTripTruckPhysics.SimulateAccelTo(24.5f, 1f / 60f, p);
+            Assert(Math.Abs(brk30.distance - brk60.distance) < 0.9f, "Phys.BrakeFps30vs60Parity");
             Assert(cst50.distance > 25f, "Phys.CoastHasRealInertia");
-            _logs.Add($"METRIC: Phys_Brake22_30fps={brk30.distance:0.00}m/{brk30.time:0.00}s 60fps={brk60.distance:0.00}m/{brk60.time:0.00}s");
-            _logs.Add($"METRIC: Phys_Coast50kmh={cst50.distance:0.00}m/{cst50.time:0.00}s Accel0to77={accMax.distance:0.00}m/{accMax.time:0.00}s");
-            _logs.Add($"METRIC: Phys_TurnRadius low3ms={rLow:0.00}m high22ms={rHigh:0.00}m");
+            _logs.Add($"METRIC: Phys_Brake25_30fps={brk30.distance:0.00}m/{brk30.time:0.00}s 60fps={brk60.distance:0.00}m/{brk60.time:0.00}s");
+            _logs.Add($"METRIC: Phys_Coast50kmh={cst50.distance:0.00}m/{cst50.time:0.00}s Accel0to88={accMax.distance:0.00}m/{accMax.time:0.00}s");
+            _logs.Add($"METRIC: Phys_TurnRadius low3ms={rLow:0.00}m high25ms={rHigh:0.00}m");
 
             // Side scrape vs head-on deflection
             PortTripTruckPhysics.ComputeCollisionDeflection(10f, -2f, 1f, 0f, 0f, 1f, p, out float svx, out float svz, out _, out bool sideHead);
@@ -403,6 +487,23 @@ namespace Game.PortTrip.Runtime
                 Assert(bay.IsOffRoadBay && proj.dist >= 8.5f, $"Bay.{h}.Separated");
             }
             _logs.Add($"METRIC: World_Buildings={app.World.TotalBuildingCount} SolidColliders={app.World.TotalSolidBuildingColliders} Signals={app.World.Town.SignalMastCount} Stalls={app.World.Town.MarketStallCount} Peds={app.World.Town.PedestrianCount} Vehicles={app.World.Town.AmbientVehicleCount}");
+        }
+
+        void RunAutoDriveAndTrailerCoreTests(PortTripR7App app)
+        {
+            var p = app.Truck.PhysicsParams;
+            // Verify north wall gap closure collider exists in live scene!
+            Assert(GameObject.Find("Wall_N_GapClose") != null, "World.NorthGapColliderExists");
+            // Verify trailer bay rejection for cab-only
+            var bankBay = PortTripR7RoadGraph.GetHubBay(R7HubId.Bank);
+            var poseCabOnly = PortTripTruckPhysics.ComputeTrailerPose(bankBay.CenterX - bankBay.SizeX * 0.45f, bankBay.CenterZ, 90f, 0f, p);
+            Assert(!PortTripTruckPhysics.IsTrailerInBay(poseCabOnly.CenterX, poseCabOnly.CenterZ, poseCabOnly.YawDeg, bankBay, p), "Bay.CabOnlyNeverTriggers");
+            Assert(PortTripTruckPhysics.IsTrailerInBay(bankBay.CenterX, bankBay.CenterZ, 90f, bankBay, p), "Bay.TrailerInTriggers");
+            // Verify blocked bridge reroute in live graph
+            app.World.Graph.SetEdgeBlocked("PACK", "CUSTOMS", true);
+            bool rerouted = app.AutoDrive.PlanRoute(app.World.Graph, 0f, -10f, 0f, 1f, R7HubId.Customs);
+            Assert(rerouted && app.AutoDrive.ReroutedFlag, "AD.LiveGraphReroutesBlockedBridge");
+            app.World.Graph.ClearBlockedEdges();
         }
 
         void RunEconomyAndErpTests()
