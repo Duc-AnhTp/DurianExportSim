@@ -28,6 +28,7 @@ namespace Game.PortTrip.Runtime
 
         // QA inspection metrics
         public float AnimTime { get; private set; }
+        public int TotalBuildingCount { get; private set; }
         public Vector3 PrimaryCraneTrolleyPos => _primaryTrolley != null ? _primaryTrolley.position : Vector3.zero;
         public Vector3 AmbientTruck0Pos => _ambientTrucks.Count > 0 ? _ambientTrucks[0].Tf.position : Vector3.zero;
 
@@ -112,6 +113,7 @@ namespace Game.PortTrip.Runtime
             BuildLandPortB(root, uiFont);
             BuildTreesAndJunctionSigns(root, uiFont);
             BuildRichPortDecor(root);
+            BuildCityAndIndustrialDistricts(root);
             BuildAmbientOuterTraffic(root);
             BuildHubTriggers(root);
             BuildBeacon(root);
@@ -1234,6 +1236,203 @@ namespace Game.PortTrip.Runtime
             Box(g, "Shaft", new Vector3(0f, 0f, -0.8f), new Vector3(0.75f, 0.02f, 2.8f), mat);
             Box(g, "HeadL", new Vector3(-0.65f, 0f, 1.0f), new Vector3(0.55f, 0.02f, 1.8f), mat, false, Quaternion.Euler(0f, 38f, 0f));
             Box(g, "HeadR", new Vector3(0.65f, 0f, 1.0f), new Vector3(0.55f, 0.02f, 1.8f), mat, false, Quaternion.Euler(0f, -38f, 0f));
+        }
+
+        // ============ DENSE ARCHITECTURAL DISTRICTS (SHARED MATERIALS, ZERO COLLIDERS, SAFE SETBACKS) ============
+
+        void BuildCityAndIndustrialDistricts(Transform root)
+        {
+            var city = new GameObject("CityAndIndustrialDistricts").transform;
+            city.SetParent(root, false);
+            int count = 0;
+
+            // Tight shared material palette for minimal WebGL draw-call / memory cost
+            var mCream = MakeStd(new Color(0.95f, 0.93f, 0.87f), 0.18f);
+            var mWhite = MakeStd(new Color(0.94f, 0.96f, 0.99f), 0.22f);
+            var mSand = MakeStd(new Color(0.91f, 0.82f, 0.66f), 0.16f);
+            var mCoral = MakeStd(new Color(0.88f, 0.48f, 0.36f), 0.20f);
+            var mSage = MakeStd(new Color(0.68f, 0.80f, 0.72f), 0.18f);
+            var mSky = MakeStd(new Color(0.66f, 0.80f, 0.92f), 0.26f);
+            var mSlate = MakeStd(new Color(0.30f, 0.37f, 0.46f), 0.28f);
+            var mRoofRed = MakeStd(new Color(0.74f, 0.28f, 0.22f), 0.20f);
+            var mRoofBlue = MakeStd(new Color(0.18f, 0.38f, 0.64f), 0.28f);
+            var mRoofTeal = MakeStd(new Color(0.10f, 0.48f, 0.44f), 0.28f);
+            var mRoofGold = MakeStd(new Color(0.86f, 0.64f, 0.18f), 0.25f);
+            var mGlass = MakeStd(new Color(0.32f, 0.62f, 0.86f), 0.82f, 0.18f);
+            var mDoor = MakeStd(new Color(0.24f, 0.28f, 0.34f), 0.25f);
+            var mAwningOrange = MakeStd(new Color(0.92f, 0.38f, 0.12f), 0.22f);
+            var mAwningBlue = MakeStd(new Color(0.15f, 0.42f, 0.86f), 0.22f);
+
+            var walls = new[] { mCream, mWhite, mSand, mCoral, mSage, mSky };
+            var roofs = new[] { mRoofRed, mRoofBlue, mRoofTeal, mRoofGold, mSlate };
+
+            // Helper local builders
+            void Office(float x, float z, float w, float d, int floors, float yaw, Material wall, Material roof, Material awning)
+            {
+                float h = floors * 3.8f + 1.2f;
+                var g = new GameObject($"Office_{count++}").transform;
+                g.SetParent(city, false);
+                g.localPosition = new Vector3(x, 0f, z);
+                g.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "Cornice", new Vector3(0f, h + 0.45f, 0f), new Vector3(w + 0.9f, 0.9f, d + 0.9f), roof);
+                Box(g, "Pent", new Vector3(-w * 0.18f, h + 1.8f, 0f), new Vector3(w * 0.42f, 1.9f, d * 0.45f), mSlate);
+                // Recessed tinted glass window bands per floor (front & back facades)
+                for (int f = 1; f < floors; f++)
+                {
+                    float wy = f * 3.8f + 0.4f;
+                    Box(g, $"WinF_{f}", new Vector3(0f, wy, d * 0.5f + 0.08f), new Vector3(w * 0.82f, 1.45f, 0.16f), mGlass);
+                    Box(g, $"WinB_{f}", new Vector3(0f, wy, -d * 0.5f - 0.08f), new Vector3(w * 0.82f, 1.45f, 0.16f), mGlass);
+                    Box(g, $"WinL_{f}", new Vector3(-w * 0.5f - 0.08f, wy, 0f), new Vector3(0.16f, 1.45f, d * 0.72f), mGlass);
+                    Box(g, $"WinR_{f}", new Vector3(w * 0.5f + 0.08f, wy, 0f), new Vector3(0.16f, 1.45f, d * 0.72f), mGlass);
+                }
+                Box(g, "Awning", new Vector3(0f, 3.0f, d * 0.5f + 0.85f), new Vector3(w * 0.72f, 0.45f, 1.7f), awning);
+                Box(g, "Door", new Vector3(0f, 1.35f, d * 0.5f + 0.08f), new Vector3(w * 0.28f, 2.7f, 0.16f), mDoor);
+            }
+
+            void Townhouse(float x, float z, float w, float d, int floors, float yaw, Material wall, Material roof, Material awning)
+            {
+                float h = floors * 3.4f + 0.8f;
+                var g = new GameObject($"Townhouse_{count++}").transform;
+                g.SetParent(city, false);
+                g.localPosition = new Vector3(x, 0f, z);
+                g.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                // Sloped dual-pitch gable roof look using angled panels
+                Box(g, "RoofL", new Vector3(0f, h + 1.15f, -d * 0.26f), new Vector3(w + 0.8f, 0.42f, d * 0.62f), roof, false, Quaternion.Euler(26f, 0f, 0f));
+                Box(g, "RoofR", new Vector3(0f, h + 1.15f, d * 0.26f), new Vector3(w + 0.8f, 0.42f, d * 0.62f), roof, false, Quaternion.Euler(-26f, 0f, 0f));
+                Box(g, "StoreAwning", new Vector3(0f, 2.8f, d * 0.5f + 0.75f), new Vector3(w * 0.84f, 0.35f, 1.5f), awning);
+                for (int f = 1; f < floors; f++)
+                {
+                    float wy = f * 3.4f + 0.2f;
+                    Box(g, $"WF1_{f}", new Vector3(-w * 0.24f, wy, d * 0.5f + 0.07f), new Vector3(w * 0.26f, 1.3f, 0.14f), mGlass);
+                    Box(g, $"WF2_{f}", new Vector3(w * 0.24f, wy, d * 0.5f + 0.07f), new Vector3(w * 0.26f, 1.3f, 0.14f), mGlass);
+                }
+                Box(g, "Door", new Vector3(0f, 1.25f, d * 0.5f + 0.07f), new Vector3(w * 0.26f, 2.5f, 0.14f), mDoor);
+            }
+
+            void Warehouse(float x, float z, float w, float d, float h, float yaw, Material wall, Material roof)
+            {
+                var g = new GameObject($"Warehouse_{count++}").transform;
+                g.SetParent(city, false);
+                g.localPosition = new Vector3(x, 0f, z);
+                g.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                Box(g, "Hall", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "Trim", new Vector3(0f, h - 0.5f, 0f), new Vector3(w + 0.3f, 0.85f, d + 0.3f), roof);
+                Box(g, "RoofCap", new Vector3(0f, h + 0.65f, 0f), new Vector3(w * 0.88f, 0.8f, d * 0.88f), roof);
+                // Loading dock roll-up doors
+                int doors = Mathf.Max(2, Mathf.FloorToInt(w / 6.5f));
+                for (int i = 0; i < doors; i++)
+                {
+                    float dx = Mathf.Lerp(-w * 0.34f, w * 0.34f, doors == 1 ? 0.5f : (float)i / (doors - 1));
+                    Box(g, $"Dock_{i}", new Vector3(dx, 1.9f, d * 0.5f + 0.08f), new Vector3(3.2f, 3.8f, 0.16f), mDoor);
+                }
+                // Rooftop chiller units
+                Cyl(g, "Chiller1", new Vector3(-w * 0.2f, h + 1.5f, 0f), new Vector3(1.8f, 1.0f, 1.8f), mSlate);
+                Cyl(g, "Chiller2", new Vector3(w * 0.2f, h + 1.5f, 0f), new Vector3(1.8f, 1.0f, 1.8f), mSlate);
+            }
+
+            void SawtoothFactory(float x, float z, float w, float d, float h, float yaw, Material wall, Material roof)
+            {
+                var g = new GameObject($"Factory_{count++}").transform;
+                g.SetParent(city, false);
+                g.localPosition = new Vector3(x, 0f, z);
+                g.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                Box(g, "Hall", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                for (int i = -1; i <= 1; i++)
+                    Box(g, $"Saw_{i}", new Vector3(i * (w * 0.30f), h + 1.2f, 0f), new Vector3(w * 0.28f, 1.6f, d * 0.94f), roof, false, Quaternion.Euler(0f, 0f, -18f));
+                Cyl(g, "Stack", new Vector3(w * 0.38f, h + 4.0f, -d * 0.30f), new Vector3(1.2f, 4.2f, 1.2f), mSlate);
+                Box(g, "Dock", new Vector3(-w * 0.15f, 1.8f, d * 0.5f + 0.08f), new Vector3(4.2f, 3.6f, 0.16f), mDoor);
+                Box(g, "Win", new Vector3(w * 0.24f, h * 0.55f, d * 0.5f + 0.08f), new Vector3(w * 0.36f, 1.8f, 0.16f), mGlass);
+            }
+
+            void AgroBarn(float x, float z, float w, float d, float h, float yaw, Material wall, Material roof, bool addSilo)
+            {
+                var g = new GameObject($"AgroBarn_{count++}").transform;
+                g.SetParent(city, false);
+                g.localPosition = new Vector3(x, 0f, z);
+                g.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                Box(g, "Base", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall);
+                Box(g, "RoofL", new Vector3(0f, h + 1.35f, -d * 0.26f), new Vector3(w + 1.0f, 0.45f, d * 0.64f), roof, false, Quaternion.Euler(28f, 0f, 0f));
+                Box(g, "RoofR", new Vector3(0f, h + 1.35f, d * 0.26f), new Vector3(w + 1.0f, 0.45f, d * 0.64f), roof, false, Quaternion.Euler(-28f, 0f, 0f));
+                Box(g, "Gate", new Vector3(0f, 1.7f, d * 0.5f + 0.08f), new Vector3(3.4f, 3.4f, 0.16f), mDoor);
+                if (addSilo)
+                    Cyl(g, "Silo", new Vector3(w * 0.65f, h * 0.72f, -d * 0.1f), new Vector3(3.2f, h * 0.72f, 3.2f), mWhite);
+            }
+
+            // 1. CENTRAL DOWNTOWN WEST (x=-76..-22, z=-78..-32) — 12 varied offices & townhouses
+            Office(-32f, -72f, 14f, 11f, 5, 0f, mWhite, mRoofBlue, mAwningBlue);
+            Office(-54f, -72f, 15f, 12f, 4, 0f, mSky, mSlate, mAwningOrange);
+            Office(-74f, -72f, 13f, 10f, 3, 90f, mCream, mRoofTeal, mAwningBlue);
+            Townhouse(-30f, -52f, 11f, 9f, 3, 90f, mCoral, mRoofRed, mAwningOrange);
+            Townhouse(-30f, -38f, 11f, 9f, 2, 90f, mSand, mRoofGold, mAwningBlue);
+            Townhouse(-48f, -52f, 12f, 9f, 3, 0f, mSage, mRoofTeal, mAwningOrange);
+            Townhouse(-48f, -36f, 12f, 9f, 2, 180f, mCream, mRoofRed, mAwningBlue);
+            Townhouse(-68f, -52f, 12f, 9f, 3, 0f, mWhite, mRoofBlue, mAwningOrange);
+            Townhouse(-68f, -36f, 11f, 9f, 2, 180f, mCoral, mSlate, mAwningBlue);
+
+            // 2. CENTRAL DOWNTOWN EAST (x=+26..+82, z=-78..-32) — 12 varied offices & townhouses
+            Office(34f, -72f, 14f, 11f, 5, 0f, mSky, mRoofBlue, mAwningOrange);
+            Office(56f, -72f, 15f, 11f, 4, 0f, mCream, mRoofTeal, mAwningBlue);
+            Office(78f, -72f, 13f, 11f, 3, -90f, mWhite, mSlate, mAwningOrange);
+            Townhouse(32f, -52f, 11f, 9f, 3, -90f, mSand, mRoofRed, mAwningBlue);
+            Townhouse(32f, -36f, 11f, 9f, 2, -90f, mSage, mRoofGold, mAwningOrange);
+            Townhouse(52f, -52f, 12f, 9f, 3, 0f, mCoral, mRoofTeal, mAwningBlue);
+            Townhouse(52f, -36f, 12f, 9f, 2, 180f, mWhite, mRoofBlue, mAwningOrange);
+            Townhouse(74f, -52f, 12f, 9f, 3, 0f, mCream, mSlate, mAwningBlue);
+            Townhouse(74f, -36f, 11f, 9f, 2, 180f, mSky, mRoofRed, mAwningOrange);
+
+            // 3. SOUTH TRADE BOULEVARD SKYLINE (z=-136..-128, flanking HQ & Bank & East) — 14 buildings
+            float[] southX = { -196f, -172f, -148f, -124f, -74f, -50f, -26f, 54f, 78f, 102f, 132f, 156f, 182f, 206f };
+            for (int i = 0; i < southX.Length; i++)
+            {
+                float sx = southX[i];
+                if (i % 3 == 0) Office(sx, -134f, 15f, 12f, 3 + (i % 4), 0f, walls[i % walls.Length], roofs[i % roofs.Length], i % 2 == 0 ? mAwningBlue : mAwningOrange);
+                else Townhouse(sx, -132f, 13f, 10f, 2 + (i % 2), 0f, walls[(i + 2) % walls.Length], roofs[(i + 1) % roofs.Length], i % 2 == 0 ? mAwningOrange : mAwningBlue);
+            }
+
+            // 4. WEST COLD-CHAIN & LOGISTICS DISTRICT (x=-160..-116, z=-78..-32) — 6 warehouses/factories
+            Warehouse(-148f, -74f, 18f, 12f, 6.2f, 0f, mWhite, mRoofTeal);
+            Warehouse(-124f, -56f, 16f, 11f, 5.8f, 90f, mSky, mRoofBlue);
+            SawtoothFactory(-150f, -44f, 19f, 13f, 5.5f, 0f, mCream, mSlate);
+            Townhouse(-126f, -34f, 12f, 9f, 2, 180f, mSage, mRoofGold, mAwningBlue);
+            Warehouse(-152f, -24f, 15f, 9f, 4.8f, 0f, mWhite, mRoofTeal);
+
+            // 5. AGRO-ZONE A & B VILLAGES (outer flanks of both agro highways) — 10 barns & cottages
+            AgroBarn(-216f, -78f, 14f, 10f, 4.8f, 90f, mCream, mRoofRed, true);
+            AgroBarn(-218f, -56f, 13f, 9f, 4.4f, 90f, mSand, mRoofGold, false);
+            Townhouse(-216f, -32f, 11f, 9f, 2, 90f, mSage, mRoofRed, mAwningOrange);
+            AgroBarn(-218f, -14f, 14f, 9f, 4.6f, 90f, mWhite, mRoofTeal, true);
+
+            AgroBarn(212f, -80f, 14f, 10f, 4.8f, -90f, mCream, mRoofRed, true);
+            AgroBarn(214f, -58f, 13f, 9f, 4.5f, -90f, mWhite, mRoofGold, false);
+            Townhouse(214f, -34f, 11f, 9f, 2, -90f, mCoral, mRoofBlue, mAwningBlue);
+            AgroBarn(214f, -14f, 14f, 9f, 4.6f, -90f, mSand, mRoofTeal, true);
+
+            // 6. EAST AGRO-TRADE STRIP (x=+124..+156, z=-78..-32) — 5 buildings
+            Warehouse(142f, -74f, 17f, 11f, 5.6f, 0f, mWhite, mRoofGold);
+            SawtoothFactory(142f, -52f, 18f, 12f, 5.2f, 180f, mCream, mRoofTeal);
+            Townhouse(140f, -34f, 12f, 9f, 2, 180f, mCoral, mRoofRed, mAwningOrange);
+
+            // 7. NORTHERN INDUSTRIAL CUSTOMS & PORT BELTS (z=+74..+96, flanking both ports!) — 14 buildings
+            // NW Industrial belt (toward Seaport A)
+            Warehouse(-52f, 84f, 20f, 13f, 6.6f, 0f, mWhite, mRoofBlue);
+            SawtoothFactory(-76f, 84f, 16f, 12f, 5.8f, 0f, mCream, mSlate);
+            Warehouse(-124f, 74f, 18f, 11f, 5.8f, 0f, mSky, mRoofTeal);
+            Office(-154f, 74f, 14f, 10f, 4, 0f, mWhite, mRoofBlue, mAwningOrange);
+            Townhouse(-34f, 92f, 12f, 9f, 3, 180f, mSand, mRoofRed, mAwningBlue);
+            Warehouse(-64f, 98f, 16f, 9f, 5.2f, 180f, mCream, mRoofTeal);
+
+            // NE Logistics & Border Trade belt (toward Land Port B)
+            Warehouse(56f, 84f, 20f, 13f, 6.4f, 0f, mWhite, mRoofTeal);
+            SawtoothFactory(80f, 84f, 16f, 12f, 5.8f, 0f, mSand, mRoofBlue);
+            Office(130f, 76f, 15f, 11f, 4, 0f, mSky, mRoofBlue, mAwningOrange);
+            Townhouse(158f, 76f, 12f, 9f, 3, 0f, mCoral, mRoofRed, mAwningBlue);
+            Townhouse(38f, 94f, 12f, 9f, 3, 180f, mSage, mRoofGold, mAwningBlue);
+            Warehouse(70f, 98f, 16f, 9f, 5.0f, 180f, mWhite, mRoofBlue);
+
+            TotalBuildingCount = count;
+            Debug.Log($"R7_BUILDINGS_PLACED: {count}");
         }
 
         void PopulateFarmBlock(Transform root, Vector3 center, int cols, int rows)

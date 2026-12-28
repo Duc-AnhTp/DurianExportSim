@@ -7,7 +7,7 @@
   "assets": {
     "directory": "../public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/game/Build/*.wasm"]
+    "run_worker_first": ["/api/*", "/game", "/game/", "/game/index.html", "/game/Build/*.wasm", "/", "/index.html"]
   },
   "d1_databases": [
     {
@@ -17,7 +17,7 @@
     }
   ],
   "vars": {
-    "APP_VERSION": "r7-cloud-1.0",
+    "APP_VERSION": "r7-cloud-v6",
     "WIN64_ZIP_NAME": "MuaVang-PortTrip-Cloud-Win64.zip",
     "RATE_LIMIT_PER_MIN": "30"
   },

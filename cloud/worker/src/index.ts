@@ -703,7 +703,8 @@ async function handleStreamedWasm(request: Request, env: Env): Promise<Response>
   const manifest = (await mRes.json()) as { totalBytes: number; parts: Array<{ path: string; bytes: number }> };
   const h = withSecurityHeaders(getCorsHeaders(request));
   h.set("Content-Type", "application/wasm");
-  h.set("Cache-Control", "public, max-age=86400");
+  h.set("Cache-Control", "public, max-age=300, must-revalidate");
+  h.set("X-PortTrip-Build", env.APP_VERSION || "r7-cloud-v5");
   if (request.method === "HEAD") {
     h.set("Content-Length", String(manifest.totalBytes));
     return new Response(null, { status: 200, headers: h });
@@ -725,6 +726,21 @@ async function handleStreamedWasm(request: Request, env: Env): Promise<Response>
   return new Response(readable, { status: 200, headers: h });
 }
 
+async function handleNoCacheHtml(request: Request, env: Env, assetPath: string): Promise<Response> {
+  const origin = new URL(request.url).origin;
+  const res = await env.ASSETS.fetch(new Request(new URL(assetPath, origin), { method: "GET" }));
+  const h = withSecurityHeaders(new Headers(res.headers));
+  h.set("Content-Type", "text/html; charset=utf-8");
+  h.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  h.set("CDN-Cache-Control", "no-store");
+  h.set("Pragma", "no-cache");
+  h.set("X-PortTrip-Build", env.APP_VERSION || "r7-cloud-v5");
+  if (request.method === "HEAD") {
+    return new Response(null, { status: res.status, headers: h });
+  }
+  return new Response(res.body, { status: res.status, headers: h });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -732,6 +748,26 @@ export default {
 
     if (request.method === "OPTIONS" && p.startsWith("/api/")) {
       return new Response(null, { status: 204, headers: withSecurityHeaders(getCorsHeaders(request)) });
+    }
+
+    // Serve HTML uncached across ALL query-string variants (?v=..., ?nick=..., ?lang=...)
+    if ((p === "/" || p === "/index.html") && (request.method === "GET" || request.method === "HEAD")) {
+      return handleNoCacheHtml(request, env, "/index.html");
+    }
+    if ((p === "/game" || p === "/game/" || p === "/game/index.html") && (request.method === "GET" || request.method === "HEAD")) {
+      // Redirect bare /game -> /game/ keeping query string so relative Build/ URLs always resolve cleanly!
+      if (p === "/game") {
+        const dst = `${url.origin}/game/${url.search}`;
+        return new Response(null, {
+          status: 302,
+          headers: withSecurityHeaders(new Headers({
+            Location: dst,
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "CDN-Cache-Control": "no-store",
+          })),
+        });
+      }
+      return handleNoCacheHtml(request, env, "/game/index.html");
     }
 
     if (p.startsWith("/game/Build/") && p.endsWith(".wasm") && (request.method === "GET" || request.method === "HEAD")) {

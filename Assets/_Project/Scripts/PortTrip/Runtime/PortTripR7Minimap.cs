@@ -19,6 +19,7 @@ namespace Game.PortTrip.Runtime
         public Vector3 TruckPos;
         public Vector3 TruckForward = Vector3.forward;
         public bool IsCompact = true;
+        public bool HeadingUp = true; // Supports Heading-Up on BOTH compact minimap and full M overview map!
 
         TMP_FontAsset _font;
         readonly List<TextMeshProUGUI> _labels = new List<TextMeshProUGUI>();
@@ -26,7 +27,7 @@ namespace Game.PortTrip.Runtime
         // Compact heading-up zoom radius in world meters
         const float CompactWorldRadius = 155f;
 
-        public void SetState(PortTripR7RoadGraph graph, R7GpsGuidance guidance, Vector3 truckPos, Vector3 truckFwd, TMP_FontAsset font, bool compact)
+        public void SetState(PortTripR7RoadGraph graph, R7GpsGuidance guidance, Vector3 truckPos, Vector3 truckFwd, TMP_FontAsset font, bool compact, bool headingUp = true)
         {
             Graph = graph;
             Guidance = guidance;
@@ -34,6 +35,7 @@ namespace Game.PortTrip.Runtime
             TruckForward = truckFwd;
             _font = font;
             IsCompact = compact;
+            HeadingUp = headingUp;
             SetVerticesDirty();
             RefreshLabels();
         }
@@ -47,17 +49,30 @@ namespace Game.PortTrip.Runtime
 
         Vector2 MapWorld(float wx, float wz, Rect r)
         {
-            if (IsCompact)
+            if (HeadingUp)
             {
-                // Rotate around TruckPos so truck forward always points straight UP on minimap!
+                // Rotate around TruckPos (compact) or map center (full M) so truck heading ALWAYS points straight UP!
                 Vector2 f = HeadingForward2D();
                 Vector2 rt = new Vector2(f.y, -f.x);
-                Vector2 d = new Vector2(wx - TruckPos.x, wz - TruckPos.z);
-                float localRight = Vector2.Dot(d, rt);
-                float localFwd = Vector2.Dot(d, f);
-                float scale = (Mathf.Min(r.width, r.height) * 0.58f) / CompactWorldRadius;
-                Vector2 origin = new Vector2(r.center.x, r.yMin + r.height * 0.34f); // truck lower-center
-                return new Vector2(origin.x + localRight * scale, origin.y + localFwd * scale);
+                if (IsCompact)
+                {
+                    Vector2 d = new Vector2(wx - TruckPos.x, wz - TruckPos.z);
+                    float localRight = Vector2.Dot(d, rt);
+                    float localFwd = Vector2.Dot(d, f);
+                    float scale = (Mathf.Min(r.width, r.height) * 0.58f) / CompactWorldRadius;
+                    Vector2 origin = new Vector2(r.center.x, r.yMin + r.height * 0.34f);
+                    return new Vector2(origin.x + localRight * scale, origin.y + localFwd * scale);
+                }
+                else
+                {
+                    // Full M Heading-Up keeps ALL 7 hubs visible inside the frame while rotating by truck heading!
+                    Vector2 mapCenter = new Vector2(0f, 10f);
+                    Vector2 d = new Vector2(wx - mapCenter.x, wz - mapCenter.y);
+                    float localRight = Vector2.Dot(d, rt);
+                    float localFwd = Vector2.Dot(d, f);
+                    float scale = Mathf.Min(r.width - 130f, r.height - 96f) / 520f;
+                    return new Vector2(r.center.x + localRight * scale, r.center.y + localFwd * scale);
+                }
             }
             float pad = 38f;
             float u = Mathf.InverseLerp(PortTripR7RoadGraph.MapMinX, PortTripR7RoadGraph.MapMaxX, wx);
@@ -165,9 +180,9 @@ namespace Game.PortTrip.Runtime
                 AddDot(vh, p, dotR, col);
             }
 
-            // Player truck directional triangle: ALWAYS straight UP in Heading-Up compact mode!
+            // Player truck directional triangle: ALWAYS straight UP when HeadingUp is active!
             Vector2 tp = MapWorld(TruckPos.x, TruckPos.z, r);
-            Vector2 tf = IsCompact ? Vector2.up : HeadingForward2D();
+            Vector2 tf = HeadingUp ? Vector2.up : HeadingForward2D();
             Vector2 tr = new Vector2(tf.y, -tf.x);
             float sz = IsCompact ? 8.2f : 14f;
             AddTri(vh, tp + tf * sz, tp - tf * (sz * 0.65f) - tr * (sz * 0.65f), tp - tf * (sz * 0.65f) + tr * (sz * 0.65f), new Color(0.96f, 0.22f, 0.16f));
@@ -198,16 +213,20 @@ namespace Game.PortTrip.Runtime
                 float xOff = 0f, yOff = IsCompact ? 12f : 0f;
                 if (!IsCompact)
                 {
-                    switch (node.Hub)
+                    if (HeadingUp) { yOff = p.y > r.yMax - 28f ? -18f : 18f; }
+                    else
                     {
-                        case R7HubId.HQ: yOff = -26f; break;
-                        case R7HubId.Bank: yOff = -26f; break;
-                        case R7HubId.AgroA: xOff = 90f; yOff = -18f; break;
-                        case R7HubId.AgroB: xOff = -90f; yOff = -18f; break;
-                        case R7HubId.Packing: xOff = 92f; yOff = -24f; break;
-                        case R7HubId.Customs: xOff = 92f; yOff = 24f; break;
-                        case R7HubId.SeaportA: xOff = 42f; yOff = -26f; break;
-                        case R7HubId.LandPortB: xOff = -42f; yOff = -26f; break;
+                        switch (node.Hub)
+                        {
+                            case R7HubId.HQ: yOff = -26f; break;
+                            case R7HubId.Bank: yOff = -26f; break;
+                            case R7HubId.AgroA: xOff = 90f; yOff = -18f; break;
+                            case R7HubId.AgroB: xOff = -90f; yOff = -18f; break;
+                            case R7HubId.Packing: xOff = 92f; yOff = -24f; break;
+                            case R7HubId.Customs: xOff = 92f; yOff = 24f; break;
+                            case R7HubId.SeaportA: xOff = 42f; yOff = -26f; break;
+                            case R7HubId.LandPortB: xOff = -42f; yOff = -26f; break;
+                        }
                     }
                 }
                 else
@@ -231,8 +250,8 @@ namespace Game.PortTrip.Runtime
                 _labels.Add(lbl);
             }
 
-            // Upright "N" compass pill on compact Heading-Up minimap so player keeps global awareness!
-            if (IsCompact)
+            // Upright "N" compass pill on Heading-Up minimap & full map so player keeps global awareness!
+            if (HeadingUp)
             {
                 Vector2 f = HeadingForward2D();
                 Vector2 rt = new Vector2(f.y, -f.x);
@@ -241,9 +260,10 @@ namespace Game.PortTrip.Runtime
                 var npill = PortTripUiTheme.Panel(transform, "NorthIndicator", new Color(0.08f, 0.25f, 0.52f, 0.92f), false, false);
                 var nrt = npill.GetComponent<RectTransform>();
                 nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0.5f);
-                nrt.sizeDelta = new Vector2(16f, 16f);
-                nrt.anchoredPosition = ClampToRect(np, r, 10f);
-                PortTripUiTheme.Stretch(PortTripUiTheme.Label(npill.transform, _font, "N", 9.5f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, false).gameObject, 0f);
+                float ns = IsCompact ? 16f : 26f;
+                nrt.sizeDelta = new Vector2(ns, ns);
+                nrt.anchoredPosition = ClampToRect(np, r, IsCompact ? 10f : 18f);
+                PortTripUiTheme.Stretch(PortTripUiTheme.Label(npill.transform, _font, "N", IsCompact ? 9.5f : 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center, false).gameObject, 0f);
                 _labels.Add(npill.GetComponentInChildren<TextMeshProUGUI>());
             }
         }

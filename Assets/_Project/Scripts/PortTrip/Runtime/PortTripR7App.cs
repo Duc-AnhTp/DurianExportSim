@@ -113,7 +113,8 @@ namespace Game.PortTrip.Runtime
 
         // Map refs
         TextMeshProUGUI _mapTitle, _mapLegend;
-        Button _btnMapClose;
+        Button _btnMapMode, _btnMapClose;
+        bool _fullMapHeadingUp = true;
 
         // Neg refs
         TextMeshProUGUI _negTitle, _negBuyerInfo, _negPriceVal, _negGwText, _negCounterText, _negBrokerText;
@@ -490,11 +491,15 @@ namespace Game.PortTrip.Runtime
             var card = PortTripUiTheme.Card(_mapOverlay.transform, "MapCard", PortTripUiTheme.CreamPaper, PortTripUiTheme.Teal, 3f);
             PortTripUiTheme.Rect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-540, -315), new Vector2(540, 310));
             _mapTitle = PortTripUiTheme.Label(card.transform, _font, "", 17f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_mapTitle.gameObject, new Vector2(0, 1), new Vector2(0.84f, 1), new Vector2(20, -48), new Vector2(0, -10));
+            PortTripUiTheme.Rect(_mapTitle.gameObject, new Vector2(0, 1), new Vector2(0.68f, 1), new Vector2(20, -48), new Vector2(0, -10));
+            _btnMapMode = PortTripUiTheme.MakeButton(card.transform, _font, "BtnMapMode", "", PortTripUiTheme.Hex("#2563EB"), Color.white, 13.5f, ToggleFullMapOrientation);
+            PortTripUiTheme.Rect(_btnMapMode.gameObject, new Vector2(0.69f, 1), new Vector2(0.84f, 1), new Vector2(0, -46), new Vector2(-6, -12));
             _btnMapClose = PortTripUiTheme.MakeButton(card.transform, _font, "BtnMapClose", "", PortTripUiTheme.Emerald, Color.white, 15f, ToggleMap);
             PortTripUiTheme.Rect(_btnMapClose.gameObject, new Vector2(0.85f, 1), new Vector2(1, 1), new Vector2(0, -46), new Vector2(-18, -12));
+            var fullMask = new GameObject("MapFullMask", typeof(RectTransform), typeof(RectMask2D));
+            fullMask.transform.SetParent(card.transform, false); PortTripUiTheme.Rect(fullMask, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 44), new Vector2(-18, -54));
             var fg = new GameObject("MapFullCanvas", typeof(RectTransform), typeof(CanvasRenderer), typeof(PortTripR7Minimap));
-            fg.transform.SetParent(card.transform, false); PortTripUiTheme.Rect(fg, new Vector2(0, 0), new Vector2(1, 1), new Vector2(18, 44), new Vector2(-18, -54));
+            fg.transform.SetParent(fullMask.transform, false); PortTripUiTheme.Stretch(fg, 0f);
             _miniFull = fg.GetComponent<PortTripR7Minimap>();
             _mapLegend = PortTripUiTheme.Label(card.transform, _font, "", 12f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Rect(_mapLegend.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 8), new Vector2(-14, 38));
@@ -1327,6 +1332,13 @@ namespace Game.PortTrip.Runtime
             SelectControl(_btnSumReplay);
         }
 
+        public void ToggleFullMapOrientation()
+        {
+            _fullMapHeadingUp = !_fullMapHeadingUp;
+            if (_btnMapMode != null) PortTripUiTheme.SetBtnText(_btnMapMode, PortTripR7Loc.T(_fullMapHeadingUp ? "map_mode_heading" : "map_mode_north"));
+            if (IsMapOpen && _miniFull != null) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
+        }
+
         public void ToggleMap()
         {
             bool open = !IsMapOpen;
@@ -1335,7 +1347,7 @@ namespace Game.PortTrip.Runtime
             bool freeze = open || _pausedByUser || AnyFreezeModalOpen;
             Truck.IsPaused = freeze; Truck.TouchState.ClearAll();
             Time.timeScale = freeze ? 0f : 1f;
-            if (open) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false);
+            if (open) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
         }
 
         public void SetPaused(bool paused)
@@ -1399,7 +1411,7 @@ namespace Game.PortTrip.Runtime
             if (IsPackOpen) RefreshPackModal();
             if (IsCustomsOpen) RefreshCustomsModal();
             if (IsSummaryOpen) RenderSummaryErp();
-            if (IsMapOpen) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false);
+            if (IsMapOpen) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
         }
 
         // ============ UI REFRESH ============
@@ -1425,6 +1437,7 @@ namespace Game.PortTrip.Runtime
 
             _mapTitle.text = PortTripR7Loc.T("map_title");
             _mapLegend.text = PortTripR7Loc.T("map_legend");
+            if (_btnMapMode != null) PortTripUiTheme.SetBtnText(_btnMapMode, PortTripR7Loc.T(_fullMapHeadingUp ? "map_mode_heading" : "map_mode_north"));
             PortTripUiTheme.SetBtnText(_btnMapClose, PortTripR7Loc.T("btn_close"));
             _pauseTitle.text = PortTripR7Loc.T("pause_title");
             PortTripUiTheme.SetBtnText(_btnResume, PortTripR7Loc.T("btn_resume"));
@@ -1714,8 +1727,8 @@ namespace Game.PortTrip.Runtime
             if (target == R7HubId.None || Truck == null) return;
             CurrentGps = World.Graph.ComputeGuidance(Truck.transform.position.x, Truck.transform.position.z, Truck.transform.forward.x, Truck.transform.forward.z, PortTripR7RoadGraph.NodeIdForHub(target));
             World.UpdateGpsPathVisuals(CurrentGps);
-            if (_miniCompact != null) _miniCompact.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, true);
-            if (IsMapOpen && _miniFull != null) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false);
+            if (_miniCompact != null) _miniCompact.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, true, true);
+            if (IsMapOpen && _miniFull != null) _miniFull.SetState(World.Graph, CurrentGps, Truck.transform.position, Truck.transform.forward, _font, false, _fullMapHeadingUp);
 
             if (_hudGps != null)
             {

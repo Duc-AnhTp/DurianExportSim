@@ -187,6 +187,8 @@ namespace Game.PortTrip.Core
             ["gps_uturn"] = ("<< 请掉头返回路线", "<< U-Turn to route"),
             ["gps_arrive"] = ("★ 即将抵达：{0}", "★ Arriving: {0}"),
             ["map_title"] = ("7大节点区域总览地图（按 M / Esc 关闭 · 计时冻结）", "7-Hub Regional Map (M / Esc to Close · Clock Frozen)"),
+            ["map_mode_heading"] = ("车头向上", "Heading-Up"),
+            ["map_mode_north"] = ("方向：N", "North-Up"),
             ["map_legend"] = ("蓝=总部 · 紫=银行冷链 · 黄=产区A · 橙=产区B · 青=质检包装 · 灰红=海关C/O · 绿=海港A · 红=陆路口岸B · 金线=GPS", "Blue=HQ · Violet=Bank · Gold=Zone A · Orange=Zone B · Teal=Pack · Slate=Customs · Green=Port A · Red=Port B · Gold Line=GPS"),
             ["pause_title"] = ("已暂停（计时与 3D 动画均已冻结）", "Paused (Timer & 3D Animations Frozen)"),
             ["btn_resume"] = ("继续驾驶", "Resume Driving"),
