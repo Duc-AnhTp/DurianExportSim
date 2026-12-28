@@ -36,6 +36,8 @@ namespace Game.PortTrip.Core
         double _lastCollisionRealTime = -1000.0;
         double _lastWrongStationTime = -1000.0;
         bool _completed;
+        bool _inWallContact;
+        string _activeWallName = "";
 
         public double RemainingSeconds => DeadlineSeconds - ElapsedSeconds;
         public bool IsOverDeadline => PortTripCalculator.IsDrivingLate(ElapsedSeconds, DeadlineSeconds);
@@ -73,6 +75,8 @@ namespace Game.PortTrip.Core
             _lastCollisionRealTime = -1000.0;
             _lastWrongStationTime = -1000.0;
             _completed = false;
+            _inWallContact = false;
+            _activeWallName = "";
         }
 
         public void SetScenario(PaymentScenario scenario)
@@ -95,15 +99,27 @@ namespace Game.PortTrip.Core
         }
 
         /// <summary>
-        /// Ghi nhận va chạm vật lý 3D. KHÔNG phạt tiền thêm; chỉ cộng mất thời gian có cooldown chống lặp khi tì tường.
-        /// Trả về true nếu va chạm được tính (qua cooldown), false nếu bị chặn lặp.
+        /// Ghi nhận va chạm vật lý 3D. KHÔNG phạt tiền thêm; chống tính lặp cả theo cooldown
+        /// LẪN giữ nguyên không đếm lặp cho tới khi xe tách rào thực sự (NotifyWallSeparated).
         /// </summary>
         public bool TryRegisterCollision(double realClockSeconds, double cooldownSeconds = PortTripConstants.CollisionCooldownSeconds, double timeLossSeconds = PortTripConstants.CollisionTimePenaltySeconds)
         {
+            return TryRegisterWallCollision(realClockSeconds, "__wall__", cooldownSeconds, timeLossSeconds);
+        }
+
+        public bool TryRegisterWallCollision(double realClockSeconds, string wallName, double cooldownSeconds = PortTripConstants.CollisionCooldownSeconds, double timeLossSeconds = PortTripConstants.CollisionTimePenaltySeconds)
+        {
             if (Phase != TripPhase.Driving) return false;
+            string norm = string.IsNullOrEmpty(wallName) ? "__wall__" : wallName;
+
+            // Đang tì liên tục vào cùng 1 rào -> KHÔNG bao giờ tính lặp cho tới khi tách rào thật!
+            if (_inWallContact && _activeWallName == norm) return false;
+
             if (realClockSeconds - _lastCollisionRealTime < cooldownSeconds) return false;
 
             _lastCollisionRealTime = realClockSeconds;
+            _inWallContact = true;
+            _activeWallName = norm;
             CollisionCount++;
             if (timeLossSeconds > 0.0)
             {
@@ -111,6 +127,16 @@ namespace Game.PortTrip.Core
                 ElapsedSeconds += timeLossSeconds;
             }
             return true;
+        }
+
+        public void NotifyWallSeparated(string wallName)
+        {
+            if (!_inWallContact) return;
+            if (string.IsNullOrEmpty(wallName) || wallName == _activeWallName)
+            {
+                _inWallContact = false;
+                _activeWallName = "";
+            }
         }
 
         public CheckpointResult TryEnterCheckpoint(CheckpointId checkpoint, double realClockSeconds = 0.0)

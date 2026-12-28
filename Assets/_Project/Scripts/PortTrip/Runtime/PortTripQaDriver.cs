@@ -67,6 +67,10 @@ namespace Game.PortTrip.Runtime
                     _outDir = args[i + 1];
             }
             Directory.CreateDirectory(_outDir);
+            // Isolate QA history completely away from owner/live AppData\LocalLow\DefaultCompany\MuaVang!
+            PortTripHistoryService.CustomPathOverride = Path.Combine(_outDir, "qa_history.json");
+            if (File.Exists(PortTripHistoryService.CustomPathOverride))
+                File.Delete(PortTripHistoryService.CustomPathOverride);
 
             // Đợi scene PortTrip khởi tạo hoàn chỉnh
             yield return new WaitForSecondsRealtime(1.0f);
@@ -124,18 +128,24 @@ namespace Game.PortTrip.Runtime
             yield return DriveWithRealKey(Key.S, 0.8f);
             Assert(app.Truck.ForwardSpeed < -0.1f || Vector3.Distance(beforeRev, app.Truck.transform.position) > 0.5f, "RealInput.TruckReverses");
 
-            // 4) Real 3D Wall Collision test: holding key into wall MUST NOT spam penalty (cooldown!) + 0 money penalty!
+            // 4) Strict 3D Wall Collision test: hit=1, hold 2.5s STILL=1, reverse away & re-hit=2, 0 extra money penalty!
             app.Truck.Teleport(new Vector3(0f, 0f, -38.5f), Quaternion.Euler(0f, 180f, 0f)); // Facing PerimeterWall_South at Z=-42.8
             yield return WaitFrames(2);
             int cBefore = app.TripState.CollisionCount;
             yield return DriveWithRealKey(Key.W, 1.0f);
             int cAfterHit = app.TripState.CollisionCount;
-            // Keep holding W against the wall for 0.7s (within 1.2s cooldown!) -> MUST NOT increment!
-            yield return DriveWithRealKey(Key.W, 0.7f);
+            // Hold W continuously pressed into the EXACT same wall for 2.5s (> 1.2s cooldown!) -> MUST STAY EXACTLY 1!
+            yield return DriveWithRealKey(Key.W, 2.5f);
             int cAfterHold = app.TripState.CollisionCount;
-            _logs.Add($"METRIC: CollisionCount before={cBefore} afterHit={cAfterHit} afterHold={cAfterHold}");
-            Assert(cAfterHit >= 1, "Physics.WallCollisionDetected");
-            Assert(cAfterHold - cAfterHit <= 1, "Physics.CollisionCooldownAntiRepeat");
+            // Now genuinely reverse away (S for 1.0s -> >3m separation), then drive forward (W for 2.2s) to truly reach & hit the wall again -> MUST BECOME 2!
+            yield return DriveWithRealKey(Key.S, 1.0f);
+            float sepFromWall = Mathf.Abs(app.Truck.transform.position.z - (-42.2f));
+            yield return DriveWithRealKey(Key.W, 2.2f);
+            int cAfterReHit = app.TripState.CollisionCount;
+            _logs.Add($"METRIC: CollisionCount before={cBefore} afterHit={cAfterHit} afterHold2.5s={cAfterHold} sepDist={sepFromWall:0.00}m endZ={app.Truck.transform.position.z:0.00} afterReHit={cAfterReHit}");
+            AssertEq(1, cAfterHit, "Physics.WallCollisionFirstHitIs1");
+            AssertEq(1, cAfterHold, "Physics.HoldAgainstSameWall2.5sStays1");
+            AssertEq(2, cAfterReHit, "Physics.SeparateAndReHitCounts2");
             AssertEq(0, app.TripState.BuildComparison().A_Day30.CapitalFeeTotal - 10, "Physics.NoExtraMoneyPenalty");
             yield return Capture("05_collision_toast_zh_1280x720.png");
 
@@ -318,6 +328,8 @@ namespace Game.PortTrip.Runtime
 
         IEnumerator DriveWithRealKey(Key key, float seconds)
         {
+            var origBg = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             var kb = Keyboard.current;
             if (kb == null)
             {
@@ -333,6 +345,7 @@ namespace Game.PortTrip.Runtime
             }
             InputSystem.QueueStateEvent(kb, new KeyboardState());
             InputSystem.Update();
+            InputSystem.settings.backgroundBehavior = origBg;
             yield return new WaitForFixedUpdate();
         }
 
@@ -392,6 +405,16 @@ namespace Game.PortTrip.Runtime
             var back = PortTripHistoryCodec.Deserialize(PortTripHistoryCodec.Serialize(new List<TripSessionRecord> { rec }));
             AssertEq(1, back.Count, "Unit.HistoryRoundtrip");
             AssertEq(90, back[0].Score, "Unit.HistoryScore");
+
+            // Strict unit test for continuous wall contact anti-repeat & re-arm after separation
+            var ws = new PortTripState();
+            ws.StartTrip(ContractId.A, PaymentScenario.OnTimeDay30);
+            Assert(ws.TryRegisterWallCollision(1.0, "WallA"), "Unit.WallHit1");
+            Assert(!ws.TryRegisterWallCollision(1.5, "WallA"), "Unit.WallHold1.5sBlocked");
+            Assert(!ws.TryRegisterWallCollision(5.0, "WallA"), "Unit.WallHold5.0sStillBlocked");
+            ws.NotifyWallSeparated("WallA");
+            Assert(ws.TryRegisterWallCollision(5.5, "WallA"), "Unit.WallReHitAfterSeparate");
+            AssertEq(2, ws.CollisionCount, "Unit.WallCountExactly2");
         }
 
         void Finish()

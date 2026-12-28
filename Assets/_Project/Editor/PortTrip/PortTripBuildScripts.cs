@@ -17,6 +17,7 @@ namespace Game.EditorTools.PortTrip
         {
             string defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone);
             defines = RemoveDefine(defines, "PORT_TRIP_QA");
+            defines = RemoveDefine(defines, "PORT_TRIP_EXIT_QA");
             PlayerSettings.SetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone, defines);
         }
 

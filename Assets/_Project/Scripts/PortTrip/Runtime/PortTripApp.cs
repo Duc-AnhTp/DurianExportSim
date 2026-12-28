@@ -104,6 +104,7 @@ namespace Game.PortTrip.Runtime
             Truck = truckGo.AddComponent<PortTripTruckController>();
             Truck.Initialize(World.TruckSpawnPos, World.TruckSpawnRot, World.RoadRecoveryPoints, StandardMaterialTemplate);
             Truck.OnPhysicalCollision += HandlePhysicalCollision;
+            Truck.OnWallSeparated += wallName => TripState.NotifyWallSeparated(wallName);
             Truck.OnUnstuckUsed += () =>
             {
                 Audio.Play(PortSfx.Unstuck, 0.7f);
@@ -720,7 +721,7 @@ namespace Game.PortTrip.Runtime
 
         void HandlePhysicalCollision(string hitName)
         {
-            if (TripState.TryRegisterCollision(Time.unscaledTime))
+            if (TripState.TryRegisterWallCollision(Time.unscaledTime, hitName))
             {
                 Truck.FlashCollision();
                 CamCtrl.TriggerShake(0.45f, 0.24f);

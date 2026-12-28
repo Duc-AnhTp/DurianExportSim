@@ -22,7 +22,12 @@ namespace Game.PortTrip.Runtime
         public bool IsPaused { get; set; }
 
         public event Action<string> OnPhysicalCollision;
+        public event Action<string> OnWallSeparated;
         public event Action OnUnstuckUsed;
+
+        string _activeContactWall = "";
+        float _lastWallContactTime = -100f;
+        Vector3 _lastWallContactPos;
 
         Rigidbody _rb;
         readonly List<Transform> _allWheels = new List<Transform>();
@@ -251,6 +256,8 @@ namespace Game.PortTrip.Runtime
             OverrideThrottle = 0f;
             OverrideSteer = 0f;
             _flashTimer = 0f;
+            _activeContactWall = "";
+            _lastWallContactTime = -100f;
             if (_cabRenderer != null) _cabRenderer.material.color = _cabBaseColor;
 
             Teleport(_spawnPos, _spawnRot);
@@ -403,6 +410,18 @@ namespace Game.PortTrip.Runtime
                 pos.z = Mathf.Clamp(pos.z, -41.5f, 41.5f);
                 _rb.position = pos;
             }
+
+            // Only re-arm collision counter once truck genuinely backs away (> 2.0m & > 0.45s without contact)!
+            if (!string.IsNullOrEmpty(_activeContactWall))
+            {
+                float sepDist = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(_lastWallContactPos.x, _lastWallContactPos.z));
+                if (Time.unscaledTime - _lastWallContactTime > 0.45f && sepDist > 2.0f)
+                {
+                    string w = _activeContactWall;
+                    _activeContactWall = "";
+                    OnWallSeparated?.Invoke(w);
+                }
+            }
         }
 
         void OnCollisionEnter(Collision collision)
@@ -412,18 +431,23 @@ namespace Game.PortTrip.Runtime
             string hitName = collision.collider.gameObject.name;
             if (hitName.Contains("Ground") || hitName.Contains("Road") || hitName.Contains("QuayFloor")) return;
 
-            // Gentle physical bounce backward away from wall so truck never sticks!
-            if (collision.contactCount > 0)
+            bool sameWallStillHeld = (_activeContactWall == hitName);
+            _activeContactWall = hitName;
+            _lastWallContactTime = Time.unscaledTime;
+            _lastWallContactPos = _rb.position;
+
+            // Gentle stop/bounce ONLY on fresh impact so holding W into the wall never bounces into spam re-hits!
+            if (!sameWallStillHeld && collision.contactCount > 0)
             {
                 Vector3 n = collision.GetContact(0).normal;
                 n.y = 0f;
                 if (n.sqrMagnitude > 0.01f)
                 {
                     n.Normalize();
-                    _rb.velocity = n * 2.8f;
+                    _rb.velocity = n * 1.4f;
                 }
+                OnPhysicalCollision?.Invoke(hitName);
             }
-            OnPhysicalCollision?.Invoke(hitName);
         }
 
         void OnCollisionStay(Collision collision)
@@ -433,8 +457,10 @@ namespace Game.PortTrip.Runtime
             string hitName = collision.collider.gameObject.name;
             if (hitName.Contains("Ground") || hitName.Contains("Road") || hitName.Contains("QuayFloor")) return;
 
-            // Push softly out if leaning continuously; state cooldown prevents spam time loss
-            OnPhysicalCollision?.Invoke(hitName);
+            // Refresh active wall contact timestamp so leaning continuously NEVER re-arms collision!
+            _activeContactWall = hitName;
+            _lastWallContactTime = Time.unscaledTime;
+            _lastWallContactPos = _rb.position;
         }
 
         void OnApplicationFocus(bool hasFocus)

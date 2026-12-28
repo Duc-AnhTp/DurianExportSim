@@ -9,7 +9,10 @@ namespace Game.PortTrip.Runtime
 {
     public static class PortTripHistoryService
     {
-        public static string FilePath => Path.Combine(Application.persistentDataPath, "PortTripHistory.json");
+        public static string CustomPathOverride;
+        public static string FilePath => !string.IsNullOrEmpty(CustomPathOverride)
+            ? CustomPathOverride
+            : Path.Combine(Application.persistentDataPath, "PortTripHistory.json");
 
         public static List<TripSessionRecord> Load()
         {
