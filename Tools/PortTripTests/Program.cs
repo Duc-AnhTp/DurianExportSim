@@ -43,6 +43,7 @@ internal static class Program
         TestHistoryCodecRoundtripAndCorrupt();
         TestLocalizationCoverage();
         TestTruckPhysicsKinematicsAndFpsParity();
+        TestGuideRouteProgressAndPrefsIsolation();
         TestTrafficSignalsNoConflictAndStopZones();
         TestHubBaysSeparatedFromIntersections();
         TestArticulatedTrailerAndJackknife();
@@ -578,5 +579,54 @@ internal static class Program
         bool hitRightStall = PortTripTruckPhysics.DoesOrientedBoxOverlapAabb(3.2f, -58f, p.TrailerWidthMeters * 0.5f, p.TrailerLengthMeters * 0.5f, 0f, 12.8f, 15.6f, -61f, -55f);
         bool hitLeftStall = PortTripTruckPhysics.DoesOrientedBoxOverlapAabb(-3.2f, -58f, p.TrailerWidthMeters * 0.5f, p.TrailerLengthMeters * 0.5f, 0f, -15.6f, -12.8f, -61f, -55f);
         AssertTrue(!hitRightStall && !hitLeftStall, "World.MarketStreetClearsTrailer");
+    }
+
+    static void TestGuideRouteProgressAndPrefsIsolation()
+    {
+        // Before signing: HQ is Next, neither Port A nor Border B dimmed
+        var pre = PortTripR7Guide.EvaluateRouteProgress(R7Stage.StartMenu, R7HubId.None, false, "A", false, false, false);
+        AssertEq(8, pre.Count, "Guide.EightNodes");
+        AssertEq(GuideNodeStatus.Next, pre[0].Status, "Guide.PreSignHqNext");
+        AssertEq(GuideNodeStatus.Pending, pre[5].Status, "Guide.PreSignPortAPending");
+        AssertEq(GuideNodeStatus.Pending, pre[6].Status, "Guide.PreSignBorderBPending");
+
+        // Signed Buyer A driving to dest: Port A Next, Border B Dimmed, HQ..Customs Done
+        var aDest = PortTripR7Guide.EvaluateRouteProgress(R7Stage.DriveToDest, R7HubId.SeaportA, true, "A", true, true, true);
+        AssertEq(GuideNodeStatus.Done, aDest[0].Status, "Guide.ADestHqDone");
+        AssertEq(GuideNodeStatus.Done, aDest[4].Status, "Guide.ADestCustomsDone");
+        AssertEq(GuideNodeStatus.Next, aDest[5].Status, "Guide.ADestPortANext");
+        AssertEq(GuideNodeStatus.Dimmed, aDest[6].Status, "Guide.ADestBorderBDimmed");
+
+        // Signed Buyer B driving to dest: Border B Next, Port A Dimmed, Agro label is Zone B
+        var bDest = PortTripR7Guide.EvaluateRouteProgress(R7Stage.DriveToDest, R7HubId.LandPortB, true, "B", true, true, true);
+        AssertEq("hub_s_agro_b", bDest[2].LabelKey, "Guide.BDestAgroLabelB");
+        AssertEq(GuideNodeStatus.Dimmed, bDest[5].Status, "Guide.BDestPortADimmed");
+        AssertEq(GuideNodeStatus.Next, bDest[6].Status, "Guide.BDestBorderBNext");
+
+        // Redirect from Agro back to Bank keeps Bank active
+        var backBank = PortTripR7Guide.EvaluateRouteProgress(R7Stage.DriveToBank, R7HubId.Bank, true, "A", false, false, false);
+        AssertEq(GuideNodeStatus.Next, backBank[1].Status, "Guide.BankRedirectNext");
+
+        // Summary marks active branch & ERP Done
+        var sumB = PortTripR7Guide.EvaluateRouteProgress(R7Stage.Summary, R7HubId.LandPortB, true, "B", true, true, true);
+        AssertEq(GuideNodeStatus.Done, sumB[6].Status, "Guide.SummaryBorderBDone");
+        AssertEq(GuideNodeStatus.Dimmed, sumB[5].Status, "Guide.SummaryPortADimmed");
+        AssertEq(GuideNodeStatus.Done, sumB[7].Status, "Guide.SummaryErpDone");
+
+        // Memory override isolation for Seen & HintsEnabled (never invokes real PlayerPrefs)
+        int realWrites = 0;
+        PortTripR7Guide.ResetMemoryOverride(seen: false, hintsEnabled: true);
+        AssertTrue(!PortTripR7Guide.GetSeen((k, d) => 1), "Guide.MemSeenOverridesFalse");
+        AssertTrue(PortTripR7Guide.GetHintsEnabled((k, d) => 0), "Guide.MemHintsOverridesTrue");
+        PortTripR7Guide.SetSeen(true, (k, v) => realWrites++);
+        PortTripR7Guide.SetHintsEnabled(false, (k, v) => realWrites++);
+        AssertEq(0, realWrites, "Guide.MemOverrideNoRealPrefWrites");
+        AssertTrue(PortTripR7Guide.GetSeen(null), "Guide.MemSeenUpdatedTrue");
+        AssertTrue(!PortTripR7Guide.GetHintsEnabled(null), "Guide.MemHintsUpdatedFalse");
+        PortTripR7Guide.ClearMemoryOverride();
+
+        // Contextual hint keys
+        AssertEq("guide_hint_pack", PortTripR7Guide.ContextualHintKey(R7Stage.DriveToPacking, R7HubId.Packing, R7Grade.Standard), "Guide.HintPacking");
+        AssertEq("guide_hint_portb", PortTripR7Guide.ContextualHintKey(R7Stage.DriveToDest, R7HubId.LandPortB, R7Grade.Premium), "Guide.HintPortB");
     }
 }

@@ -26,6 +26,14 @@ namespace Game.PortTrip.Runtime
         readonly List<string> _logs = new List<string>();
         int _pass, _fail;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void IsolateQaBeforeBoot()
+        {
+            // Item 81 & Cloud safety: isolate prefs + cloud BEFORE PortTripR7App.Awake/Start!
+            PortTripR7Guide.ResetMemoryOverride(seen: false, hintsEnabled: true);
+            PortTripR7CloudService.OfflineOnlyOverride = true;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void AutoAttach()
         {
@@ -75,6 +83,61 @@ namespace Game.PortTrip.Runtime
             RunAutoDriveAndTrailerCoreTests(app);
             CheckZeroMissingGlyphs(app);
             CheckZeroViInLiveUi();
+
+            // 0. Item 81 Guide Suite: first-run auto-open (ZH default), Skip, no auto-sign/timer, EN live switch, 3 tabs, narrow/wide
+            Screen.SetResolution(1280, 720, false);
+            yield return WaitFrames(5);
+            Assert(app.IsGuideOpen && app.IsStartOpen && Time.timeScale == 0f, "Guide.FirstRunAutoOpened");
+            Assert(PortTripR7Loc.Current == LangCode.ZH, "Guide.DefaultLanguageZh");
+            Assert(app.SignedContract == null && app.SlaElapsedSeconds == 0.0, "Guide.FirstRunNoAutoSignOrTimer");
+            Assert(GameObject.Find("BtnGuideSkip") != null && GameObject.Find("BtnGuideSkip").activeInHierarchy, "Guide.FirstRunShowsSkip");
+            yield return CaptureIf(app.IsGuideOpen, "guide_01_firstrun_overview_zh_1280x720.png");
+
+            app.SetLanguage(LangCode.EN);
+            yield return WaitFrames(4);
+            CheckZeroMissingGlyphs(app);
+            CheckZeroViInLiveUi();
+            yield return CaptureIf(app.IsGuideOpen, "guide_02_overview_en_1280x720.png");
+
+            app.SelectGuideTab(GuideTab.Controls);
+            yield return WaitFrames(3);
+            Assert(app.ActiveGuideTab == GuideTab.Controls, "Guide.TabControlsActive");
+            yield return CaptureIf(app.IsGuideOpen, "guide_03_controls_en_1280x720.png");
+
+            app.SelectGuideTab(GuideTab.Business);
+            yield return WaitFrames(3);
+            Assert(app.ActiveGuideTab == GuideTab.Business, "Guide.TabBusinessActive");
+            Assert(CountActiveText("$100,000") >= 1 && CountActiveText("$1,000") >= 1, "Guide.FixedUsdExamplePresent");
+            yield return CaptureIf(app.IsGuideOpen, "guide_04_business_en_1280x720.png");
+
+            app.SetLanguage(LangCode.ZH);
+            yield return WaitFrames(3);
+            yield return CaptureIf(app.IsGuideOpen, "guide_05_business_zh_1280x720.png");
+
+            // Click Skip on first-run -> returns to Start menu, marks seen, NO auto-sign/timer!
+            GameObject.Find("BtnGuideSkip")?.GetComponent<Button>()?.onClick.Invoke();
+            yield return WaitFrames(3);
+            Assert(!app.IsGuideOpen && app.IsStartOpen && app.GuideSeen && app.SignedContract == null && app.SlaElapsedSeconds == 0.0, "Guide.SkipMarksSeenNoSign");
+
+            // Re-entering StartScreen must NOT auto-open guide a second time!
+            app.ShowStartScreen(keepMarket: true);
+            yield return WaitFrames(3);
+            Assert(!app.IsGuideOpen, "Guide.DoesNotAutoOpenSecondTime");
+
+            // Reopen from Start menu -> Skip button hidden; verify narrow (1024x600) & wide (1920x1080)
+            GameObject.Find("BtnStartGuide")?.GetComponent<Button>()?.onClick.Invoke();
+            yield return WaitFrames(3);
+            Assert(app.IsGuideOpen && (GameObject.Find("BtnGuideSkip") == null || !GameObject.Find("BtnGuideSkip").activeInHierarchy), "Guide.ReopenHidesSkip");
+            app.SetLanguage(LangCode.EN);
+            Screen.SetResolution(1024, 600, false);
+            yield return WaitFrames(5);
+            yield return CaptureIf(app.IsGuideOpen, "guide_06_narrow_en_1024x600.png");
+            app.SetLanguage(LangCode.ZH);
+            Screen.SetResolution(1920, 1080, false);
+            yield return WaitFrames(5);
+            yield return CaptureIf(app.IsGuideOpen, "guide_07_wide_zh_1920x1080.png");
+            app.CloseGuide();
+            Assert(!app.IsGuideOpen && app.IsStartOpen, "Guide.CloseReturnsToStart");
 
             // 1. Start Screen ZH & EN at 1280x720 and 1920x1080
             Screen.SetResolution(1280, 720, false);
@@ -155,6 +218,55 @@ namespace Game.PortTrip.Runtime
             yield return Capture("09_r7_map_7hubs_en_1280x720.png");
             app.ToggleMap();
             yield return WaitFrames(2);
+
+            // Item 81: Contextual 1-line hint strip visible by default while driving (EN & ZH)
+            var hintObj = GameObject.Find("HudContextHint");
+            Assert(hintObj != null && hintObj.activeInHierarchy && app.GuideHintsEnabled, "Guide.HintVisibleDefault");
+            yield return CaptureIf(hintObj != null && hintObj.activeInHierarchy, "guide_10_hud_hint_en_1280x720.png");
+            app.SetLanguage(LangCode.ZH);
+            yield return WaitFrames(2);
+            yield return CaptureIf(hintObj != null && hintObj.activeInHierarchy, "guide_11_hud_hint_zh_1280x720.png");
+
+            // Item 81: Open Guide during AutoDrive x2 -> MUST freeze truck/SLA/traffic AND restore AutoDrive x2 on close!
+            app.ToggleAutoDrive();
+            app.SetAutoDriveTimeScale(2);
+            yield return WaitFrames(4);
+            Assert(app.AutoDrive.Enabled && app.CurrentTimeScale == 2 && Mathf.Approximately(Time.timeScale, 2f), "Guide.PreFreezeAutoX2");
+            double slaBeforeGuide = app.SlaElapsedSeconds;
+            Vector3 truckBeforeGuide = app.Truck.transform.position;
+            GameObject.Find("BtnHudGuide")?.GetComponent<Button>()?.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.45f);
+            Assert(app.IsGuideOpen && Time.timeScale == 0f && app.Truck.IsPaused, "Guide.FreezesDuringAutoX2");
+            Assert(Math.Abs(app.SlaElapsedSeconds - slaBeforeGuide) < 0.001, "Guide.SlaFrozenDuringGuide");
+            Assert(Vector3.Distance(app.Truck.transform.position, truckBeforeGuide) < 0.01f, "Guide.TruckFrozenDuringGuide");
+            yield return CaptureIf(app.IsGuideOpen, "guide_08_progress_a_zh_1280x720.png");
+            app.ToggleMap(); // Must be blocked while Guide is open!
+            Assert(!app.IsMapOpen && app.IsGuideOpen, "Guide.BlocksMapToggleLeak");
+            app.ToggleAutoDrive(); // Must be blocked while Guide is open!
+            Assert(app.AutoDrive.Enabled && app.IsGuideOpen, "Guide.BlocksAutoDriveToggleLeak");
+            app.CloseGuide();
+            yield return WaitFrames(2);
+            Assert(!app.IsGuideOpen && !app.Truck.IsPaused && app.AutoDrive.Enabled && app.CurrentTimeScale == 2 && Mathf.Approximately(Time.timeScale, 2f), "Guide.FreezeAndRestoreX2");
+            app.ToggleAutoDrive(); // back off before camera shots
+
+            // Item 81: Open Guide from Pause menu -> closing keeps Pause menu active & frozen!
+            app.SetPaused(true);
+            yield return WaitFrames(2);
+            GameObject.Find("BtnPauseGuide")?.GetComponent<Button>()?.onClick.Invoke();
+            yield return WaitFrames(2);
+            Assert(app.IsGuideOpen && app.IsPauseOpen && Time.timeScale == 0f, "Guide.OpenFromPause");
+            app.CloseGuide();
+            yield return WaitFrames(2);
+            Assert(!app.IsGuideOpen && app.IsPauseOpen && Time.timeScale == 0f && app.Truck.IsPaused, "Guide.CloseFromPauseStaysPaused");
+            app.SetPaused(false);
+
+            // Item 81: Persistent hint toggle OFF hides strip and persists across ShowStartScreen!
+            app.SetGuideHintsEnabled(false);
+            yield return WaitFrames(2);
+            Assert(!app.GuideHintsEnabled && !hintObj.activeInHierarchy, "Guide.HintToggledOff");
+            app.SetGuideHintsEnabled(true);
+            yield return WaitFrames(2);
+            Assert(app.GuideHintsEnabled && hintObj.activeInHierarchy, "Guide.HintToggledBackOn");
 
             // Real continuous drive: HQ -> Bank bay -> AgroA bay -> Pack bay -> Customs bay -> Seaport A
             // Also capture matched chase view right after signing (same angle as after-v6-driving-chase.png!)
@@ -346,6 +458,13 @@ namespace Game.PortTrip.Runtime
             app.World.Town.Signals.Reset();
             double d2SlaAtSign = app.SlaElapsedSeconds;
             yield return DriveWithRealAutoDrive(app, () => app.IsBankOpen, 2, "AD_D2_ToBank_x2");
+            // Item 81: verify Buyer B route progress highlights Border B and dims Port A!
+            app.OpenGuide(GuideTab.Overview, firstRun: false);
+            app.SetLanguage(LangCode.EN);
+            yield return WaitFrames(3);
+            yield return CaptureIf(app.IsGuideOpen, "guide_09_progress_b_en_1280x720.png");
+            app.SetLanguage(LangCode.ZH);
+            app.CloseGuide();
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(3);
             if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();

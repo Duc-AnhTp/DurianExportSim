@@ -90,7 +90,12 @@ namespace Game.PortTrip.Runtime
         public bool IsDeliverBannerOpen => _deliverBanner != null && _deliverBanner.activeSelf;
         public bool IsNextStopOpen => _nextStopModal != null && _nextStopModal.activeSelf;
         public bool IsBlockedOpen => _blockedModal != null && _blockedModal.activeSelf;
-        public bool AnyFreezeModalOpen => IsNegOpen || IsBankOpen || IsAgroOpen || IsPackOpen || IsCustomsOpen || IsEventOpen || IsMapOpen || IsPauseOpen || IsConfirmOpen || IsHistoryOpen || IsNextStopOpen || IsBlockedOpen;
+        public bool IsGuideOpen => _guideOverlay != null && _guideOverlay.activeSelf;
+        public bool AnyFreezeModalOpen => IsNegOpen || IsBankOpen || IsAgroOpen || IsPackOpen || IsCustomsOpen || IsEventOpen || IsMapOpen || IsPauseOpen || IsConfirmOpen || IsHistoryOpen || IsNextStopOpen || IsBlockedOpen || IsGuideOpen;
+
+        public GuideTab ActiveGuideTab { get; private set; } = GuideTab.Overview;
+        public bool GuideHintsEnabled => _guideHintsEnabled;
+        public bool GuideSeen => PortTripR7Guide.GetSeen(PlayerPrefs.GetInt);
 
         TMP_FontAsset _font;
         Canvas _canvas;
@@ -105,6 +110,23 @@ namespace Game.PortTrip.Runtime
         bool _warnedTrailerOutside;
         GameObject _focusRing, _focusBeforeConfirm;
         RectTransform _focusRingRt;
+
+        // Guide (Item 81) refs
+        GameObject _guideOverlay, _hudHintObj;
+        GameObject[] _guideTabPages = new GameObject[3];
+        Button[] _guideTabBtns = new Button[3];
+        TextMeshProUGUI _guideTitle, _guideRouteTitle, _guideLgDone, _guideLgNext, _guideLgPend, _guideLgDim;
+        TextMeshProUGUI _guideOvRole, _guideOvStep1, _guideOvCloseNote;
+        TextMeshProUGUI[] _guideCtTexts = new TextMeshProUGUI[5];
+        TextMeshProUGUI[] _guideBzTexts = new TextMeshProUGUI[4];
+        TextMeshProUGUI _hudHintTxt;
+        PortTripR7RouteDiagram _guideRouteDiagram;
+        Button _btnGuideSkip, _btnGuideClose, _btnGuideHints, _btnStartGuide, _btnHudGuide, _btnPauseGuide, _btnHudHintToggle;
+        bool _guideHintsEnabled = true;
+        bool _guideFirstRunChecked;
+        bool _guideFirstRunOpen;
+        bool _guidePrevPausedByUser;
+        GameObject _guidePrevFocus;
 
         // Global bar
         Button _btnFs, _btnZh, _btnEn;
@@ -299,6 +321,7 @@ namespace Game.PortTrip.Runtime
             BuildHistoryOverlay(root);
             BuildPauseOverlay(root);
             BuildConfirmOverlay(root);
+            BuildGuideOverlay(root);
             BuildGlobalBar(root);
             BuildToast(root);
             BuildFocusRing(root);
@@ -417,6 +440,9 @@ namespace Game.PortTrip.Runtime
             _btnStartNew = PortTripUiTheme.MakeButton(card.transform, _font, "BtnStartNewMonth", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 14.5f, RollNewMarketMonth);
             PortTripUiTheme.Rect(_btnStartNew.gameObject, new Vector2(0, 0), new Vector2(0.24f, 0), new Vector2(24, 34), new Vector2(0, 74));
 
+            _btnStartGuide = PortTripUiTheme.MakeButton(card.transform, _font, "BtnStartGuide", "", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#1E3A8A"), 14.5f, () => OpenGuide(GuideTab.Overview, firstRun: false));
+            PortTripUiTheme.Rect(_btnStartGuide.gameObject, new Vector2(0.25f, 0), new Vector2(0.41f, 0), new Vector2(4, 34), new Vector2(-4, 74));
+
             _btnStartHist = PortTripUiTheme.MakeButton(card.transform, _font, "BtnStartHist", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14.5f, OpenHistory);
             PortTripUiTheme.Rect(_btnStartHist.gameObject, new Vector2(0.66f, 0), new Vector2(0.82f, 0), new Vector2(0, 34), new Vector2(-6, 74));
 
@@ -462,6 +488,7 @@ namespace Game.PortTrip.Runtime
             _btnHudMap = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnMap", "", PortTripUiTheme.Hex("#2563EB"), Color.white, 11.5f, ToggleMap);
             _btnHudUnstuck = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnUnstuck", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Ink, 11.5f, () => Truck.UnstuckToNearestRoad());
             _btnHudTouch = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnTouch", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 11.5f, () => { _touchVisible = !_touchVisible; _touchGroup.SetActive(_touchVisible); });
+            _btnHudGuide = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnHudGuide", "", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#1E3A8A"), 11f, () => OpenGuide(GuideTab.Overview, firstRun: false));
             _btnHudPause = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnPause", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 11.5f, () => SetPaused(true));
             void SizeHudBtn(Button b, float flexW)
             {
@@ -471,16 +498,26 @@ namespace Game.PortTrip.Runtime
                 var txt = b.GetComponentInChildren<TextMeshProUGUI>(true);
                 if (txt != null) { txt.enableAutoSizing = true; txt.fontSizeMin = 8.5f; txt.fontSizeMax = 12.5f; txt.enableWordWrapping = false; }
             }
-            SizeHudBtn(_btnHudAuto, 1.85f);
-            SizeHudBtn(_btnHudSpeed, 0.72f);
-            SizeHudBtn(_btnHudMap, 1.15f);
-            SizeHudBtn(_btnHudUnstuck, 1.10f);
-            SizeHudBtn(_btnHudTouch, 0.95f);
-            SizeHudBtn(_btnHudPause, 0.95f);
+            SizeHudBtn(_btnHudAuto, 1.75f);
+            SizeHudBtn(_btnHudSpeed, 0.68f);
+            SizeHudBtn(_btnHudMap, 1.05f);
+            SizeHudBtn(_btnHudUnstuck, 1.00f);
+            SizeHudBtn(_btnHudTouch, 0.85f);
+            SizeHudBtn(_btnHudGuide, 0.90f);
+            SizeHudBtn(_btnHudPause, 0.88f);
 
-            // Dynamic AutoDrive / Jackknife Warning Status Pill
+            // Item 81 · 1-line contextual driving hint right below objective (non-blocking, toggleable & persistent!)
+            _hudHintObj = PortTripUiTheme.Card(_hudOverlay.transform, "HudContextHint", new Color(1f, 0.99f, 0.94f, 0.92f), PortTripUiTheme.BorderSoft, 1.5f);
+            PortTripUiTheme.Rect(_hudHintObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -104), new Vector2(390, -78));
+            _hudHintTxt = PortTripUiTheme.Label(_hudHintObj.transform, _font, "", 11.5f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
+            _hudHintTxt.enableAutoSizing = true; _hudHintTxt.fontSizeMin = 9f; _hudHintTxt.fontSizeMax = 12f; _hudHintTxt.enableWordWrapping = false;
+            PortTripUiTheme.Rect(_hudHintTxt.gameObject, new Vector2(0, 0), new Vector2(0.89f, 1), new Vector2(10, 0), new Vector2(-2, 0));
+            _btnHudHintToggle = PortTripUiTheme.MakeButton(_hudHintObj.transform, _font, "BtnHudHintClose", "×", PortTripUiTheme.CreamDeep, PortTripUiTheme.InkMuted, 12f, () => SetGuideHintsEnabled(false));
+            PortTripUiTheme.Rect(_btnHudHintToggle.gameObject, new Vector2(0.90f, 0.14f), new Vector2(0.985f, 0.86f), Vector2.zero, Vector2.zero);
+
+            // Dynamic AutoDrive / Jackknife Warning Status Pill (clear of contextual hint!)
             _hudStatusObj = PortTripUiTheme.Card(_hudOverlay.transform, "HudStatusPill", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#0284C7"), 1.8f);
-            PortTripUiTheme.Rect(_hudStatusObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(300, -110), new Vector2(615, -79));
+            PortTripUiTheme.Rect(_hudStatusObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(398, -106), new Vector2(710, -78));
             _hudStatusTxt = PortTripUiTheme.Label(_hudStatusObj.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.Hex("#0C4A6E"), TextAlignmentOptions.Center, false);
             PortTripUiTheme.Stretch(_hudStatusTxt.gameObject, 4f);
             _hudStatusObj.SetActive(false);
@@ -494,9 +531,9 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.Rect(_btnSkipAnim.gameObject, new Vector2(0.74f, 0.14f), new Vector2(0.97f, 0.86f), Vector2.zero, Vector2.zero);
             _cargoSkipBanner.SetActive(false);
 
-            // Emergency Overdraft Warning Badge
+            // Emergency Overdraft Warning Badge (stacked cleanly below contextual hint strip)
             _hudOdObj = PortTripUiTheme.Card(_hudOverlay.transform, "OverdraftBadge", PortTripUiTheme.CrimsonBg, PortTripUiTheme.Crimson, 2f);
-            PortTripUiTheme.Rect(_hudOdObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -112), new Vector2(290, -80));
+            PortTripUiTheme.Rect(_hudOdObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -138), new Vector2(290, -108));
             _hudOdBadge = PortTripUiTheme.Label(_hudOdObj.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Crimson, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Stretch(_hudOdBadge.gameObject, 4f);
             _hudOdObj.SetActive(false);
@@ -880,12 +917,13 @@ namespace Game.PortTrip.Runtime
         {
             _pauseOverlay = PortTripUiTheme.Panel(root, "PauseOverlay", PortTripUiTheme.Scrim, false, true); PortTripUiTheme.Stretch(_pauseOverlay);
             var card = PortTripUiTheme.Card(_pauseOverlay.transform, "PauseCard", PortTripUiTheme.CreamPaper, PortTripUiTheme.BorderWarm, 3f);
-            PortTripUiTheme.Rect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-250, -175), new Vector2(250, 175));
+            PortTripUiTheme.Rect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-255, -205), new Vector2(255, 205));
             var body = new GameObject("Body", typeof(RectTransform), typeof(VerticalLayoutGroup));
             body.transform.SetParent(card.transform, false); PortTripUiTheme.Stretch(body);
-            var v = body.GetComponent<VerticalLayoutGroup>(); v.padding = new RectOffset(28, 28, 24, 24); v.spacing = 12; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = v.childForceExpandHeight = true;
+            var v = body.GetComponent<VerticalLayoutGroup>(); v.padding = new RectOffset(28, 28, 24, 24); v.spacing = 11; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = v.childForceExpandHeight = true;
             _pauseTitle = PortTripUiTheme.Label(body.transform, _font, "", 16.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, true);
             _btnResume = PortTripUiTheme.MakeButton(body.transform, _font, "BtnResume", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 18f, () => SetPaused(false));
+            _btnPauseGuide = PortTripUiTheme.MakeButton(body.transform, _font, "BtnPauseGuide", "", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#1E3A8A"), 17f, () => OpenGuide(GuideTab.Overview, firstRun: false));
             _btnPauseMenu = PortTripUiTheme.MakeButton(body.transform, _font, "BtnPauseMenu", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 17f, () => { SetPaused(false); ShowStartScreen(keepMarket: true); });
             _btnPauseExit = PortTripUiTheme.MakeButton(body.transform, _font, "BtnPauseExit", "", PortTripUiTheme.CrimsonBg, PortTripUiTheme.Crimson, 17f, OpenConfirmExitOrReset);
             _pauseOverlay.SetActive(false);
@@ -903,6 +941,269 @@ namespace Game.PortTrip.Runtime
             _btnConfYes = PortTripUiTheme.MakeButton(card.transform, _font, "BtnConfYes", "", PortTripUiTheme.CrimsonBg, PortTripUiTheme.Crimson, 17f, () => { var a = _confirmAction; CloseConfirm(); a?.Invoke(); });
             PortTripUiTheme.Rect(_btnConfYes.gameObject, new Vector2(0.52f, 0.14f), new Vector2(0.94f, 0.44f), Vector2.zero, Vector2.zero);
             _confirmOverlay.SetActive(false);
+        }
+
+        // ============ ITEM 81 · 3-TAB GUIDE & ROUTE DIAGRAM ============
+
+        void BuildGuideOverlay(Transform root)
+        {
+            _guideOverlay = PortTripUiTheme.Panel(root, "GuideOverlay", PortTripUiTheme.Scrim, false, true);
+            PortTripUiTheme.Stretch(_guideOverlay);
+
+            var card = PortTripUiTheme.Card(_guideOverlay.transform, "GuideCard", PortTripUiTheme.CreamPaper, PortTripUiTheme.Hex("#0E7490"), 3f);
+            PortTripUiTheme.Rect(card, new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.91f), Vector2.zero, Vector2.zero);
+
+            _guideTitle = PortTripUiTheme.Label(card.transform, _font, "", 20f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
+            _guideTitle.enableAutoSizing = true; _guideTitle.fontSizeMin = 14f; _guideTitle.fontSizeMax = 21f;
+            PortTripUiTheme.Rect(_guideTitle.gameObject, new Vector2(0, 1), new Vector2(0.45f, 1), new Vector2(22, -52), new Vector2(-8, -10));
+
+            var tabBar = new GameObject("GuideTabBar", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            tabBar.transform.SetParent(card.transform, false);
+            PortTripUiTheme.Rect(tabBar, new Vector2(0.46f, 1), new Vector2(0.99f, 1), new Vector2(0, -50), new Vector2(-18, -12));
+            var thl = tabBar.GetComponent<HorizontalLayoutGroup>();
+            thl.spacing = 6; thl.childControlWidth = thl.childControlHeight = true; thl.childForceExpandWidth = thl.childForceExpandHeight = true;
+            string[] tNames = { "BtnGuideTabOverview", "BtnGuideTabControls", "BtnGuideTabBusiness" };
+            for (int i = 0; i < 3; i++)
+            {
+                var tab = (GuideTab)i;
+                _guideTabBtns[i] = PortTripUiTheme.MakeButton(tabBar.transform, _font, tNames[i], "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14.5f, () => SelectGuideTab(tab));
+            }
+
+            // Tab 1: Overview (Role + Route Diagram + Status Legend)
+            var pOv = new GameObject("GuidePageOverview", typeof(RectTransform));
+            pOv.transform.SetParent(card.transform, false);
+            PortTripUiTheme.Rect(pOv, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 62), new Vector2(-20, -58));
+            _guideTabPages[0] = pOv;
+
+            var roleCard = PortTripUiTheme.Card(pOv.transform, "GuideRoleCard", PortTripUiTheme.EmeraldTint, PortTripUiTheme.Emerald, 1.8f);
+            PortTripUiTheme.Rect(roleCard, new Vector2(0, 0.70f), new Vector2(1, 0.99f), Vector2.zero, Vector2.zero);
+            _guideOvRole = PortTripUiTheme.Label(roleCard.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, true);
+            _guideOvRole.enableAutoSizing = true; _guideOvRole.fontSizeMin = 11.5f; _guideOvRole.fontSizeMax = 15.5f;
+            PortTripUiTheme.Rect(_guideOvRole.gameObject, new Vector2(0, 0.44f), new Vector2(1, 0.96f), new Vector2(14, 0), new Vector2(-14, 0));
+            _guideOvStep1 = PortTripUiTheme.Label(roleCard.transform, _font, "", 13.5f, FontStyles.Normal, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, true);
+            _guideOvStep1.enableAutoSizing = true; _guideOvStep1.fontSizeMin = 10.5f; _guideOvStep1.fontSizeMax = 14f;
+            PortTripUiTheme.Rect(_guideOvStep1.gameObject, new Vector2(0, 0.04f), new Vector2(1, 0.48f), new Vector2(14, 0), new Vector2(-14, 0));
+
+            var rtCard = PortTripUiTheme.Card(pOv.transform, "GuideRouteCard", Color.white, PortTripUiTheme.BorderWarm, 2f);
+            PortTripUiTheme.Rect(rtCard, new Vector2(0, 0.09f), new Vector2(1, 0.67f), Vector2.zero, Vector2.zero);
+            _guideRouteTitle = PortTripUiTheme.Label(rtCard.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_guideRouteTitle.gameObject, new Vector2(0, 1), new Vector2(0.48f, 1), new Vector2(14, -30), new Vector2(-4, -4));
+
+            var lgRow = new GameObject("GuideLegend", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            lgRow.transform.SetParent(rtCard.transform, false);
+            PortTripUiTheme.Rect(lgRow, new Vector2(0.48f, 1), new Vector2(0.99f, 1), new Vector2(0, -30), new Vector2(-12, -4));
+            var lhl = lgRow.GetComponent<HorizontalLayoutGroup>();
+            lhl.spacing = 8; lhl.childControlWidth = lhl.childControlHeight = true; lhl.childForceExpandWidth = true; lhl.childForceExpandHeight = true;
+            TextMeshProUGUI MakeLegend(string n, Color bg, Color fg)
+            {
+                var p = PortTripUiTheme.Card(lgRow.transform, n, bg, fg, 1.2f);
+                var lb = PortTripUiTheme.Label(p.transform, _font, "", 10.5f, FontStyles.Bold, fg, TextAlignmentOptions.Center, false);
+                lb.enableAutoSizing = true; lb.fontSizeMin = 8f; lb.fontSizeMax = 11f;
+                PortTripUiTheme.Stretch(lb.gameObject, 2f);
+                return lb;
+            }
+            _guideLgDone = MakeLegend("LgDone", PortTripUiTheme.Hex("#ECFDF5"), PortTripUiTheme.Emerald);
+            _guideLgNext = MakeLegend("LgNext", PortTripUiTheme.Hex("#FFF7D6"), PortTripUiTheme.Hex("#B45309"));
+            _guideLgPend = MakeLegend("LgPend", PortTripUiTheme.CreamPaper, PortTripUiTheme.Hex("#1E3A8A"));
+            _guideLgDim = MakeLegend("LgDim", PortTripUiTheme.Hex("#F3F4F6"), PortTripUiTheme.Hex("#6B7280"));
+
+            var diagGo = new GameObject("GuideRouteDiagram", typeof(RectTransform), typeof(CanvasRenderer), typeof(PortTripR7RouteDiagram));
+            diagGo.transform.SetParent(rtCard.transform, false);
+            PortTripUiTheme.Rect(diagGo, new Vector2(0, 0), new Vector2(1, 1), new Vector2(8, 6), new Vector2(-8, -32));
+            _guideRouteDiagram = diagGo.GetComponent<PortTripR7RouteDiagram>();
+            _guideRouteDiagram.raycastTarget = false;
+            _guideRouteDiagram.AttachIconOverlay();
+
+            _guideOvCloseNote = PortTripUiTheme.Label(pOv.transform, _font, "", 12f, FontStyles.Italic, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, false);
+            PortTripUiTheme.Rect(_guideOvCloseNote.gameObject, new Vector2(0, 0), new Vector2(1, 0.08f), Vector2.zero, Vector2.zero);
+
+            // Tab 2: Controls
+            var pCt = new GameObject("GuidePageControls", typeof(RectTransform));
+            pCt.transform.SetParent(card.transform, false);
+            PortTripUiTheme.Rect(pCt, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 62), new Vector2(-20, -58));
+            var ctVl = pCt.AddComponent<VerticalLayoutGroup>();
+            ctVl.spacing = 10; ctVl.padding = new RectOffset(4, 4, 8, 8); ctVl.childControlWidth = ctVl.childControlHeight = true; ctVl.childForceExpandWidth = ctVl.childForceExpandHeight = true;
+            for (int i = 0; i < 5; i++)
+            {
+                Color bg = i == 4 ? PortTripUiTheme.Hex("#EFF6FF") : (i == 1 ? PortTripUiTheme.EmeraldTint : PortTripUiTheme.CreamCard);
+                Color bd = i == 4 ? PortTripUiTheme.Hex("#2563EB") : (i == 1 ? PortTripUiTheme.Emerald : PortTripUiTheme.BorderWarm);
+                var row = PortTripUiTheme.Card(pCt.transform, $"GuideCtrl_{i}", bg, bd, 1.5f);
+                var lb = PortTripUiTheme.Label(row.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, true);
+                lb.enableAutoSizing = true; lb.fontSizeMin = 11f; lb.fontSizeMax = 15.5f;
+                PortTripUiTheme.Stretch(lb.gameObject, 12f);
+                _guideCtTexts[i] = lb;
+            }
+            _guideTabPages[1] = pCt;
+
+            // Tab 3: Business (C/O, FTA, Tariff, Loan & Fixed Illustrative USD Example)
+            var pBz = new GameObject("GuidePageBusiness", typeof(RectTransform));
+            pBz.transform.SetParent(card.transform, false);
+            PortTripUiTheme.Rect(pBz, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 62), new Vector2(-20, -58));
+            var bzVl = pBz.AddComponent<VerticalLayoutGroup>();
+            bzVl.spacing = 12; bzVl.padding = new RectOffset(4, 4, 10, 10); bzVl.childControlWidth = bzVl.childControlHeight = true; bzVl.childForceExpandWidth = bzVl.childForceExpandHeight = true;
+            for (int i = 0; i < 4; i++)
+            {
+                Color bg = i == 3 ? PortTripUiTheme.Hex("#FFF4D6") : PortTripUiTheme.CreamCard;
+                Color bd = i == 3 ? PortTripUiTheme.Hex("#D97706") : PortTripUiTheme.Teal;
+                var row = PortTripUiTheme.Card(pBz.transform, $"GuideBiz_{i}", bg, bd, i == 3 ? 2.2f : 1.5f);
+                var lb = PortTripUiTheme.Label(row.transform, _font, "", 15f, FontStyles.Bold, i == 3 ? PortTripUiTheme.Hex("#78350F") : PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, true);
+                lb.enableAutoSizing = true; lb.fontSizeMin = 11f; lb.fontSizeMax = 15.5f;
+                PortTripUiTheme.Stretch(lb.gameObject, 12f);
+                _guideBzTexts[i] = lb;
+            }
+            _guideTabPages[2] = pBz;
+
+            // Footer: persistent hint toggle + Skip (first-run) + Close/Back to Game
+            _btnGuideHints = PortTripUiTheme.MakeButton(card.transform, _font, "BtnGuideHints", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => SetGuideHintsEnabled(!_guideHintsEnabled));
+            PortTripUiTheme.Rect(_btnGuideHints.gameObject, new Vector2(0, 0), new Vector2(0.24f, 0), new Vector2(20, 12), new Vector2(0, 52));
+
+            _btnGuideSkip = PortTripUiTheme.MakeButton(card.transform, _font, "BtnGuideSkip", "", PortTripUiTheme.CreamCard, PortTripUiTheme.InkMuted, 14.5f, CloseGuide);
+            PortTripUiTheme.Rect(_btnGuideSkip.gameObject, new Vector2(0.56f, 0), new Vector2(0.75f, 0), new Vector2(0, 12), new Vector2(-6, 52));
+
+            _btnGuideClose = PortTripUiTheme.MakeButton(card.transform, _font, "BtnGuideClose", "", PortTripUiTheme.Emerald, Color.white, 15.5f, CloseGuide);
+            PortTripUiTheme.Rect(_btnGuideClose.gameObject, new Vector2(0.76f, 0), new Vector2(1, 0), new Vector2(0, 12), new Vector2(-20, 52));
+
+            _guideOverlay.SetActive(false);
+        }
+
+        public void OpenGuide(GuideTab tab = GuideTab.Overview, bool firstRun = false)
+        {
+            if (_guideOverlay == null) return;
+            if (!IsGuideOpen)
+            {
+                _guidePrevPausedByUser = _pausedByUser;
+                _guidePrevFocus = EventSystem.current?.currentSelectedGameObject;
+                _guideFirstRunOpen = firstRun;
+                HideToast();
+            }
+            ActiveGuideTab = tab;
+            _guideOverlay.SetActive(true);
+            _guideOverlay.transform.SetAsLastSibling();
+            if (_focusRing != null) _focusRing.transform.SetAsLastSibling();
+            var gbar = _canvas?.transform.Find("GlobalBarR7");
+            if (gbar != null) gbar.SetAsLastSibling();
+
+            Truck.IsPaused = true;
+            Truck.TouchState.ClearAll();
+            Time.timeScale = 0f;
+
+            SelectGuideTab(tab);
+            SelectControl(_btnGuideClose);
+        }
+
+        public void SelectGuideTab(GuideTab tab)
+        {
+            ActiveGuideTab = tab;
+            RefreshGuideModal();
+        }
+
+        public void CloseGuide()
+        {
+            if (_guideOverlay == null || !IsGuideOpen) return;
+            _guideOverlay.SetActive(false);
+
+            if (_guideFirstRunOpen || !PortTripR7Guide.GetSeen(PlayerPrefs.GetInt))
+            {
+                _guideFirstRunOpen = false;
+                PortTripR7Guide.SetSeen(true, PlayerPrefs.SetInt);
+                if (!PortTripR7Guide.UseMemoryOverride) PlayerPrefs.Save();
+            }
+
+            bool shouldRemainFrozen = _guidePrevPausedByUser || AnyFreezeModalOpen || IsStartOpen || IsSummaryOpen;
+            if (IsStartOpen || IsSummaryOpen)
+            {
+                Truck.IsPaused = true;
+                Time.timeScale = 1f;
+                if (_guidePrevFocus != null && _guidePrevFocus.activeInHierarchy)
+                    EventSystem.current?.SetSelectedGameObject(_guidePrevFocus);
+                else if (IsStartOpen)
+                    SelectControl(_btnStartGo);
+            }
+            else if (shouldRemainFrozen)
+            {
+                Truck.IsPaused = true;
+                Truck.TouchState.ClearAll();
+                Time.timeScale = 0f;
+                if (_guidePrevFocus != null && _guidePrevFocus.activeInHierarchy)
+                    EventSystem.current?.SetSelectedGameObject(_guidePrevFocus);
+            }
+            else
+            {
+                Truck.IsPaused = false;
+                Time.timeScale = AutoDrive.Enabled ? AutoDrive.CurrentTimeScale : 1f;
+                if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            }
+            RefreshAutoDriveUi();
+            RefreshHudContextHint();
+        }
+
+        public void SetGuideHintsEnabled(bool enabled)
+        {
+            _guideHintsEnabled = enabled;
+            PortTripR7Guide.SetHintsEnabled(enabled, PlayerPrefs.SetInt);
+            if (!PortTripR7Guide.UseMemoryOverride) PlayerPrefs.Save();
+            RefreshGuideModal();
+            RefreshHudContextHint();
+        }
+
+        void RefreshGuideModal()
+        {
+            if (_guideOverlay == null) return;
+            _guideTitle.text = PortTripR7Loc.T("guide_title");
+            string[] tabKeys = { "guide_tab_overview", "guide_tab_controls", "guide_tab_business" };
+            for (int i = 0; i < 3; i++)
+            {
+                bool active = (int)ActiveGuideTab == i;
+                PortTripUiTheme.SetBtnText(_guideTabBtns[i], PortTripR7Loc.T(tabKeys[i]));
+                _guideTabBtns[i].GetComponent<Image>().color = active ? PortTripUiTheme.Emerald : PortTripUiTheme.CreamDeep;
+                _guideTabBtns[i].GetComponentInChildren<TextMeshProUGUI>().color = active ? Color.white : PortTripUiTheme.Ink;
+                _guideTabPages[i].SetActive(active);
+            }
+
+            _guideOvRole.text = PortTripR7Loc.T("guide_ov_role");
+            _guideOvStep1.text = PortTripR7Loc.T("guide_ov_step1");
+            _guideOvCloseNote.text = PortTripR7Loc.T("guide_ov_close_note");
+            _guideRouteTitle.text = PortTripR7Loc.T("guide_route_title");
+            _guideLgDone.text = PortTripR7Loc.T("guide_lg_done");
+            _guideLgNext.text = PortTripR7Loc.T("guide_lg_next");
+            _guideLgPend.text = PortTripR7Loc.T("guide_lg_pend");
+            _guideLgDim.text = PortTripR7Loc.T("guide_lg_dim");
+
+            string[] ctKeys = { "guide_ct_drive", "guide_ct_auto", "guide_ct_take", "guide_ct_flow", "guide_ct_freeze" };
+            for (int i = 0; i < 5; i++) _guideCtTexts[i].text = PortTripR7Loc.T(ctKeys[i]);
+
+            string[] bzKeys = { "guide_bz_co", "guide_bz_loan", "guide_bz_erp", "guide_bz_ex" };
+            for (int i = 0; i < 4; i++) _guideBzTexts[i].text = PortTripR7Loc.T(bzKeys[i]);
+
+            PortTripUiTheme.SetBtnText(_btnGuideHints, PortTripR7Loc.T(_guideHintsEnabled ? "guide_hints_on" : "guide_hints_off"));
+            _btnGuideHints.GetComponent<Image>().color = _guideHintsEnabled ? PortTripUiTheme.EmeraldTint : PortTripUiTheme.CreamDeep;
+            _btnGuideHints.GetComponentInChildren<TextMeshProUGUI>().color = _guideHintsEnabled ? PortTripUiTheme.Emerald : PortTripUiTheme.InkMuted;
+
+            _btnGuideSkip.gameObject.SetActive(_guideFirstRunOpen);
+            PortTripUiTheme.SetBtnText(_btnGuideSkip, PortTripR7Loc.T("guide_skip"));
+            PortTripUiTheme.SetBtnText(_btnGuideClose, PortTripR7Loc.T("guide_close"));
+
+            if (ActiveGuideTab == GuideTab.Overview && _guideRouteDiagram != null)
+            {
+                Canvas.ForceUpdateCanvases();
+                var states = PortTripR7Guide.EvaluateRouteProgress(
+                    Stage, ActiveTargetHub, SignedContract != null, SignedBuyerCode,
+                    PackingDone, CustomsDone, AgroLotBought);
+                _guideRouteDiagram.SetData(states, _font);
+                _guideRouteDiagram.SyncIconsDirty();
+            }
+        }
+
+        void RefreshHudContextHint()
+        {
+            if (_hudHintObj == null || _hudHintTxt == null) return;
+            bool show = _guideHintsEnabled && !IsStartOpen && !IsSummaryOpen && !IsDeliverBannerOpen && ActiveTargetHub != R7HubId.None;
+            _hudHintObj.SetActive(show);
+            if (show)
+            {
+                string key = PortTripR7Guide.ContextualHintKey(Stage, ActiveTargetHub, SignedContract?.Grade);
+                _hudHintTxt.text = PortTripR7Loc.T(key);
+            }
         }
 
         void BuildToast(Transform root)
@@ -966,8 +1267,16 @@ namespace Game.PortTrip.Runtime
 
             HideAllOverlays();
             _startOverlay.SetActive(true);
+            _guideHintsEnabled = PortTripR7Guide.GetHintsEnabled(PlayerPrefs.GetInt);
             RefreshAllStrings();
             SelectControl(_btnStartGo);
+
+            if (!_guideFirstRunChecked)
+            {
+                _guideFirstRunChecked = true;
+                if (!PortTripR7Guide.GetSeen(PlayerPrefs.GetInt))
+                    OpenGuide(GuideTab.Overview, firstRun: true);
+            }
         }
 
         void ResetTradeVariables()
@@ -1568,6 +1877,7 @@ namespace Game.PortTrip.Runtime
 
         public void ToggleMap()
         {
+            if (IsGuideOpen) return;
             bool open = !IsMapOpen;
             if (open) HideToast();
             _mapOverlay.SetActive(open);
@@ -1583,6 +1893,7 @@ namespace Game.PortTrip.Runtime
 
         public void SetPaused(bool paused)
         {
+            if (paused && IsGuideOpen) return;
             if (paused) HideToast();
             _pausedByUser = paused;
             _pauseOverlay.SetActive(paused);
@@ -1655,6 +1966,7 @@ namespace Game.PortTrip.Runtime
                 _nextStopReasonTxt.text = PortTripR7Loc.NextStopReason(_pendingNextHub);
                 PortTripUiTheme.SetBtnText(_btnNextContinue, PortTripR7Loc.T("btn_continue"));
             }
+            if (IsGuideOpen) RefreshGuideModal();
             RefreshAutoDriveUi();
         }
 
@@ -1675,7 +1987,12 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.SetBtnText(_btnHudMap, PortTripR7Loc.T("btn_map"));
             PortTripUiTheme.SetBtnText(_btnHudUnstuck, PortTripR7Loc.T("btn_unstuck"));
             PortTripUiTheme.SetBtnText(_btnHudTouch, PortTripR7Loc.T("btn_touch"));
+            PortTripUiTheme.SetBtnText(_btnHudGuide, PortTripR7Loc.T("btn_guide"));
             PortTripUiTheme.SetBtnText(_btnHudPause, PortTripR7Loc.T("btn_pause"));
+            PortTripUiTheme.SetBtnText(_btnPauseGuide, PortTripR7Loc.T("btn_guide"));
+            PortTripUiTheme.SetBtnText(_btnStartGuide, PortTripR7Loc.T("btn_guide"));
+            RefreshGuideModal();
+            RefreshHudContextHint();
             PortTripUiTheme.SetBtnText(_btnReopen, PortTripR7Loc.T("btn_reopen"));
             foreach (var tmp in _touchGroup.GetComponentsInChildren<TextMeshProUGUI>(true)) tmp.text = PortTripR7Loc.T(tmp.gameObject.name);
 
@@ -1997,6 +2314,7 @@ namespace Game.PortTrip.Runtime
                 };
                 _hudHub.text = $"{nm} · {CurrentGps.TotalRoadDistanceMeters:0}m";
             }
+            RefreshHudContextHint();
         }
 
         void Update()
@@ -2136,10 +2454,14 @@ namespace Game.PortTrip.Runtime
                 if (!typingNick && kb.f11Key.wasPressedThisFrame) { PortTripWindowManager.ToggleFullscreen(); RefreshAllStrings(); }
 #endif
                 if (!typingNick && kb.tabKey.wasPressedThisFrame) CycleFocus(kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed ? -1 : 1);
+                else if (IsGuideOpen)
+                {
+                    if (!typingNick && kb.escapeKey.wasPressedThisFrame) CloseGuide();
+                }
                 else if (IsNextStopOpen && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ConfirmContinueNextLeg();
                 else if (!typingNick && kb.gKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) ToggleAutoDrive();
                 else if (!typingNick && kb.eKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) TryReopenHubModal();
-                else if (!typingNick && kb.mKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsBankOpen && !IsAgroOpen && !IsPackOpen && !IsCustomsOpen && !IsEventOpen && !IsPauseOpen && !IsConfirmOpen && !IsNextStopOpen && !IsBlockedOpen) ToggleMap();
+                else if (!typingNick && kb.mKey.wasPressedThisFrame && !IsStartOpen && !IsSummaryOpen && !IsNegOpen && !IsBankOpen && !IsAgroOpen && !IsPackOpen && !IsCustomsOpen && !IsEventOpen && !IsPauseOpen && !IsConfirmOpen && !IsNextStopOpen && !IsBlockedOpen && !IsGuideOpen) ToggleMap();
                 else if (!typingNick && kb.escapeKey.wasPressedThisFrame)
                 {
                     if (IsConfirmOpen) CloseConfirm();
@@ -2157,7 +2479,7 @@ namespace Game.PortTrip.Runtime
 
         void CycleFocus(int dir)
         {
-            Transform scope = IsConfirmOpen ? _confirmOverlay.transform : IsHistoryOpen ? _historyOverlay.transform : IsPauseOpen ? _pauseOverlay.transform : IsMapOpen ? _mapOverlay.transform : IsBlockedOpen ? _blockedModal.transform : IsNextStopOpen ? _nextStopModal.transform : IsEventOpen ? _eventModal.transform : IsCustomsOpen ? _customsModal.transform : IsPackOpen ? _packModal.transform : IsAgroOpen ? _agroModal.transform : IsBankOpen ? _bankModal.transform : IsNegOpen ? _negModal.transform : IsSummaryOpen ? _summaryOverlay.transform : _startOverlay.transform;
+            Transform scope = IsGuideOpen ? _guideOverlay.transform : IsConfirmOpen ? _confirmOverlay.transform : IsHistoryOpen ? _historyOverlay.transform : IsPauseOpen ? _pauseOverlay.transform : IsMapOpen ? _mapOverlay.transform : IsBlockedOpen ? _blockedModal.transform : IsNextStopOpen ? _nextStopModal.transform : IsEventOpen ? _eventModal.transform : IsCustomsOpen ? _customsModal.transform : IsPackOpen ? _packModal.transform : IsAgroOpen ? _agroModal.transform : IsBankOpen ? _bankModal.transform : IsNegOpen ? _negModal.transform : IsSummaryOpen ? _summaryOverlay.transform : _startOverlay.transform;
             var list = new List<Button>();
             foreach (var b in scope.GetComponentsInChildren<Button>(false))
                 if (b.interactable && b.gameObject.activeInHierarchy) list.Add(b);
@@ -2188,6 +2510,7 @@ namespace Game.PortTrip.Runtime
             _nextStopModal.SetActive(false); _blockedModal.SetActive(false);
             _deliverBanner.SetActive(false); _summaryOverlay.SetActive(false); _pauseOverlay.SetActive(false);
             _confirmOverlay.SetActive(false); _historyOverlay.SetActive(false);
+            if (_guideOverlay != null) _guideOverlay.SetActive(false);
         }
 
         void HideToast() { _toastTimer = 0f; _toastKey = null; if (_toastObj != null) _toastObj.SetActive(false); }
