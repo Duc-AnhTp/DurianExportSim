@@ -151,6 +151,22 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
   }
 }
 
+// Both the receipt and the unfiltered ERP board rank the best trip per nickname.
+const BOARD_ORDER = "best_net_profit DESC, last_run_iso ASC, nickname ASC";
+
+async function leaderboardPosition(db: D1Database, nickname: string): Promise<number | null> {
+  const row = await db.prepare(
+    `WITH players AS (
+       SELECT nickname, MAX(net_profit) AS best_net_profit, MAX(created_at_iso) AS last_run_iso
+       FROM sessions GROUP BY nickname
+     ), ranked AS (
+       SELECT nickname, ROW_NUMBER() OVER (ORDER BY ${BOARD_ORDER}) AS position FROM players
+     )
+     SELECT position FROM ranked WHERE nickname = ?`
+  ).bind(nickname).first<{ position: number }>();
+  return row?.position ?? null;
+}
+
 async function handleSubmitSession(request: Request, env: Env): Promise<Response> {
   const limit = Math.max(10, parseInt(env.RATE_LIMIT_PER_MIN || "30", 10) || 30);
   const allowed = await checkRateLimit(env.DB, request, limit);
@@ -198,7 +214,8 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     .bind(idemKey)
     .first<Record<string, unknown>>();
   if (existing) {
-    return jsonResponse(request, { ok: true, duplicate: true, session: existing }, 200);
+    const leaderboardRank = await leaderboardPosition(env.DB, String(existing.nickname));
+    return jsonResponse(request, { ok: true, duplicate: true, session: existing, leaderboardRank }, 200);
   }
 
   const sessionCode = validateSessionCode(body.sessionCode);
@@ -466,11 +483,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     return jsonResponse(request, { ok: false, error: "SESSION_CODE_CONFLICT" }, 409);
   }
 
-  const rankRow = await env.DB.prepare(
-    "SELECT COUNT(*) + 1 AS rankPos FROM sessions WHERE net_profit > ?"
-  )
-    .bind(erp.netProfit)
-    .first<{ rankPos: number }>();
+  const leaderboardRank = await leaderboardPosition(env.DB, String(saved.nickname));
 
   const isDuplicate = saved.created_at_iso !== nowIso;
   return jsonResponse(
@@ -478,7 +491,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     {
       ok: true,
       duplicate: isDuplicate,
-      leaderboardRank: rankRow?.rankPos ?? 1,
+      leaderboardRank,
       session: saved,
       verified: erp,
     },
@@ -564,7 +577,7 @@ async function handleLeaderboard(request: Request, env: Env): Promise<Response> 
      FROM sessions
      ${whereSql}
      GROUP BY nickname
-     ORDER BY best_net_profit DESC, last_run_iso ASC
+     ORDER BY ${BOARD_ORDER}
      LIMIT ?`
   )
     .bind(...binds)

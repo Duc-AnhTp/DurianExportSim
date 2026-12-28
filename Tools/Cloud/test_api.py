@@ -101,6 +101,7 @@ def main():
     assert_eq("duplicate status", code, 200)
     d_dup = json.loads(raw)
     assert_eq("duplicate flag", d_dup["duplicate"], True)
+    assert_eq("duplicate leaderboard rank", d_dup["leaderboardRank"], d_win["leaderboardRank"])
     for response in (d_win, d_dup):
         assert_eq("stored session receipt", response["session"]["session_code"], p_win["sessionCode"])
     print("PASS 3: Idempotent duplicate retry returned 200 duplicate=true (no double write)")
@@ -166,7 +167,12 @@ def main():
         del older["usedAutoDrive"]
         code, _, raw = req(base, "POST", "/api/sessions", older)
         assert_eq("legacy submission", code, 201)
-        legacy = json.loads(raw)["session"]
+        result = json.loads(raw)
+        legacy = result["session"]
+        board = json.loads(req(base, "GET", "/api/leaderboard?limit=50")[2])["items"]
+        player = next(row for row in board if row["nickname"] == legacy["nickname"])
+        assert_eq("receipt uses best run per player", result["leaderboardRank"], player["position"])
+        assert_eq("best run includes earlier trip", player["bestNetProfit"], 83108)
         assert_eq("legacy deadline", legacy["deadline_seconds"], 95)
         assert_eq("legacy penalty", legacy["sla_penalty"], 9000)
         print("PASS: v7 and AutoDrive use distinct deadlines for the same manual 108s trip")
