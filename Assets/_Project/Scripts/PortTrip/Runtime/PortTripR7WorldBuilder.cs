@@ -58,17 +58,28 @@ namespace Game.PortTrip.Runtime
             public bool Clockwise;
         }
 
+        struct ForkliftRig
+        {
+            public Transform Tf;
+            public Vector3 Origin;
+            public Vector3 Axis;
+            public float Amplitude;
+            public float Speed;
+            public float Phase;
+        }
+
         Material _stdBase, _transBase, _waterMat, _riverMat;
         Material _chevGold, _chevTeal, _chevGreen;
         Material _custLightGreen, _custLightRed, _borderLightGreen, _borderLightRed;
         Renderer _custLampR, _custLampG, _borderLampR, _borderLampG;
-        Transform _cargoShip, _primaryTrolley, _packArm, _custArm, _borderArm;
+        Transform _cargoShip, _tugBoat, _primaryTrolley, _packArm, _custArm, _borderArm;
         Transform _beaconRoot, _beaconRing;
         bool _packOpen, _custOpen, _borderOpen, _custRedMode, _delivered;
         R7HubId _activeTarget = R7HubId.Bank;
 
         readonly List<CraneRig> _cranes = new List<CraneRig>();
         readonly List<WorkerRig> _workers = new List<WorkerRig>();
+        readonly List<ForkliftRig> _forklifts = new List<ForkliftRig>();
         readonly List<ColdMistPuff> _mistPuffs = new List<ColdMistPuff>();
         readonly List<AmbientTruck> _ambientTrucks = new List<AmbientTruck>();
         readonly List<GameObject> _chevPool = new List<GameObject>();
@@ -100,6 +111,7 @@ namespace Game.PortTrip.Runtime
             BuildSeaportA(root, uiFont);
             BuildLandPortB(root, uiFont);
             BuildTreesAndJunctionSigns(root, uiFont);
+            BuildRichPortDecor(root);
             BuildAmbientOuterTraffic(root);
             BuildHubTriggers(root);
             BuildBeacon(root);
@@ -904,6 +916,27 @@ namespace Game.PortTrip.Runtime
             if (_custArm != null) _custArm.localRotation = Quaternion.Euler(0f, 0f, Mathf.MoveTowardsAngle(_custArm.localEulerAngles.z, _custOpen ? 82f : 0f, dt * 120f));
             if (_borderArm != null) _borderArm.localRotation = Quaternion.Euler(Mathf.MoveTowardsAngle(_borderArm.localEulerAngles.x, _borderOpen ? -82f : 0f, dt * 120f), 0f, 0f);
 
+            // Animated harbor tugboat cruising softly outside shipping lane
+            if (_tugBoat != null)
+            {
+                float bx = -112f + Mathf.Sin(t * 0.24f) * 32f;
+                float dir = Mathf.Cos(t * 0.24f) >= 0f ? 90f : -90f;
+                _tugBoat.localPosition = new Vector3(bx, -0.32f + Mathf.Sin(t * 1.4f) * 0.14f, 152f);
+                _tugBoat.localRotation = Quaternion.Euler(0f, dir, Mathf.Sin(t * 1.1f) * 1.2f);
+            }
+
+            // Moving yard forklifts shuttling gently off-road (Packing & Seaport aprons)
+            for (int i = 0; i < _forklifts.Count; i++)
+            {
+                var fl = _forklifts[i];
+                if (fl.Tf == null) continue;
+                float s = Mathf.Sin(t * fl.Speed + fl.Phase);
+                float ds = Mathf.Cos(t * fl.Speed + fl.Phase);
+                fl.Tf.localPosition = fl.Origin + fl.Axis * (s * fl.Amplitude);
+                Vector3 fwd = (ds >= 0f ? fl.Axis : -fl.Axis).normalized;
+                if (fwd.sqrMagnitude > 0.01f) fl.Tf.localRotation = Quaternion.LookRotation(fwd, Vector3.up);
+            }
+
             // Ambient outer loop trucks
             for (int i = 0; i < _ambientTrucks.Count; i++)
             {
@@ -1046,6 +1079,161 @@ namespace Game.PortTrip.Runtime
             armP.SetParent(w, false); armP.localPosition = new Vector3(0.48f, 1.48f, 0f);
             Box(armP, "Arm", new Vector3(0f, -0.32f, 0f), new Vector3(0.20f, 0.68f, 0.20f), vm);
             _workers.Add(new WorkerRig { RightArm = armP, Hub = hub });
+        }
+
+        // ============ RICH PORT SCENERY & LIVING CORRIDORS (ZERO ROAD BLOCKERS!) ============
+
+        void BuildRichPortDecor(Transform root)
+        {
+            var decor = new GameObject("RichPortDecor").transform;
+            decor.SetParent(root, false);
+
+            var white = MakeStd(new Color(0.95f, 0.96f, 0.98f), 0.25f);
+            var blue = MakeStd(new Color(0.145f, 0.388f, 0.922f), 0.35f);
+            var orange = MakeStd(new Color(0.918f, 0.345f, 0.047f), 0.35f);
+            var teal = MakeStd(new Color(0.06f, 0.55f, 0.47f), 0.32f);
+            var yellow = MakeStd(new Color(0.95f, 0.76f, 0.12f), 0.35f);
+            var slate = MakeStd(new Color(0.32f, 0.38f, 0.46f), 0.28f);
+            var crateWood = MakeStd(new Color(0.76f, 0.56f, 0.32f), 0.18f);
+            var trunk = MakeStd(new Color(0.44f, 0.30f, 0.18f), 0.15f);
+            var leaf = MakeStd(new Color(0.16f, 0.54f, 0.28f), 0.18f);
+            var glowLamp = MakeEmissive(new Color(1.0f, 0.94f, 0.72f), 0.8f);
+
+            var cBlue = MakeStd(Color.white, 0.28f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.15f, 0.40f, 0.82f)));
+            var cOrange = MakeStd(Color.white, 0.28f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.90f, 0.38f, 0.14f)));
+            var cWhite = MakeStd(Color.white, 0.32f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.92f, 0.95f, 0.98f)));
+            var cTeal = MakeStd(Color.white, 0.28f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.08f, 0.58f, 0.48f)));
+
+            // 1. HQ Courtyard: modern annex, banner poles, parked service vans & palms
+            Box(decor, "HQ_AnnexWing", new Vector3(28f, 3.2f, -124f), new Vector3(16f, 6.4f, 10f), white);
+            Box(decor, "HQ_AnnexBand", new Vector3(28f, 6.6f, -124f), new Vector3(16.6f, 0.7f, 10.6f), blue);
+            for (int i = 0; i < 3; i++)
+            {
+                float fx = -16f + i * 3.8f;
+                Cyl(decor, $"HQ_Pole_{i}", new Vector3(fx, 4.5f, -112f), new Vector3(0.22f, 4.5f, 0.22f), slate);
+                Box(decor, $"HQ_Flag_{i}", new Vector3(fx + 1.1f, 8.2f, -112f), new Vector3(2.0f, 1.1f, 0.12f), i == 1 ? orange : blue);
+            }
+            BuildMiniTruck(decor, new Vector3(22f, 0f, -112f), Quaternion.Euler(0f, 90f, 0f), new Color(0.15f, 0.42f, 0.88f));
+            BuildMiniTruck(decor, new Vector3(-26f, 0f, -114f), Quaternion.Euler(0f, 90f, 0f), new Color(0.95f, 0.96f, 0.98f));
+
+            // 2. Cold-Chain & Trade Bank Yard: stacked white reefers & rooftop chillers (off-road!)
+            for (int ix = 0; ix < 2; ix++)
+            for (int ih = 0; ih < 2; ih++)
+                Box(decor, $"Bank_Reefer_{ix}_{ih}", new Vector3(-130f + ix * 8.2f, 1.35f + ih * 2.7f, -72f), new Vector3(7.2f, 2.5f, 2.8f), (ix + ih) % 2 == 0 ? cWhite : cTeal);
+            BuildMiniTruck(decor, new Vector3(-126f, 0f, -84f), Quaternion.Euler(0f, 0f, 0f), new Color(0.36f, 0.26f, 0.72f));
+            BuildWorker(decor, new Vector3(-118f, 0f, -78f), Quaternion.Euler(0f, 90f, 0f), new Color(0.28f, 0.80f, 0.92f), R7HubId.Bank);
+
+            // 3. Agro-Zone A & B: orchard crate stacks, greenhouse sheds & tractor trailers
+            for (int i = 0; i < 4; i++)
+                Box(decor, $"AgroA_Crate_{i}", new Vector3(-196f + i * 2.8f, 0.9f, -64f), new Vector3(2.2f, 1.8f, 2.2f), crateWood);
+            Box(decor, "AgroA_Shed", new Vector3(-194f, 2.4f, -48f), new Vector3(14f, 4.8f, 8f), white);
+            Box(decor, "AgroA_ShedRoof", new Vector3(-194f, 5.1f, -48f), new Vector3(15f, 0.7f, 9f), yellow);
+            BuildDurianTree(decor, new Vector3(-206f, 0f, -42f), 1.15f);
+            BuildDurianTree(decor, new Vector3(-206f, 0f, -58f), 1.0f);
+
+            // Agro-Zone B premium greenhouses
+            for (int i = 0; i < 2; i++)
+            {
+                Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -48f - i * 16f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f));
+                Box(decor, $"AgroB_GHRoof_{i}", new Vector3(198f, 4.6f, -48f - i * 16f), new Vector3(16.8f, 0.6f, 9.6f), orange);
+            }
+            for (int i = 0; i < 3; i++)
+                Box(decor, $"AgroB_Crate_{i}", new Vector3(190f + i * 2.8f, 0.9f, -72f), new Vector3(2.2f, 1.8f, 2.2f), orange);
+
+            // 4. Packing & QC Center: moving forklifts + pallet stacks + safety cones
+            for (int ix = 0; ix < 3; ix++)
+                Box(decor, $"Pack_Pallet_{ix}", new Vector3(26f + ix * 3.6f, 1.1f, -14f), new Vector3(2.8f, 2.2f, 2.6f), ix == 1 ? cWhite : crateWood);
+            BuildForklift(decor, new Vector3(22f, 0f, -20f), Vector3.right, 6.5f, 0.75f, 0f, yellow, slate);
+            BuildWorker(decor, new Vector3(18f, 0f, -12f), Quaternion.Euler(0f, 180f, 0f), new Color(0.96f, 0.74f, 0.14f), R7HubId.Packing);
+
+            // 5. Customs & C/O Clearance Hall: inspection lane containers + waiting patrol van
+            for (int ih = 0; ih < 2; ih++)
+                Box(decor, $"Cust_Stack_{ih}", new Vector3(-30f, 1.35f + ih * 2.65f, 70f), new Vector3(7.2f, 2.45f, 2.8f), ih == 0 ? cBlue : cOrange);
+            BuildMiniTruck(decor, new Vector3(-24f, 0f, 48f), Quaternion.Euler(0f, 0f, 0f), new Color(0.24f, 0.30f, 0.40f));
+
+            // 6. Seaport A extra bustling stacks + moving forklift + animated tugboat!
+            for (int ix = 0; ix < 3; ix++)
+            for (int ih = 0; ih < 2; ih++)
+                Box(decor, $"PortA_EastStack_{ix}_{ih}", new Vector3(-130f + ix * 8.0f, 1.3f + ih * 2.55f, 92f), new Vector3(7.0f, 2.4f, 2.8f), (ix + ih) % 2 == 0 ? cBlue : cOrange);
+            BuildForklift(decor, new Vector3(-156f, 0f, 94f), Vector3.forward, 8f, 0.65f, 1.8f, orange, slate);
+
+            var tug = new GameObject("HarborTugBoat").transform;
+            tug.SetParent(decor, false);
+            Box(tug, "Hull", Vector3.zero, new Vector3(11f, 1.8f, 4.4f), orange);
+            Box(tug, "Deck", new Vector3(-1f, 1.5f, 0f), new Vector3(4.5f, 1.8f, 3.0f), white);
+            Box(tug, "Stack", new Vector3(-2f, 3.0f, 0f), new Vector3(1.2f, 1.4f, 1.2f), blue);
+            _tugBoat = tug;
+
+            // 7. Land Port B waiting cargo queue + border storage shed
+            Box(decor, "BorderB_Warehouse", new Vector3(152f, 3.0f, 92f), new Vector3(18f, 6.0f, 11f), white);
+            Box(decor, "BorderB_WhRoof", new Vector3(152f, 6.3f, 92f), new Vector3(19f, 0.8f, 12f), teal);
+            BuildMiniTruck(decor, new Vector3(170f, 0f, 96f), Quaternion.Euler(0f, 90f, 0f), new Color(0.84f, 0.24f, 0.20f));
+            BuildMiniTruck(decor, new Vector3(156f, 0f, 102f), Quaternion.Euler(0f, 90f, 0f), new Color(0.14f, 0.44f, 0.78f));
+
+            // 8. Roadside Streetlights & Lush Greenery Belts filling sparse open quadrants
+            float[] southLampsX = { -160f, -110f, -60f, -20f, 20f, 60f, 110f, 160f };
+            foreach (float lx in southLampsX)
+                BuildStreetLamp(decor, new Vector3(lx, 0f, -109f), slate, glowLamp);
+            float[] northLampsX = { -140f, -90f, -40f, 40f, 90f, 140f };
+            foreach (float lx in northLampsX)
+                BuildStreetLamp(decor, new Vector3(lx, 0f, 124f), slate, glowLamp);
+
+            // Lush groves safely outside all 14m road corridors
+            Vector3[] groves =
+            {
+                new Vector3(-68f, 0f, -52f), new Vector3(-56f, 0f, -44f), new Vector3(-76f, 0f, -38f),
+                new Vector3(68f, 0f, -52f),  new Vector3(82f, 0f, -40f),  new Vector3(58f, 0f, -36f),
+                new Vector3(-64f, 0f, 74f),  new Vector3(-86f, 0f, 82f),  new Vector3(-110f, 0f, 70f),
+                new Vector3(72f, 0f, 76f),   new Vector3(96f, 0f, 84f),   new Vector3(114f, 0f, 72f),
+                new Vector3(-54f, 0f, -124f),new Vector3(58f, 0f, -124f), new Vector3(106f, 0f, -122f),
+            };
+            for (int i = 0; i < groves.Length; i++)
+            {
+                if (i % 3 == 0) BuildPalmTree(decor, groves[i], trunk, leaf);
+                else BuildDurianTree(decor, groves[i], i % 2 == 0 ? 1.05f : 0.88f);
+            }
+
+            // 9. Crisp flat road direction chevrons painted right on asphalt near major junctions
+            var paint = MakeStd(new Color(0.96f, 0.96f, 0.92f), 0.1f);
+            BuildRoadArrow(decor, new Vector3(-28f, 0.06f, -100f), Quaternion.Euler(0f, -90f, 0f), paint);
+            BuildRoadArrow(decor, new Vector3(0f, 0.06f, -72f), Quaternion.Euler(0f, 0f, 0f), paint);
+            BuildRoadArrow(decor, new Vector3(0f, 0.06f, 20f), Quaternion.Euler(0f, 0f, 0f), paint);
+            BuildRoadArrow(decor, new Vector3(0f, 0.06f, 88f), Quaternion.Euler(0f, 0f, 0f), paint);
+            BuildRoadArrow(decor, new Vector3(-42f, 0.06f, 115f), Quaternion.Euler(0f, -90f, 0f), paint);
+            BuildRoadArrow(decor, new Vector3(42f, 0.06f, 115f), Quaternion.Euler(0f, 90f, 0f), paint);
+        }
+
+        void BuildForklift(Transform root, Vector3 origin, Vector3 axis, float amp, float speed, float phase, Material bodyMat, Material darkMat)
+        {
+            var fl = new GameObject("Forklift").transform;
+            fl.SetParent(root, false);
+            fl.localPosition = origin;
+            Box(fl, "Body", new Vector3(0f, 0.85f, -0.2f), new Vector3(1.5f, 1.1f, 2.2f), bodyMat);
+            Box(fl, "Cage", new Vector3(0f, 1.85f, -0.35f), new Vector3(1.35f, 1.1f, 1.35f), darkMat);
+            Box(fl, "Mast", new Vector3(0f, 1.7f, 1.0f), new Vector3(1.1f, 2.6f, 0.22f), darkMat);
+            Box(fl, "Forks", new Vector3(0f, 0.45f, 1.65f), new Vector3(1.0f, 0.14f, 1.2f), darkMat);
+            _forklifts.Add(new ForkliftRig { Tf = fl, Origin = origin, Axis = axis, Amplitude = amp, Speed = speed, Phase = phase });
+        }
+
+        void BuildStreetLamp(Transform root, Vector3 pos, Material poleMat, Material bulbMat)
+        {
+            var g = new GameObject("StreetLamp").transform;
+            g.SetParent(root, false);
+            g.localPosition = pos;
+            Cyl(g, "Pole", new Vector3(0f, 3.8f, 0f), new Vector3(0.24f, 3.8f, 0.24f), poleMat);
+            Box(g, "Arm", new Vector3(0f, 7.6f, 0.7f), new Vector3(0.22f, 0.22f, 1.6f), poleMat);
+            Box(g, "Bulb", new Vector3(0f, 7.35f, 1.3f), new Vector3(0.6f, 0.24f, 0.6f), bulbMat);
+        }
+
+        void BuildRoadArrow(Transform root, Vector3 pos, Quaternion rot, Material mat)
+        {
+            var g = new GameObject("LaneArrow").transform;
+            g.SetParent(root, false);
+            g.localPosition = pos;
+            g.localRotation = rot;
+            Box(g, "Shaft", new Vector3(0f, 0f, -0.8f), new Vector3(0.75f, 0.02f, 2.8f), mat);
+            Box(g, "HeadL", new Vector3(-0.65f, 0f, 1.0f), new Vector3(0.55f, 0.02f, 1.8f), mat, false, Quaternion.Euler(0f, 38f, 0f));
+            Box(g, "HeadR", new Vector3(0.65f, 0f, 1.0f), new Vector3(0.55f, 0.02f, 1.8f), mat, false, Quaternion.Euler(0f, -38f, 0f));
         }
 
         void PopulateFarmBlock(Transform root, Vector3 center, int cols, int rows)

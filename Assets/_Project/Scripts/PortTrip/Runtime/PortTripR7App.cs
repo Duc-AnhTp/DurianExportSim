@@ -224,6 +224,7 @@ namespace Game.PortTrip.Runtime
             CamCtrl.Truck = Truck;
             CamCtrl.MinX = -290f; CamCtrl.MaxX = 290f;
             CamCtrl.MinZ = -205f; CamCtrl.MaxZ = 195f;
+            CamCtrl.ChaseHeadingMode = true; // Heading-up chase camera following truck nose!
             CamCtrl.OrbitMode = true;
 
             _currentSeed = _rng.Next(1000, 999999);
@@ -414,46 +415,48 @@ namespace Game.PortTrip.Runtime
             _hudOverlay.transform.SetParent(root, false);
             PortTripUiTheme.Stretch(_hudOverlay);
 
-            var top = PortTripUiTheme.Card(_hudOverlay.transform, "HudTop", PortTripUiTheme.CreamPaper, PortTripUiTheme.BorderWarm, 2f);
-            PortTripUiTheme.Rect(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -82), new Vector2(-260, -10));
+            var top = PortTripUiTheme.Card(_hudOverlay.transform, "HudTop", new Color(1f, 1f, 1f, 0.94f), PortTripUiTheme.Hex("#2563EB"), 2f);
+            PortTripUiTheme.Rect(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -74), new Vector2(-264, -10));
 
-            _hudGps = PortTripUiTheme.Label(top.transform, _font, "", 16f, FontStyles.Bold, PortTripUiTheme.HighlightA, TextAlignmentOptions.MidlineLeft, false);
-            _hudGps.enableAutoSizing = true; _hudGps.fontSizeMin = 12f; _hudGps.fontSizeMax = 16.5f;
-            PortTripUiTheme.Rect(_hudGps.gameObject, new Vector2(0, 0.50f), new Vector2(0.32f, 1), new Vector2(12, 0), new Vector2(-4, -2));
-            _hudHub = PortTripUiTheme.Label(top.transform, _font, "", 13f, FontStyles.Bold, PortTripUiTheme.Emerald, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudHub.gameObject, new Vector2(0, 0), new Vector2(0.32f, 0.50f), new Vector2(12, 2), new Vector2(-4, 0));
+            _hudGps = PortTripUiTheme.Label(top.transform, _font, "", 18f, FontStyles.Bold, PortTripUiTheme.Hex("#1E3A8A"), TextAlignmentOptions.MidlineLeft, false);
+            _hudGps.enableAutoSizing = true; _hudGps.fontSizeMin = 13f; _hudGps.fontSizeMax = 18.5f;
+            PortTripUiTheme.Rect(_hudGps.gameObject, new Vector2(0, 0.46f), new Vector2(0.36f, 1), new Vector2(14, 0), new Vector2(-4, -2));
+            _hudHub = PortTripUiTheme.Label(top.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Hex("#0F766E"), TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_hudHub.gameObject, new Vector2(0, 0), new Vector2(0.36f, 0.48f), new Vector2(14, 2), new Vector2(-4, 0));
 
             _hudCash = PortTripUiTheme.Label(top.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudCash.gameObject, new Vector2(0.32f, 0.50f), new Vector2(0.50f, 1), new Vector2(2, 0), new Vector2(-2, -2));
-            _hudQual = PortTripUiTheme.Label(top.transform, _font, "", 13f, FontStyles.Bold, PortTripUiTheme.Teal, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudQual.gameObject, new Vector2(0.32f, 0), new Vector2(0.50f, 0.50f), new Vector2(2, 2), new Vector2(-2, 0));
+            PortTripUiTheme.Rect(_hudCash.gameObject, new Vector2(0.36f, 0.48f), new Vector2(0.53f, 1), new Vector2(4, 0), new Vector2(-2, -2));
+            _hudQual = PortTripUiTheme.Label(top.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.Teal, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_hudQual.gameObject, new Vector2(0.36f, 0), new Vector2(0.53f, 0.48f), new Vector2(4, 2), new Vector2(-2, 0));
 
-            _hudTimer = PortTripUiTheme.Label(top.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudTimer.gameObject, new Vector2(0.50f, 0.50f), new Vector2(0.66f, 1), new Vector2(2, 0), new Vector2(-2, -2));
-            _hudSpeed = PortTripUiTheme.Label(top.transform, _font, "", 13f, FontStyles.Normal, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
-            PortTripUiTheme.Rect(_hudSpeed.gameObject, new Vector2(0.50f, 0), new Vector2(0.66f, 0.50f), new Vector2(2, 2), new Vector2(-2, 0));
+            _hudTimer = PortTripUiTheme.Label(top.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Hex("#C2410C"), TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_hudTimer.gameObject, new Vector2(0.53f, 0.48f), new Vector2(0.68f, 1), new Vector2(2, 0), new Vector2(-2, -2));
+            _hudSpeed = PortTripUiTheme.Label(top.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
+            PortTripUiTheme.Rect(_hudSpeed.gameObject, new Vector2(0.53f, 0), new Vector2(0.68f, 0.48f), new Vector2(2, 2), new Vector2(-2, 0));
 
             var acts = new GameObject("HudActs", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             acts.transform.SetParent(top.transform, false);
-            PortTripUiTheme.Rect(acts, new Vector2(0.66f, 0.14f), new Vector2(1, 0.86f), new Vector2(0, 0), new Vector2(-8, 0));
+            PortTripUiTheme.Rect(acts, new Vector2(0.68f, 0.14f), new Vector2(1, 0.86f), new Vector2(0, 0), new Vector2(-8, 0));
             var hl = acts.GetComponent<HorizontalLayoutGroup>(); hl.spacing = 4; hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = true;
-            _btnHudMap = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnMap", "", PortTripUiTheme.Teal, Color.white, 12f, ToggleMap);
+            _btnHudMap = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnMap", "", PortTripUiTheme.Hex("#2563EB"), Color.white, 12f, ToggleMap);
             _btnHudUnstuck = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnUnstuck", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Ink, 12f, () => Truck.UnstuckToNearestRoad());
             _btnHudTouch = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnTouch", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 12f, () => { _touchVisible = !_touchVisible; _touchGroup.SetActive(_touchVisible); });
             _btnHudPause = PortTripUiTheme.MakeButton(acts.transform, _font, "BtnPause", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 12f, () => SetPaused(true));
 
             // Emergency Overdraft Warning Badge
             _hudOdObj = PortTripUiTheme.Card(_hudOverlay.transform, "OverdraftBadge", PortTripUiTheme.CrimsonBg, PortTripUiTheme.Crimson, 2f);
-            PortTripUiTheme.Rect(_hudOdObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -120), new Vector2(290, -88));
+            PortTripUiTheme.Rect(_hudOdObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -112), new Vector2(290, -80));
             _hudOdBadge = PortTripUiTheme.Label(_hudOdObj.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Crimson, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Stretch(_hudOdBadge.gameObject, 4f);
             _hudOdObj.SetActive(false);
 
-            // Corner Minimap (clean gap beneath GlobalBar)
-            var miniCard = PortTripUiTheme.Card(_hudOverlay.transform, "MinimapCorner", PortTripUiTheme.CreamPaper, PortTripUiTheme.BorderWarm, 2f);
-            PortTripUiTheme.Rect(miniCard, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-248, -226), new Vector2(-12, -64));
+            // Corner Minimap (Heading-Up synchronized with truck nose + RectMask2D clip!)
+            var miniCard = PortTripUiTheme.Card(_hudOverlay.transform, "MinimapCorner", PortTripUiTheme.CreamPaper, PortTripUiTheme.Hex("#2563EB"), 2.2f);
+            PortTripUiTheme.Rect(miniCard, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-248, -228), new Vector2(-12, -62));
+            var miniMask = new GameObject("MinimapMask", typeof(RectTransform), typeof(RectMask2D));
+            miniMask.transform.SetParent(miniCard.transform, false); PortTripUiTheme.Stretch(miniMask, 4f);
             var miniGo = new GameObject("MinimapCanvas", typeof(RectTransform), typeof(CanvasRenderer), typeof(PortTripR7Minimap));
-            miniGo.transform.SetParent(miniCard.transform, false); PortTripUiTheme.Stretch(miniGo, 4f);
+            miniGo.transform.SetParent(miniMask.transform, false); PortTripUiTheme.Stretch(miniGo, 0f);
             _miniCompact = miniGo.GetComponent<PortTripR7Minimap>();
             miniCard.AddComponent<Button>().onClick.AddListener(ToggleMap);
 
@@ -1746,7 +1749,7 @@ namespace Game.PortTrip.Runtime
             {
                 if (SignedContract != null) SlaElapsedSeconds += Time.deltaTime;
                 _gpsTimer -= Time.deltaTime;
-                if (_gpsTimer <= 0f) { _gpsTimer = 0.14f; UpdateGpsNow(); }
+                if (_gpsTimer <= 0f) { _gpsTimer = 0.08f; UpdateGpsNow(); }
                 if (_hudTimer != null)
                     _hudTimer.text = SignedContract != null ? $"{SlaElapsedSeconds:0.0}s / {SlaDeadlineSeconds:0}s" : PortTripR7Loc.T("hud_sla_wait");
                 if (_hudSpeed != null) _hudSpeed.text = $"{Truck.CurrentSpeed * 3.6f:0} km/h";

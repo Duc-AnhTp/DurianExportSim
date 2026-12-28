@@ -1,0 +1,57 @@
+# Cloudflare Workers Static Assets response headers for PortTrip Cloud ERP (r7)
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+
+/game/index.html
+  Cache-Control: no-cache, max-age=0, must-revalidate
+  Content-Type: text/html; charset=utf-8
+
+/game/Build/*.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=86400
+
+/game/Build/*.wasm.br
+  Content-Type: application/wasm
+  Content-Encoding: br
+  Cache-Control: public, max-age=86400
+
+/game/Build/*.wasm.gz
+  Content-Type: application/wasm
+  Content-Encoding: gzip
+  Cache-Control: public, max-age=86400
+
+/game/Build/*.js
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: public, max-age=86400
+
+/game/Build/*.js.br
+  Content-Type: application/javascript; charset=utf-8
+  Content-Encoding: br
+  Cache-Control: public, max-age=86400
+
+/game/Build/*.data
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=86400
+
+/game/Build/*.data.br
+  Content-Type: application/octet-stream
+  Content-Encoding: br
+  Cache-Control: public, max-age=86400
+
+/assets/models/*.obj
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=86400
+
+/assets/models/*.mtl
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=86400
+
+/downloads/parts/*
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=86400
+
+/index.html
+  Cache-Control: no-cache, max-age=0, must-revalidate
