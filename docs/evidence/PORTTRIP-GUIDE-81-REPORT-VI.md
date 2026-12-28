@@ -63,8 +63,8 @@
 
 ## 6. Giới hạn còn lại
 
-- Chưa deploy API/D1 production mới (phạm vi task cấm chỉnh sửa production); coordinator phụ trách kiểm thử TS Worker và SQL riêng.
-- `cloud/worker/node_modules` không có sẵn trong workspace local.
+- Bản chính v7 vẫn giữ hạn cũ. Đã xác minh kết nối D1 chính ở chế độ chỉ đọc.
+- Đã kiểm tra kiểu TypeScript, chạy 8/8 bài thử tính toán và đối chiếu giao dịch với D1 cục bộ. Xem [báo cáo kiểm tra hạn giao và dữ liệu](PORTTRIP-DELIVERY-DB-84-VI.md).
 - Chưa kiểm thử trên thiết bị cảm ứng thật hoặc macOS.
 - Cột đèn phía nam trạm `Bank` nằm sát góc bệ tím (chỉ là chi tiết thị giác nhỏ, không ảnh hưởng va chạm).
 - 4 unit test r5 legacy sẵn có và chuỗi `erp_assist_note` legacy ngoài phạm vi Mục 81 không bị chỉnh sửa.
