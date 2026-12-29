@@ -248,7 +248,7 @@ namespace Game.EditorTools.PortTrip
             try
             {
                 CreateOrUpdateScene();
-                string outDir = "Builds/PortTrip/AutoDrive_QA/MuaVangAutoDriveQA";
+                string outDir = "Builds/PortTrip/AutoDrive_QA";
                 string origDef = PlayerSettings.GetScriptingDefineSymbolsForGroup(BuildTargetGroup.Standalone);
                 try
                 {

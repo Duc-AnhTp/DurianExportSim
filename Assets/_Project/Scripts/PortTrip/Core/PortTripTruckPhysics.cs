@@ -13,13 +13,13 @@ namespace Game.PortTrip.Core
         public float MaxReverseSpeed = 6.5f;        // ~23.4 km/h controlled backing
         public float Acceleration = 11.5f;          // m/s^2 brisk launch, tapers smoothly with speed (Q3)
         public float ReverseAcceleration = 5.5f;    // m/s^2 gentle reverse pull
-        public float BrakeDecel = 13.5f;            // m/s^2 firm progressive brake
+        public float BrakeDecel = 12.0f;            // m/s^2 firm progressive brake (smooth stop, minimal dive)
         public float CoastDecel = 2.4f;             // m/s^2 rolling resistance
         public float AeroDragCoeff = 0.004f;        // quadratic drag coefficient
         public float ThrottlePowerTaper = 0.65f;    // torque drop-off approaching 90 km/h (Q3)
         public float WheelbaseMeters = 3.2f;        // tractor front-to-rear axle distance
-        public float WheelRadiusMeters = 0.45f;     // tire radius for spin kinematics
-        public float MaxSteerDegLowSpeed = 35.0f;   // responsive low-speed turning lock (Q4)
+        public float WheelRadiusMeters = TruckRigGeometry.WheelRadius;     // tire radius for spin kinematics
+        public float MaxSteerDegLowSpeed = 42.0f;   // responsive low-speed turning lock (Q4)
         public float MaxSteerDegHighSpeed = 10.5f;  // base highway steer limit at 90 km/h (Q4)
         public float MaxLatAccelG = 0.90f;          // v8 tire lateral grip cap (~8.83 m/s^2, prevents 3G arcade turns!)
         public float SteerInputRateDeg = 145.0f;    // deg/s wheel turn speed (immediate response)
@@ -41,8 +41,9 @@ namespace Game.PortTrip.Core
         public float TrailerWidthMeters = 2.44f;        // ISO 20ft container width
         public float TractorLengthMeters = 5.20f;       // tractor visual/collision body length
         public float TractorWidthMeters = 2.35f;        // tractor visual/collision body width
-        public float ArticulationWarnDeg = 42.0f;       // amber jackknife warning threshold (Q7)
-        public float ArticulationCritDeg = 58.0f;       // red jackknife alert threshold (Q7)
+        public float ArticulationWarnDeg = 35.0f;       // proactive articulation recovery threshold
+        public float ArticulationCritDeg = 45.0f;       // red warning before operational stop
+        public float OperationalArticulationDeg = 48.0f; // soft operational ceiling; 72 remains mechanical fail-safe
         public float MaxArticulationDeg = 72.0f;        // mechanical kingpin stop limit
         public float ReverseSteerAssistFactor = 0.82f;  // mild steering softening while backing (Q7)
         public float ReverseAssistDeadzoneDeg = 3.0f;   // straighten assist activates beyond this angle
@@ -94,6 +95,39 @@ namespace Game.PortTrip.Core
         public int WarningLevel;
     }
 
+    // Local, full-size mesh envelopes in metres. Axle-mounted parts do not follow cab tilt.
+    public readonly struct RigBox
+    {
+        public readonly float X, Y, Z, Width, Height, Length;
+        public RigBox(float x, float y, float z, float width, float height, float length)
+        {
+            X = x; Y = y; Z = z; Width = width; Height = height; Length = length;
+        }
+    }
+
+    public static class TruckRigGeometry
+    {
+        public const float WheelRadius = 0.45f, TireHalfWidth = 0.24f, HalfTrack = 1.12f;
+        public const float FrontAxleZ = 1.62f, RearAxleZ = -1.58f;
+        public static readonly RigBox Chassis = new RigBox(0f, 0.60f, -0.02f, 1.18f, 0.28f, 5.04f);
+        public static RigBox Fender(int side) => new RigBox(side * HalfTrack, 0.96f, RearAxleZ, 0.50f, 0.06f, 1.18f);
+
+        // Deep rails terminate aft of the tractor's sweep. A shallow bolster carries the kingpin.
+        const float FrameStepZ = 0.70f;
+        public static RigBox Frame(TruckPhysicsParams p)
+        {
+            float rear = -p.TrailerLengthMeters * 0.5f - 0.02f;
+            return new RigBox(0f, 0.96f, (rear + FrameStepZ) / 2f, 1.54f, 0.18f, FrameStepZ - rear);
+        }
+        public static RigBox Bolster(TruckPhysicsParams p)
+        {
+            float front = p.TrailerLengthMeters * 0.5f;
+            return new RigBox(0f, 1.035f, (front + FrameStepZ) / 2f, 1.54f, 0.03f, front - FrameStepZ);
+        }
+        public static RigBox Floor(TruckPhysicsParams p) =>
+            new RigBox(0f, 1.12f, 0f, p.TrailerWidthMeters, 0.14f, p.TrailerLengthMeters);
+    }
+
     public static class PortTripTruckPhysics
     {
         public static float ComputeMaxSteerDeg(float absSpeed, TruckPhysicsParams p, float longDecelRatio = 0f)
@@ -103,11 +137,11 @@ namespace Game.PortTrip.Core
             float t = (float)Math.Pow(u, 0.78);
             float baseDeg = p.MaxSteerDegLowSpeed + (p.MaxSteerDegHighSpeed - p.MaxSteerDegLowSpeed) * t;
 
-            // v8 physical lateral tire grip cap + combined friction circle during braking-in-turn
+            // Physical lateral tire grip cap + softened friction circle during braking-in-turn (keeps steering responsive)
             if (absSpeed > 0.5f && p.WheelbaseMeters > 0.05f && p.MaxLatAccelG > 0.1f)
             {
                 float rLong = Clamp01(longDecelRatio);
-                float frictionScale = (float)Math.Sqrt(Math.Max(0.32f, 1f - 0.68f * rLong * rLong));
+                float frictionScale = (float)Math.Sqrt(Math.Max(0.60f, 1f - 0.40f * rLong * rLong));
                 float aLatMax = p.MaxLatAccelG * 9.81f * frictionScale;
                 float tanMax = (aLatMax * p.WheelbaseMeters) / (absSpeed * absSpeed);
                 float gripDeg = (float)(Math.Atan(tanMax) * 180.0 / Math.PI);
@@ -154,7 +188,8 @@ namespace Game.PortTrip.Core
             float steerInput,
             bool brakePressed,
             float dt,
-            TruckPhysicsParams p)
+            TruckPhysicsParams p,
+            bool isAutoDrive = false)
         {
             if (dt <= 0f)
             {
@@ -178,6 +213,13 @@ namespace Game.PortTrip.Core
 
             float throttle = Clamp(throttleInput, -1f, 1f);
             float steer = Clamp(steerInput, -1f, 1f);
+            // Steering-proportional speed governance preserves full highway speed on straight roads
+            // and smoothly lowers the propulsion target while the driver holds a sustained turn.
+            float steerMagnitude = Math.Abs(steer);
+            float steerBlendRaw = Clamp01((steerMagnitude - 0.45f) / 0.45f);
+            float steerBlend = steerBlendRaw * steerBlendRaw * (3f - 2f * steerBlendRaw);
+            float forwardCornerLimit = Lerp(p.MaxForwardSpeed, Math.Min(p.MaxForwardSpeed, 9.2f), steerBlend);
+            float reverseCornerLimit = Lerp(p.MaxReverseSpeed, Math.Min(p.MaxReverseSpeed, 4.0f), steerBlend);
             float prevSpeed = s.ForwardSpeed;
 
             if (s.ShiftGateTimer > 0f)
@@ -215,7 +257,9 @@ namespace Game.PortTrip.Core
                     float ratio = Clamp01(Math.Max(0f, s.ForwardSpeed) / Math.Max(0.1f, p.MaxForwardSpeed));
                     float driveAccel = p.Acceleration * (1f - p.ThrottlePowerTaper * (float)Math.Pow(ratio, 1.25));
                     float netAccel = Math.Max(0.5f, driveAccel - p.AeroDragCoeff * s.ForwardSpeed * s.ForwardSpeed);
-                    float target = p.MaxForwardSpeed * throttle;
+                    // AutoDrive already encodes desired speed in throttle. Cap that speed once.
+                    float target = isAutoDrive ? Math.Min(p.MaxForwardSpeed * throttle, forwardCornerLimit)
+                                               : forwardCornerLimit * throttle;
                     if (s.ForwardSpeed < target)
                         s.ForwardSpeed = MoveTowards(s.ForwardSpeed, target, netAccel * dt);
                     else
@@ -242,7 +286,8 @@ namespace Game.PortTrip.Core
                 else if (s.ShiftGateTimer <= 0f)
                 {
                     s.GearDirection = -1;
-                    float target = p.MaxReverseSpeed * throttle; // negative
+                    float target = isAutoDrive ? Math.Max(p.MaxReverseSpeed * throttle, -reverseCornerLimit)
+                                               : reverseCornerLimit * throttle;
                     float netAccel = p.ReverseAcceleration;
                     if (s.ForwardSpeed > target)
                         s.ForwardSpeed = MoveTowards(s.ForwardSpeed, target, netAccel * dt);
@@ -279,7 +324,8 @@ namespace Game.PortTrip.Core
                 maxSteer *= p.ReverseSteerAssistFactor;
                 if (Math.Abs(steer) < 0.05f && Math.Abs(s.ArticulationAngleDeg) > p.ReverseAssistDeadzoneDeg)
                 {
-                    float assistNorm = Clamp(-s.ArticulationAngleDeg / 38f, -0.35f, 0.35f);
+                    // Steer toward articulation sign (+steer when psi>0 in reverse swings tractor nose left to straighten!)
+                    float assistNorm = Clamp(s.ArticulationAngleDeg / 20f, -0.85f, 0.85f);
                     effectiveSteerInput = assistNorm;
                 }
             }
@@ -287,7 +333,9 @@ namespace Game.PortTrip.Core
             float targetSteer = effectiveSteerInput * maxSteer;
             if (Math.Abs(effectiveSteerInput) > 0.01f)
             {
-                s.SteerAngleDeg = MoveTowards(s.SteerAngleDeg, targetSteer, p.SteerInputRateDeg * dt);
+                // Scale steering slew rate gently at high speed so small highway lock feels smooth, not twitchy
+                float steerRate = Math.Min(p.SteerInputRateDeg, Math.Max(22.0f, maxSteer * 6.5f));
+                s.SteerAngleDeg = MoveTowards(s.SteerAngleDeg, targetSteer, steerRate * dt);
             }
             else
             {
@@ -333,15 +381,16 @@ namespace Game.PortTrip.Core
                 float newPsiDeg = prevPsiDeg + (yawDeltaRad - trailerYawDeltaRad) * (float)(180.0 / Math.PI);
                 newPsiDeg = NormalizeAngleDeg(newPsiDeg);
 
-                // Mechanical kingpin hard-stop clamp prevents impossible cab-through-trailer folding
-                if (newPsiDeg > p.MaxArticulationDeg)
+                // Operational soft stop protects reverse/bay maneuvers; mechanical stop remains the hard fail-safe.
+                float articulationLimit = Math.Min(p.MaxArticulationDeg, p.OperationalArticulationDeg);
+                if (newPsiDeg > articulationLimit)
                 {
-                    newPsiDeg = p.MaxArticulationDeg;
+                    newPsiDeg = articulationLimit;
                     trailerYawDeltaRad = yawDeltaRad - (newPsiDeg - prevPsiDeg) * (float)(Math.PI / 180.0);
                 }
-                else if (newPsiDeg < -p.MaxArticulationDeg)
+                else if (newPsiDeg < -articulationLimit)
                 {
-                    newPsiDeg = -p.MaxArticulationDeg;
+                    newPsiDeg = -articulationLimit;
                     trailerYawDeltaRad = yawDeltaRad - (newPsiDeg - prevPsiDeg) * (float)(Math.PI / 180.0);
                 }
 
@@ -366,14 +415,18 @@ namespace Game.PortTrip.Core
             float circumference = Math.Max(0.1f, (float)(2.0 * Math.PI * p.WheelRadiusMeters));
             s.WheelSpinDeg += (s.ForwardSpeed * dt / circumference) * 360f;
 
-            // Cosmetic chassis pitch (squat under accel, dive under brake) & lateral roll
+            // Subtle cosmetic chassis pitch (squat under accel, mild dive under brake; settles to 0 when stopped) & outward lateral roll
             float rawAccel = (s.ForwardSpeed - prevSpeed) / dt;
             s.LastAccelMps2 = Lerp(s.LastAccelMps2, rawAccel, Clamp01(dt * 8f));
-            float targetPitch = Clamp(-s.LastAccelMps2 * 0.22f, -3.2f, 3.6f);
+            float targetPitch = Math.Abs(s.ForwardSpeed) <= 0.1f
+                ? 0f
+                : Clamp(-s.LastAccelMps2 * 0.065f, -0.85f, 1.0f);
             float latAccel = s.ForwardSpeed * yawRateRad;
-            float targetRoll = Clamp(-latAccel * 0.14f, -3.0f, 3.0f);
-            s.VisualPitchDeg = Lerp(s.VisualPitchDeg, targetPitch, Clamp01(dt * 9f));
-            s.VisualRollDeg = Lerp(s.VisualRollDeg, targetRoll, Clamp01(dt * 9f));
+            // Unity LH coords: +Z Euler tilts top toward -X (left), so positive latAccel (right turn) leans gently outward left
+            float targetRoll = Clamp(latAccel * 0.065f, -1.2f, 1.2f);
+            float pitchBlend = Math.Abs(s.ForwardSpeed) <= 0.1f ? Clamp01(dt * 10f) : Clamp01(dt * 7f);
+            s.VisualPitchDeg = Lerp(s.VisualPitchDeg, targetPitch, pitchBlend);
+            s.VisualRollDeg = Lerp(s.VisualRollDeg, targetRoll, Clamp01(dt * 7f));
 
             return new TruckStepOutput
             {
@@ -429,6 +482,15 @@ namespace Game.PortTrip.Core
                 ArticulationDeg = articulationDeg,
                 WarningLevel = warn
             };
+        }
+
+        public const float HubStopSpeed = 1.25f;
+
+        public static bool CanOpenHub(R7HubId inside, R7HubId target, R7HubId dismissed,
+                                      bool reopening, float speed, bool trailerInside)
+        {
+            return inside != R7HubId.None && inside == target && (dismissed == inside) == reopening
+                && Math.Abs(speed) <= HubStopSpeed && trailerInside;
         }
 
         /// <summary>

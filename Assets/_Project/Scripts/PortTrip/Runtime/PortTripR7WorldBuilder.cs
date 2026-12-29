@@ -432,6 +432,9 @@ namespace Game.PortTrip.Runtime
                         Box(root, $"DashV", new Vector3(cx, 0.048f, z), new Vector3(0.26f, 0.02f, 3.8f), dash);
                 }
             }
+
+            // Broad paved apron on the open customs approach for slow articulated U-turns.
+            Box(root, "AutoDriveUTurnApron", new Vector3(0f, 0.045f, 80f), new Vector3(30f, 0.04f, 30f), roadMat);
         }
 
         void BuildHQ(Transform root, TMP_FontAsset uiFont)
@@ -546,16 +549,16 @@ namespace Game.PortTrip.Runtime
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.AgroB);
             Box(root, "AgroB_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.90f, 0.48f, 0.14f), 0.26f));
             // Orchard Gateway Arch framing entrance to Agro-Zone B (widened for 20ft articulated rig)
-            Box(root, "AgroB_GateN", new Vector3(181.5f, 4.0f, -24.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
-            Box(root, "AgroB_GateS", new Vector3(181.5f, 4.0f, -45.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
-            Box(root, "AgroB_GateTop", new Vector3(181.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 22.6f), orange);
+            Box(root, "AgroB_GateN", new Vector3(181.5f, 4.0f, -10.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
+            Box(root, "AgroB_GateS", new Vector3(181.5f, 4.0f, -31.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
+            Box(root, "AgroB_GateTop", new Vector3(181.5f, 8.2f, -21f), new Vector3(1.6f, 1.4f, 22.6f), orange);
 
             Box(root, "AgroB_Terrace", new Vector3(212f, 1.4f, -35f), new Vector3(44f, 2.8f, 70f), MakeStd(new Color(0.32f, 0.52f, 0.30f)));
             Box(root, "AgroB_Barn", new Vector3(199f, 3.8f, -35f), new Vector3(10f, 7.6f, 16f), wall, true);
             Box(root, "AgroB_Roof", new Vector3(199f, 8.0f, -35f), new Vector3(11.6f, 1.0f, 17.6f), roof);
             Box(root, "AgroB_Awning", new Vector3(192.5f, 4.2f, -35f), new Vector3(4.5f, 0.4f, 12f), orange);
             for (int i = 0; i < 4; i++)
-                Box(root, $"AgroB_Crate_{i}", new Vector3(192f, 0.7f, -41f + i * 2.5f), new Vector3(1.8f, 1.4f, 1.8f), crate, true);
+                Box(root, $"AgroB_Crate_{i}", new Vector3(207f, 0.7f, -41f + i * 2.5f), new Vector3(1.8f, 1.4f, 1.8f), crate, true);
 
             for (int r = 0; r < 2; r++)
             for (int c = 0; c < 5; c++)
@@ -575,14 +578,14 @@ namespace Game.PortTrip.Runtime
             Box(root, "Pack_Hall", new Vector3(-32f, 4.2f, -30.0f), new Vector3(24f, 8.4f, 9.2f), white, true);
             Box(root, "Pack_Roof", new Vector3(-32f, 8.8f, -30.0f), new Vector3(25.6f, 1.1f, 10.6f), teal);
             // 4-corner open intersection canopy widened outside 14m lanes + 20ft rig swing!
-            Box(root, "Pack_ColSW", new Vector3(-11.2f, 4.4f, -21.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_ColSE", new Vector3(11.2f, 4.4f, -21.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_ColNW", new Vector3(-11.2f, 4.4f, 1.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_ColNE", new Vector3(11.2f, 4.4f, 1.2f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
-            Box(root, "Pack_BeamS", new Vector3(0f, 8.8f, -21.2f), new Vector3(23.6f, 1.2f, 1.5f), teal);
-            Box(root, "Pack_BeamN", new Vector3(0f, 8.8f, 1.2f), new Vector3(23.6f, 1.2f, 1.5f), teal);
-            Box(root, "Pack_BeamW", new Vector3(-11.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 23.6f), teal);
-            Box(root, "Pack_BeamE", new Vector3(11.2f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 23.6f), teal);
+            Box(root, "Pack_ColSW", new Vector3(-15.0f, 4.4f, -26.0f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColSE", new Vector3(15.0f, 4.4f, -26.0f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColNW", new Vector3(-15.0f, 4.4f, 6.0f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_ColNE", new Vector3(15.0f, 4.4f, 6.0f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
+            Box(root, "Pack_BeamS", new Vector3(0f, 8.8f, -26.0f), new Vector3(31.6f, 1.2f, 1.5f), teal);
+            Box(root, "Pack_BeamN", new Vector3(0f, 8.8f, 6.0f), new Vector3(31.6f, 1.2f, 1.5f), teal);
+            Box(root, "Pack_BeamW", new Vector3(-15.0f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 33.6f), teal);
+            Box(root, "Pack_BeamE", new Vector3(15.0f, 8.8f, -10f), new Vector3(1.5f, 1.2f, 33.6f), teal);
 
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Packing);
             Box(root, "Pack_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.14f, 0.78f, 0.70f), 0.26f));
@@ -615,14 +618,14 @@ namespace Game.PortTrip.Runtime
             Box(root, "Cust_Trim", new Vector3(24f, 9.1f, 80.5f), new Vector3(20f, 0.4f, 14f), gold);
 
             // 4-corner open intersection customs canopy outside all 14m road lanes + wide 20ft rig swing!
-            Box(root, "Cust_ColSW", new Vector3(-11.2f, 4.4f, 43.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_ColSE", new Vector3(11.2f, 4.4f, 43.8f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_ColNW", new Vector3(-11.2f, 4.4f, 66.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_ColNE", new Vector3(11.2f, 4.4f, 66.2f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
-            Box(root, "Cust_BeamS", new Vector3(0f, 8.8f, 43.8f), new Vector3(23.8f, 1.3f, 1.8f), slate);
-            Box(root, "Cust_BeamN", new Vector3(0f, 8.8f, 66.2f), new Vector3(23.8f, 1.3f, 1.8f), slate);
-            Box(root, "Cust_BeamW", new Vector3(-11.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 23.8f), slate);
-            Box(root, "Cust_BeamE", new Vector3(11.2f, 8.8f, 55f), new Vector3(1.8f, 1.3f, 23.8f), slate);
+            Box(root, "Cust_ColSW", new Vector3(-20.0f, 4.4f, 35f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColSE", new Vector3(20.0f, 4.4f, 35f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColNW", new Vector3(-20.0f, 4.4f, 78f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_ColNE", new Vector3(20.0f, 4.4f, 78f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
+            Box(root, "Cust_BeamS", new Vector3(0f, 8.8f, 35f), new Vector3(42.6f, 1.3f, 1.8f), slate);
+            Box(root, "Cust_BeamN", new Vector3(0f, 8.8f, 78f), new Vector3(42.6f, 1.3f, 1.8f), slate);
+            Box(root, "Cust_BeamW", new Vector3(-20.0f, 8.8f, 56.5f), new Vector3(1.8f, 1.3f, 44.6f), slate);
+            Box(root, "Cust_BeamE", new Vector3(20.0f, 8.8f, 56.5f), new Vector3(1.8f, 1.3f, 44.6f), slate);
             Box(root, "Cust_ArchBand", new Vector3(0f, 9.7f, 43.8f), new Vector3(24.4f, 0.45f, 2.2f), gold);
 
             // Red/Green inspection signal lamps on Customs office face
@@ -672,11 +675,11 @@ namespace Game.PortTrip.Runtime
             // Distinct maritime harbor lighthouse / control tower landmark for Seaport A
             var lhBlue = MakeStd(new Color(0.10f, 0.44f, 0.72f), 0.35f);
             var lhWhite = MakeStd(new Color(0.96f, 0.97f, 0.98f), 0.25f);
-            Box(root, "PortA_ControlBase", new Vector3(-164f, 5.5f, 127f), new Vector3(5.4f, 11f, 5.4f), lhWhite, true);
-            Box(root, "PortA_ControlStripe", new Vector3(-164f, 9.2f, 127f), new Vector3(5.8f, 2.0f, 5.8f), lhBlue);
-            Box(root, "PortA_ControlDeck", new Vector3(-164f, 13.0f, 127f), new Vector3(7.4f, 3.2f, 7.4f), glass);
-            Box(root, "PortA_ControlCap", new Vector3(-164f, 15.2f, 127f), new Vector3(8.0f, 1.2f, 8.0f), lhBlue);
-            Sphere(root, "PortA_BeaconLight", new Vector3(-164f, 16.8f, 127f), Vector3.one * 1.4f, MakeEmissive(new Color(0.24f, 0.92f, 1.0f), 1.4f));
+            Box(root, "PortA_ControlBase", new Vector3(-154f, 5.5f, 137f), new Vector3(5.4f, 11f, 5.4f), lhWhite, true);
+            Box(root, "PortA_ControlStripe", new Vector3(-154f, 9.2f, 137f), new Vector3(5.8f, 2.0f, 5.8f), lhBlue);
+            Box(root, "PortA_ControlDeck", new Vector3(-154f, 13.0f, 137f), new Vector3(7.4f, 3.2f, 7.4f), glass);
+            Box(root, "PortA_ControlCap", new Vector3(-154f, 15.2f, 137f), new Vector3(8.0f, 1.2f, 8.0f), lhBlue);
+            Sphere(root, "PortA_BeaconLight", new Vector3(-154f, 16.8f, 137f), Vector3.one * 1.4f, MakeEmissive(new Color(0.24f, 0.92f, 1.0f), 1.4f));
 
             CreateSupportedSign(root, "hub_s_port_a", new Vector3(-185f, 12.2f, 115f), new Vector3(-185f, 8.6f, 115f), uiFont, Color.white, 7.6f, new Color(0.08f, 0.46f, 0.30f));
 
@@ -1240,8 +1243,8 @@ namespace Game.PortTrip.Runtime
             // Agro-Zone B premium greenhouses (shifted south, clear of bay driveway)
             for (int i = 0; i < 2; i++)
             {
-                Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -58f - i * 15f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f), true);
-                Box(decor, $"AgroB_GHRoof_{i}", new Vector3(198f, 4.6f, -58f - i * 15f), new Vector3(16.8f, 0.6f, 9.6f), orange);
+                Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -66f - i * 15f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f), true);
+                Box(decor, $"AgroB_GHRoof_{i}", new Vector3(198f, 4.6f, -66f - i * 15f), new Vector3(16.8f, 0.6f, 9.6f), orange);
             }
             for (int i = 0; i < 3; i++)
                 Box(decor, $"AgroB_Crate_{i}", new Vector3(190f + i * 2.8f, 0.9f, -72f), new Vector3(2.2f, 1.8f, 2.2f), orange, true);
@@ -1596,17 +1599,53 @@ namespace Game.PortTrip.Runtime
         public R7HubId Hub;
         public System.Action<R7HubId> OnTruckEntered;
         public System.Action<R7HubId> OnTruckExited;
+        readonly HashSet<Collider> _inside = new HashSet<Collider>();
+
+        static bool IsRigCollider(Collider other)
+        {
+            return other != null && other.enabled && other.gameObject.activeInHierarchy && (other.GetComponentInParent<PortTripTruckController>() != null || other.GetComponentInParent<PortTripTrailerMarker>() != null);
+        }
+
+        void OnEnable() { ReconcileOverlaps(); }
+        void FixedUpdate() { if (_inside.Count > 0) ReconcileOverlaps(); }
+
+        public void ResetOverlaps()
+        {
+            bool wasOccupied = _inside.Count > 0;
+            _inside.Clear();
+            if (wasOccupied) OnTruckExited?.Invoke(Hub);
+        }
+
+        public void ReconcileOverlaps()
+        {
+            var trigger = GetComponent<Collider>();
+            if (trigger == null || !trigger.enabled || !gameObject.activeInHierarchy) { ResetOverlaps(); return; }
+            Bounds bounds = trigger.bounds;
+            Collider[] hits = Physics.OverlapBox(bounds.center, bounds.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Collide);
+            var next = new HashSet<Collider>();
+            foreach (var hit in hits)
+                if (hit != trigger && IsRigCollider(hit) && bounds.Intersects(hit.bounds)) next.Add(hit);
+            bool wasEmpty = _inside.Count == 0;
+            bool nowEmpty = next.Count == 0;
+            _inside.Clear();
+            foreach (var hit in next) _inside.Add(hit);
+            if (wasEmpty && !nowEmpty) OnTruckEntered?.Invoke(Hub);
+            else if (!wasEmpty && nowEmpty) OnTruckExited?.Invoke(Hub);
+        }
 
         void OnTriggerEnter(Collider other)
         {
-            if (other.GetComponentInParent<PortTripTruckController>() != null || other.GetComponentInParent<PortTripTrailerMarker>() != null)
-                OnTruckEntered?.Invoke(Hub);
+            if (!IsRigCollider(other)) return;
+            bool wasEmpty = _inside.Count == 0;
+            _inside.Add(other);
+            if (wasEmpty) OnTruckEntered?.Invoke(Hub);
         }
 
         void OnTriggerExit(Collider other)
         {
-            if (other.GetComponentInParent<PortTripTruckController>() != null || other.GetComponentInParent<PortTripTrailerMarker>() != null)
-                OnTruckExited?.Invoke(Hub);
+            if (!IsRigCollider(other)) return;
+            _inside.Remove(other);
+            if (_inside.Count == 0) OnTruckExited?.Invoke(Hub);
         }
     }
 }

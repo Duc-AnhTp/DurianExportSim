@@ -469,7 +469,7 @@ namespace Game.PortTrip.Runtime
                     if (i == j || _vehicles[j].Tf == null) continue;
                     Vector3 delta = _vehicles[j].Tf.localPosition - pos;
                     float fwdDist = Vector3.Dot(delta, dir);
-                    if (fwdDist > 0.5f && fwdDist < 10.5f)
+                    if (fwdDist > 0.5f && fwdDist < 16f)
                     {
                         float lat = Mathf.Abs(delta.x * dir.z - delta.z * dir.x);
                         if (lat < 3.0f) { stopForVehicle = true; break; }

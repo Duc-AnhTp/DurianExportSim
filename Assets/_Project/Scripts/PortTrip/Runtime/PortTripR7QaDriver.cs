@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Text.RegularExpressions;
 using Game.PortTrip.Core;
 using TMPro;
@@ -25,6 +26,9 @@ namespace Game.PortTrip.Runtime
         string _outDir;
         readonly List<string> _logs = new List<string>();
         int _pass, _fail;
+        Timer _heartbeatTimer;
+        System.Diagnostics.Stopwatch _heartbeatClock;
+        long _lastMainThreadTicks;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void IsolateQaBeforeBoot()
@@ -62,6 +66,9 @@ namespace Game.PortTrip.Runtime
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i] == "-qa-out") _outDir = args[i + 1];
             Directory.CreateDirectory(_outDir);
+            _heartbeatClock = System.Diagnostics.Stopwatch.StartNew();
+            System.Threading.Interlocked.Exchange(ref _lastMainThreadTicks, System.Diagnostics.Stopwatch.GetTimestamp());
+            _heartbeatTimer = new Timer(WriteHeartbeat, null, 0, 1000);
 
             PortTripR7CloudService.OfflineOnlyOverride = true;
             PortTripR7CloudService.CustomQueuePathOverride = Path.Combine(_outDir, "r7_qa_cloud_queue.json");
@@ -77,6 +84,15 @@ namespace Game.PortTrip.Runtime
             Assert(app != null, "AppFound");
             if (app == null) { Finish(); yield break; }
             Assert(app.Cloud == null || app.Cloud.IsOfflineOnly, "Cloud.QaIsolatedOffline");
+            bool rigAudit = Array.IndexOf(args, "-qa-rig-audit") >= 0;
+            bool circleAudit = Array.IndexOf(args, "-qa-circle-audit") >= 0;
+            if (circleAudit) { yield return RunCircleAudit(app); Finish(); yield break; }
+            if (rigAudit)
+            {
+                yield return RunRigAudit(app);
+                Finish();
+                yield break;
+            }
 
             RunEconomyAndErpTests();
             RunHarborTownPhysicsAndSignalTests(app);
@@ -466,6 +482,7 @@ namespace Game.PortTrip.Runtime
             double d1Sla = app.SlaElapsedSeconds;
             _logs.Add($"METRIC: Drive1_SeaportA_x1 signToErpSLA={d1Sla:F1}s setupLeak={d1SlaAtSign:F2}s limit={app.SlaDeadlineSeconds:F0}s rushLimit={R7Constants.BaseSlaSeconds * R7Constants.HolidayRushSlaMultiplier:F0}s");
             Assert(app.SlaDeadlineSeconds == 150 && app.LastErp != null && !app.LastErp.DrivingLate && app.LastErp.SlaPenalty == 0, "Drive1.StandardOnTime");
+            Assert(d1Sla < R7Constants.BaseSlaSeconds * R7Constants.HolidayRushSlaMultiplier, "Drive1.WithinRushDeadline");
             if (app.IsDeliverBannerOpen)
             {
                 yield return WaitFrames(8);
@@ -495,7 +512,32 @@ namespace Game.PortTrip.Runtime
             yield return WaitFrames(3);
             app.World.Town.Signals.Reset();
             double d2SlaAtSign = app.SlaElapsedSeconds;
+            bool testedEntry = false;
+            void TryEarlyEntry(R7HubId hub)
+            {
+                if (hub != R7HubId.Bank || testedEntry) return;
+                testedEntry = true;
+                app.TryReopenHubModal();
+                Assert(app.Truck.CurrentSpeed > PortTripTruckPhysics.HubStopSpeed && !app.IsBankOpen &&
+                       app.AutoDrive.Enabled, "Reopen.RejectMovingEntry");
+            }
+            app.World.OnHubEntered += TryEarlyEntry;
             yield return DriveWithRealAutoDrive(app, () => app.IsBankOpen, 2, "AD_D2_ToBank_x2");
+            app.World.OnHubEntered -= TryEarlyEntry;
+            Assert(testedEntry, "Reopen.BankTriggerObserved");
+            app.DismissActiveModal();
+            app.ToggleAutoDrive();
+            app.SetAutoDriveTimeScale(2);
+            app.Truck.OverrideThrottle = 0.6f;
+            app.Truck.OverrideSteer = -0.4f;
+            app.Truck.OverrideBrake = true;
+            Assert(!app.IsBankOpen && app.AutoDrive.Enabled && app.Truck.UseExternalOverride &&
+                   app.Truck.ExternalOverrideIsAutoDrive && Time.timeScale == 2f, "Reopen.DismissedAndRearmed");
+            app.TryReopenHubModal();
+            Assert(app.IsBankOpen && !app.AutoDrive.Enabled && app.CurrentTimeScale == 1 &&
+                   Time.timeScale == 0f && !app.Truck.UseExternalOverride && !app.Truck.ExternalOverrideIsAutoDrive &&
+                   app.Truck.OverrideThrottle == 0f && app.Truck.OverrideSteer == 0f && !app.Truck.OverrideBrake,
+                   "Reopen.ParkedShutdownAndFreeze");
             // Item 81: verify Buyer B route progress highlights Border B and dims Port A!
             app.OpenGuide(GuideTab.Overview, firstRun: false);
             app.SetLanguage(LangCode.EN);
@@ -506,6 +548,7 @@ namespace Game.PortTrip.Runtime
             GameObject.Find("BtnBankDone")?.GetComponent<Button>()?.onClick.Invoke();
             yield return WaitFrames(3);
             if (app.IsNextStopOpen) app.ConfirmContinueNextLeg();
+            Assert(Time.timeScale == 1f && app.CurrentTimeScale == 1, "Reopen.ResumeX1");
             yield return DriveWithRealAutoDrive(app, () => app.IsAgroOpen, 2, "AD_D2_ToAgroA_x2", simulatedStutterMs: 80, toggleMidScale: true);
             yield return CaptureIf(app.IsAgroOpen, "18_r7_agro_shortfall_zh_1280x720.png");
             GameObject.Find("BtnAgroBuy")?.GetComponent<Button>()?.onClick.Invoke();
@@ -743,11 +786,383 @@ namespace Game.PortTrip.Runtime
 
         static Vector3 WorldSpawnPosSafe(PortTripR7App app) => app.World.TruckSpawnPos;
 
+        IEnumerator RunCircleAudit(PortTripR7App app)
+        {
+            var truck = app.Truck; var camera = Camera.main;
+            Assert(truck != null && camera != null, "CircleAudit.SceneReady");
+            if (truck == null || camera == null) yield break;
+            var cameraFollow = camera.GetComponent<PortTripCameraController>(); if (cameraFollow != null) cameraFollow.enabled = false;
+            var canvases = FindObjectsOfType<Canvas>(true); foreach (var canvas in canvases) canvas.enabled = false;
+            app.enabled = false; app.AutoDrive.SetEnabled(false, markTripAssisted: false);
+            Time.timeScale = 1f; truck.IsPaused = false; truck.UseExternalOverride = true; truck.ExternalOverrideIsAutoDrive = false;
+            truck.BoundsMinX = -1000f; truck.BoundsMaxX = 1000f; truck.BoundsMinZ = -1000f; truck.BoundsMaxZ = 1000f;
+            // Isolated paved pad centered 250m from the town, with 70m radius clearance.
+            var pad = GameObject.CreatePrimitive(PrimitiveType.Cube); pad.name = "QaCircleAuditTemporaryPavedPad";
+            var asphalt = pad.GetComponent<Renderer>().material;
+            asphalt.color = new Color(0.28f, 0.30f, 0.33f);
+            if (asphalt.HasProperty("_Glossiness")) asphalt.SetFloat("_Glossiness", 0f);
+            pad.transform.position = new Vector3(250f, -0.25f, 250f); pad.transform.localScale = new Vector3(160f, 0.5f, 160f);
+            truck.Teleport(new Vector3(250f, 0f, 250f), Quaternion.identity); truck.OverrideThrottle = 0f; truck.OverrideSteer = 0f; truck.OverrideBrake = true;
+            yield return WaitFrames(5);
+            var speedSteady = new float[4]; var yawTotals = new float[4]; var diameters = new float[4]; var hits = new int[4];
+            var pathObject = new GameObject("QaCircleAuditPath"); var pathLine = pathObject.AddComponent<LineRenderer>(); pathLine.material = new Material(Shader.Find("Sprites/Default")); pathLine.startColor = pathLine.endColor = new Color(1f, 0.72f, 0.05f, 1f); pathLine.startWidth = pathLine.endWidth = 0.32f; pathLine.useWorldSpace = true; pathLine.positionCount = 0;
+            var names = new[] { "wd", "wa", "as_reverse", "ds_reverse" };
+            IEnumerator Drive(int idx, float throttle, float steer, float seconds, string shot, bool topShot = false)
+            {
+                truck.Teleport(new Vector3(250f, 0f, 250f), Quaternion.identity); pathLine.positionCount = 0;
+                truck.OverrideThrottle = 0f; truck.OverrideSteer = 0f; truck.OverrideBrake = true; yield return WaitFrames(2);
+                truck.OverrideBrake = false; truck.OverrideThrottle = throttle; truck.OverrideSteer = steer;
+                var pathPoints = new List<Vector3>();
+                float elapsed = 0f, yaw = 0f, distance = 0f, steadyYaw = 0f, steadyDist = 0f, maxPsi = 0f, maxPitch = 0f, minRoll = 999f, maxRoll = -999f, maxKingpin = 0f, maxSpeed = 0f, minY = 999f, maxY = -999f;
+                int localHits = 0; Action<string> onHit = _ => localHits++; truck.OnPhysicalCollision += onHit;
+                while (elapsed < seconds)
+                {
+                    float dt = Time.unscaledDeltaTime; yield return new WaitForEndOfFrame();
+                    if (pathPoints.Count == 0 || Vector3.Distance(pathPoints[pathPoints.Count - 1], truck.transform.position) > 0.6f) { pathPoints.Add(truck.transform.position + Vector3.up * 0.08f); pathLine.positionCount = pathPoints.Count; pathLine.SetPositions(pathPoints.ToArray()); }
+                    float dyaw = truck.PhysicsState.LastYawRateRad * dt * Mathf.Rad2Deg; yaw += dyaw; distance += Mathf.Abs(truck.ForwardSpeed) * dt;
+                    if (elapsed >= seconds - 3f) { steadyYaw += Mathf.Abs(dyaw); steadyDist += Mathf.Abs(truck.ForwardSpeed) * dt; }
+                    maxPsi = Mathf.Max(maxPsi, Mathf.Abs(truck.ArticulationAngleDeg)); maxPitch = Mathf.Max(maxPitch, Mathf.Abs(truck.PhysicsState.VisualPitchDeg));
+                    minRoll = Mathf.Min(minRoll, truck.PhysicsState.VisualRollDeg); maxRoll = Mathf.Max(maxRoll, truck.PhysicsState.VisualRollDeg);
+                    maxKingpin = Mathf.Max(maxKingpin, MeasureRenderedKingpinError(truck)); maxSpeed = Mathf.Max(maxSpeed, Mathf.Abs(truck.ForwardSpeed));
+                    minY = Mathf.Min(minY, truck.transform.position.y, truck.TrailerTransform.position.y); maxY = Mathf.Max(maxY, truck.transform.position.y, truck.TrailerTransform.position.y);
+                    elapsed += Mathf.Max(0.001f, dt);
+                }
+                truck.OnPhysicalCollision -= onHit; truck.OverrideThrottle = 0f; truck.OverrideSteer = 0f; truck.OverrideBrake = true;
+                float diameter = steadyYaw > 0.01f ? 2f * steadyDist / (steadyYaw * Mathf.Deg2Rad) : 999f;
+                speedSteady[idx] = Mathf.Abs(truck.ForwardSpeed); yawTotals[idx] = yaw; diameters[idx] = diameter; hits[idx] = localHits;
+                _logs.Add($"CIRCLE_METRIC: {names[idx]} finalSpeed={Mathf.Abs(truck.ForwardSpeed):F3} peakSpeed={maxSpeed:F3} steerMax={Mathf.Abs(truck.CurrentSteerDeg):F3} yaw={yaw:F2} diameter={diameter:F3} psiMax={maxPsi:F3} pitchMax={maxPitch:F3} roll={minRoll:F3}..{maxRoll:F3} kingpinMax={maxKingpin:F5} door={truck.RearDoorOpenAngleDeg:F3} y={minY:F3}..{maxY:F3} hits={localHits}");
+                var focus = (truck.transform.position + truck.TrailerTransform.position) * 0.5f + Vector3.up * 1.5f;
+                camera.fieldOfView = 34f;
+                camera.transform.position = focus + truck.transform.rotation * new Vector3(-Mathf.Sign(truck.ArticulationAngleDeg) * 12f, 6f, -8f);
+                camera.transform.LookAt(focus);
+                yield return Capture("shots/" + shot);
+                if (topShot)
+                {
+                    var bounds = new Bounds(truck.transform.position, Vector3.zero);
+                    foreach (var point in pathPoints) bounds.Encapsulate(point);
+                    bounds.Encapsulate(new Bounds(truck.TrailerTransform.position, Vector3.one * 7f));
+                    bounds.Encapsulate(new Bounds(truck.transform.position, Vector3.one * 6f));
+                    camera.orthographic = true;
+                    camera.orthographicSize = Mathf.Max(bounds.extents.z, bounds.extents.x / camera.aspect) + 1.5f;
+                    camera.transform.position = bounds.center + Vector3.up * 35f;
+                    camera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                    yield return Capture("shots/circle_02_wd_top.png");
+                    camera.orthographic = false;
+                }
+                Assert(Mathf.Abs(yaw) >= 360f, "CircleAudit.Yaw." + names[idx]); Assert(diameter <= 26f, "CircleAudit.Diameter." + names[idx]);
+                Assert(maxPsi <= 48.05f && maxPitch < 2f && maxKingpin < 0.001f && truck.RearDoorOpenAngleDeg == 0f, "CircleAudit.Stability." + names[idx]); Assert(localHits == 0, "CircleAudit.ZeroHits." + names[idx]);
+                if (idx >= 2) Assert(maxSpeed <= 4.5f, "CircleAudit.ReverseSpeed." + names[idx]);
+            }
+            yield return Drive(0, 1f, 1f, 12f, "circle_01_wd_34.png", true);
+            yield return Drive(1, 1f, -1f, 12f, "circle_03_wa_34.png");
+            yield return Drive(2, -1f, -1f, 10f, "circle_04_as_reverse.png");
+            yield return Drive(3, -1f, 1f, 10f, "circle_05_ds_reverse.png");
+            Assert(Mathf.Abs(speedSteady[0]-speedSteady[1]) <= 0.15f && Mathf.Abs(yawTotals[0]+yawTotals[1]) <= 5f && Mathf.Abs(diameters[0]-diameters[1]) <= 0.5f, "CircleAudit.ForwardMirrorSymmetry");
+            Assert(Mathf.Abs(speedSteady[2]-speedSteady[3]) <= 0.15f && Mathf.Abs(yawTotals[2]+yawTotals[3]) <= 5f && Mathf.Abs(diameters[2]-diameters[3]) <= 0.5f, "CircleAudit.ReverseMirrorSymmetry");
+            truck.Teleport(new Vector3(250f,0f,250f), Quaternion.identity);
+            IEnumerator Transition(float throttle, float steer, float duration) { truck.OverrideBrake = false; truck.OverrideThrottle = throttle; truck.OverrideSteer = steer; float t=0f; while(t<duration){yield return new WaitForEndOfFrame();t+=Time.unscaledDeltaTime;} }
+            yield return Transition(1f,1f,4f); yield return Transition(-1f,-1f,4f); yield return Transition(1f,-1f,4f);
+            Assert(Mathf.Abs(truck.ArticulationAngleDeg) <= 48.05f && truck.ForwardSpeed > 0.1f, "CircleAudit.TransitionNoLockup");
+            Destroy(asphalt); Destroy(pathObject); Destroy(pad); truck.OverrideThrottle=0f; truck.OverrideSteer=0f; truck.OverrideBrake=true; truck.UseExternalOverride=false;
+            _logs.Add("CIRCLE_AUDIT: completed=true pad=160m radiusClearance=80m shots=5");
+        }
+
+        IEnumerator RunRigAudit(PortTripR7App app)
+        {
+            string shotsDir = Path.Combine(_outDir, "shots");
+            Directory.CreateDirectory(shotsDir);
+            var truck = app.Truck;
+            var camera = Camera.main;
+            var cameraFollow = camera != null ? camera.GetComponent<PortTripCameraController>() : null;
+            bool cameraFollowWasEnabled = cameraFollow != null && cameraFollow.enabled;
+            if (cameraFollow != null) cameraFollow.enabled = false;
+            Debug.developerConsoleVisible = false;
+            Assert(truck != null && camera != null, "RigAudit.SceneReady");
+            if (truck == null || camera == null) yield break;
+
+            var canvases = FindObjectsOfType<Canvas>(true);
+            var canvasStates = new bool[canvases.Length];
+            for (int i = 0; i < canvases.Length; i++) { canvasStates[i] = canvases[i].enabled; canvases[i].enabled = false; }
+            truck.OverrideThrottle = 0f; truck.OverrideSteer = 0f; truck.OverrideBrake = true;
+            yield return WaitFrames(3);
+
+            var cabCol = truck.GetComponent<BoxCollider>();
+            var trailerCol = truck.TrailerTransform != null ? truck.TrailerTransform.GetComponent<BoxCollider>() : null;
+            Assert(cabCol != null && trailerCol != null, "RigAudit.CabTrailerCollidersPresent");
+            if (cabCol != null && trailerCol != null)
+            {
+                Bounds cab = cabCol.bounds, trailer = trailerCol.bounds;
+                float groundError = Mathf.Max(Mathf.Abs(truck.transform.position.y), Mathf.Abs(truck.TrailerTransform.position.y));
+                Vector3 cabLocalSize = cabCol.size;
+                Vector3 trailerLocalSize = trailerCol.size;
+                Assert(groundError < 0.05f, "RigAudit.WheelCenterlineGroundContact");
+                Assert(cabLocalSize.x > 2f && cabLocalSize.z > 4f && trailerLocalSize.x > 2f && trailerLocalSize.z > 5.5f, "RigAudit.20ftProportions");
+                _logs.Add($"RIG_METRIC: cabLocal={cabLocalSize.x:F2}x{cabLocalSize.z:F2} trailerLocal={trailerLocalSize.x:F2}x{trailerLocalSize.z:F2} groundError={groundError:F3}m");
+            }
+
+            // HUB-01 regression: force an occupied Bank trigger out, then enter it again.
+            var hubTriggers = FindObjectsOfType<PortTripR7Trigger>(true);
+            PortTripR7Trigger bankTrigger = null;
+            foreach (var t in hubTriggers) if (t.Hub == R7HubId.Bank) { bankTrigger = t; break; }
+            int bankEntries = 0;
+            if (bankTrigger != null)
+            {
+                System.Action<R7HubId> entered = h => { if (h == R7HubId.Bank) bankEntries++; };
+                app.World.OnHubEntered += entered;
+                Bounds hb = bankTrigger.GetComponent<Collider>().bounds;
+                truck.Teleport(new Vector3(hb.center.x, app.World.TruckSpawnPos.y, hb.center.z), Quaternion.identity);
+                bankTrigger.ReconcileOverlaps();
+                bool firstEntry = bankEntries == 1;
+                truck.Teleport(app.World.TruckSpawnPos, app.World.TruckSpawnRot);
+                bankTrigger.ResetOverlaps();
+                bankTrigger.ReconcileOverlaps();
+                truck.Teleport(new Vector3(hb.center.x, app.World.TruckSpawnPos.y, hb.center.z), Quaternion.identity);
+                bankTrigger.ReconcileOverlaps();
+                Assert(firstEntry && bankEntries == 2, "RigAudit.HubResetThenReentryFires");
+                app.World.OnHubEntered -= entered;
+                truck.Teleport(app.World.TruckSpawnPos, app.World.TruckSpawnRot);
+            }
+            else Assert(false, "RigAudit.BankTriggerFound");
+
+            void FrameRig(Vector3 offset, string file)
+            {
+                bool cabClose = file.Contains("01_front34");
+                Vector3 target = truck.transform.position + Vector3.up * (cabClose ? 1.75f : 1.35f)
+                    + truck.transform.forward * (cabClose ? 1.55f : -2.0f);
+                camera.transform.position = target + truck.transform.rotation * offset;
+                camera.transform.LookAt(target);
+            }
+            FrameRig(new Vector3(5.2f, 3.2f, 6.2f), "shots/01_front34_cab_rest.png");
+            yield return Capture("shots/01_front34_cab_rest.png");
+            FrameRig(new Vector3(13.2f, 4.5f, -1.0f), "shots/02_side_rig_rest.png");
+            yield return Capture("shots/02_side_rig_rest.png");
+            Assert(truck.RearDoorOpenAngleDeg <= 1f, "RigAudit.DoorsClosedAtRest");
+
+            Time.timeScale = 1f;
+            truck.IsPaused = false;
+            truck.UseExternalOverride = true;
+            int rigCollisionCount = 0;
+            System.Action<string> rigCollision = _ => rigCollisionCount++;
+            truck.OnPhysicalCollision += rigCollision;
+            float maxKingpinError = 0f;
+            float accelWait = 0f;
+            truck.OverrideBrake = false; truck.OverrideThrottle = 1f; truck.OverrideSteer = 0f;
+            while (accelWait < 1.2f)
+            {
+                accelWait += Time.unscaledDeltaTime;
+                yield return new WaitForEndOfFrame();
+                maxKingpinError = Mathf.Max(maxKingpinError, MeasureRenderedKingpinError(truck));
+                Assert(truck.RearDoorOpenAngleDeg <= 1f, "RigAudit.DoorsClosedWhileDriving");
+            }
+            truck.OverrideThrottle = 0f; truck.OverrideBrake = true;
+            float brakeWait = 0f;
+            while (brakeWait < 1.2f) { brakeWait += Time.unscaledDeltaTime; yield return new WaitForEndOfFrame(); maxKingpinError = Mathf.Max(maxKingpinError, MeasureRenderedKingpinError(truck)); }
+            FrameRig(new Vector3(13.2f, 4.5f, -1.0f), "shots/03_side_hard_brake.png");
+            yield return Capture("shots/03_side_hard_brake.png");
+            Assert(Mathf.Abs(truck.PhysicsState.VisualPitchDeg) < 8f, "RigAudit.BrakePitchUnder8Deg");
+            Assert(truck.RearDoorOpenAngleDeg <= 1f, "RigAudit.DoorsClosedDuringBraking");
+
+            truck.OverrideThrottle = 0f; truck.OverrideBrake = true; truck.OverrideSteer = 0f;
+            float slowWait = 0f;
+            while (slowWait < 1.4f) { slowWait += Time.unscaledDeltaTime; yield return null; }
+
+            // Depart before loading finishes and before the seal appears. Check the live mesh state.
+            foreach (var stage in new[] { CargoStage.LoadedDurian, CargoStage.QuarantineSealed })
+            {
+                truck.SetCargoStage(stage, animate: true);
+                yield return new WaitForSecondsRealtime(0.32f);
+                Assert(truck.IsCargoAnimating && truck.RearDoorOpenAngleDeg > 0f, "RigAudit.MidAnimation." + stage);
+                truck.OverrideBrake = false;
+                truck.OverrideThrottle = 1f;
+                yield return new WaitForSecondsRealtime(0.16f);
+                int crates = 0;
+                var visual = truck.TrailerVisualTransform;
+                foreach (Transform item in visual)
+                    if (item.name.StartsWith("ReeferCrate_") && item.gameObject.activeSelf && item.localScale == Vector3.one) crates++;
+                bool sealedCargo = stage == CargoStage.QuarantineSealed;
+                Assert(truck.CurrentSpeed > 0.08f && !truck.IsCargoAnimating && truck.CurrentCargoStage == stage &&
+                       truck.RearDoorOpenAngleDeg == 0f && crates == 8 &&
+                       visual.Find("CargoSealRear").gameObject.activeSelf == sealedCargo &&
+                       visual.Find("CargoSealStraps").gameObject.activeSelf == sealedCargo &&
+                       visual.Find("SealRoofBadge").gameObject.activeSelf == sealedCargo, "RigAudit.EarlyDeparture." + stage);
+                truck.OverrideThrottle = 0f;
+                truck.OverrideBrake = true;
+                yield return new WaitForSecondsRealtime(0.5f);
+            }
+            truck.SetCargoStage(CargoStage.Empty);
+            bool turnShotTaken = false, customsReverseShotTaken = false, bridgeMeasured = false;
+            bool appWasEnabled = app.enabled;
+            var savedHubEnteredForTour = app.World.OnHubEntered;
+            Action<float> savedFixedAutoDriveHook = truck.FixedUpdateAutoDriveHook;
+            app.enabled = false;
+            app.World.OnHubEntered = null;
+            truck.FixedUpdateAutoDriveHook = null;
+            float minBridgeClearance = float.PositiveInfinity;
+            var westWalls = new List<Bounds>();
+            var eastWalls = new List<Bounds>();
+            foreach (var c in FindObjectsOfType<Collider>(true))
+            {
+                if (c.name != "ParE" && c.name != "ParW") continue;
+                Bounds b = c.bounds;
+                if (c.name == "ParW") westWalls.Add(b); else eastWalls.Add(b);
+            }
+            var bridgeWalls = new List<(float minZ, float maxZ, float westInner, float eastInner)>();
+            foreach (var west in westWalls)
+            {
+                Bounds east = default; float nearest = float.PositiveInfinity;
+                foreach (var candidate in eastWalls)
+                {
+                    float d = Mathf.Abs(candidate.center.z - west.center.z) + Mathf.Abs(candidate.center.x + west.center.x);
+                    if (d < nearest) { nearest = d; east = candidate; }
+                }
+                if (nearest < 0.01f) bridgeWalls.Add((Mathf.Max(west.min.z, east.min.z), Mathf.Min(west.max.z, east.max.z), west.max.x, east.min.x));
+            }
+
+            IEnumerator DriveAuditLeg(R7HubId targetHub, bool captureTurnShot, bool captureReverseShot, bool measureBridge)
+            {
+                int legHits = 0; float legMaxPsi = 0f, legMaxDoor = 0f, sim = 0f;
+                bool arrived = false, enteredThisHub = false;
+                Action<R7HubId> hubHandler = h => { if (h == targetHub) enteredThisHub = true; };
+                Action<string> hitHandler = hitName =>
+                {
+                    legHits++;
+                    _logs.Add($"RIG_HIT: hub={targetHub} name={hitName} pos=({truck.transform.position.x:F2},{truck.transform.position.z:F2}) yaw={truck.transform.eulerAngles.y:F1}deg psi={truck.ArticulationAngleDeg:F1}deg");
+                };
+                app.World.OnHubEntered += hubHandler;
+                truck.OnPhysicalCollision += hitHandler;
+                bool planned = app.AutoDrive.PlanRoute(app.World.Graph, truck.transform.position.x, truck.transform.position.z, truck.transform.forward.x, truck.transform.forward.z, targetHub);
+                Assert(planned, "RigAudit.RoutePlanned." + targetHub);
+                app.AutoDrive.SetEnabled(true, markTripAssisted: false);
+                truck.UseExternalOverride = true; truck.ExternalOverrideIsAutoDrive = true; truck.IsPaused = false; Time.timeScale = 1f;
+                while (sim < 45f)
+                {
+                    float fdt = Time.fixedDeltaTime;
+                    Vector3 physPos = truck.PhysicsPosition;
+                    float physYaw = truck.PhysicsRotation.eulerAngles.y;
+                    var trPose = PortTripTruckPhysics.ComputeTrailerPose(physPos.x, physPos.z, physYaw, truck.PhysicsState.ArticulationAngleDeg, truck.PhysicsParams);
+                    var cmd = app.AutoDrive.Evaluate(app.World.Graph, app.World.Town.Signals, physPos.x, physPos.z, physYaw, truck.PhysicsState.ForwardSpeed, trPose.CenterX, trPose.CenterZ, trPose.YawDeg, truck.PhysicsParams, fdt);
+                    truck.OverrideThrottle = cmd.Throttle; truck.OverrideSteer = cmd.Steer; truck.OverrideBrake = cmd.Brake;
+                    sim += Time.unscaledDeltaTime;
+                    yield return new WaitForEndOfFrame();
+                    maxKingpinError = Mathf.Max(maxKingpinError, MeasureRenderedKingpinError(truck));
+                    legMaxPsi = Mathf.Max(legMaxPsi, Mathf.Abs(truck.ArticulationAngleDeg));
+                    legMaxDoor = Mathf.Max(legMaxDoor, truck.RearDoorOpenAngleDeg);
+                    if (measureBridge && cabCol != null && trailerCol != null)
+                    foreach (var bridge in bridgeWalls)
+                    {
+                        if (truck.transform.position.z < bridge.minZ || truck.transform.position.z > bridge.maxZ || float.IsNaN(bridge.westInner) || float.IsNaN(bridge.eastInner)) continue;
+                        bridgeMeasured = true;
+                        Bounds cb = cabCol.bounds, tb = trailerCol.bounds;
+                        minBridgeClearance = Mathf.Min(minBridgeClearance, cb.min.x - bridge.westInner, bridge.eastInner - cb.max.x, tb.min.x - bridge.westInner, bridge.eastInner - tb.max.x);
+                    }
+                    if (captureTurnShot && !turnShotTaken && Mathf.Abs(truck.ArticulationAngleDeg) >= 24f && truck.ForwardSpeed > 2f)
+                    {
+                        turnShotTaken = true; float savedFov = camera.fieldOfView; camera.fieldOfView = 26f;
+                        FrameRig(new Vector3(17.0f, 10.0f, 14.0f), "shots/04_sharp_turn_articulated.png");
+                        yield return Capture("shots/04_sharp_turn_articulated.png"); camera.fieldOfView = savedFov;
+                    }
+                    if (enteredThisHub || app.AutoDrive.Status == AutoDriveStatus.Arrived) { arrived = true; break; }
+                }
+                if (captureReverseShot && targetHub == R7HubId.Customs && !customsReverseShotTaken && (enteredThisHub || arrived))
+                {
+                    truck.ExternalOverrideIsAutoDrive = false;
+                    truck.OverrideThrottle = -0.35f; truck.OverrideSteer = 0f; truck.OverrideBrake = false;
+                    float reverseWait = 0f;
+                    while (reverseWait < 4f && truck.ForwardSpeed >= -0.5f)
+                    {
+                        reverseWait += Time.unscaledDeltaTime;
+                        yield return new WaitForEndOfFrame();
+                        maxKingpinError = Mathf.Max(maxKingpinError, MeasureRenderedKingpinError(truck));
+                        legMaxPsi = Mathf.Max(legMaxPsi, Mathf.Abs(truck.ArticulationAngleDeg));
+                        legMaxDoor = Mathf.Max(legMaxDoor, truck.RearDoorOpenAngleDeg);
+                    }
+                    if (truck.ForwardSpeed < -0.5f)
+                    {
+                        if (targetHub == R7HubId.Customs) customsReverseShotTaken = true;
+                        float savedFov = camera.fieldOfView; camera.fieldOfView = 18f;
+                        FrameRig(new Vector3(14.5f, 9.0f, -16.5f), "shots/05_reverse_bay_exit.png");
+                        yield return Capture("shots/05_reverse_bay_exit.png"); camera.fieldOfView = savedFov;
+                    }
+                    truck.OverrideThrottle = 0f; truck.OverrideBrake = true; truck.ExternalOverrideIsAutoDrive = true;
+                }
+                app.World.OnHubEntered -= hubHandler; truck.OnPhysicalCollision -= hitHandler;
+                _logs.Add($"RIG_HUB_LEG: hub={targetHub} arrived={arrived} hits={legHits} maxPsi={legMaxPsi:F1}deg maxDoor={legMaxDoor:F1}deg sim={sim:F1}s");
+                _logs.Add($"RIG_HUB_STATE: hub={targetHub} pos=({truck.transform.position.x:F1},{truck.transform.position.z:F1}) yaw={truck.transform.eulerAngles.y:F0}deg speed={truck.ForwardSpeed:F2} status={app.AutoDrive.Status} routeNodes={app.AutoDrive.RouteNodeCount}");
+                Assert(arrived, "RigAudit.Arrived." + targetHub); Assert(legHits == 0, "RigAudit.ZeroHits." + targetHub);
+                Assert(legMaxPsi <= 48.01f, "RigAudit.Articulation." + targetHub); Assert(legMaxDoor <= 1f, "RigAudit.Door." + targetHub);
+            }
+
+            truck.Teleport(app.World.TruckSpawnPos, app.World.TruckSpawnRot);
+            yield return DriveAuditLeg(R7HubId.Bank, false, false, false);
+            yield return DriveAuditLeg(R7HubId.AgroA, true, false, false);
+            yield return DriveAuditLeg(R7HubId.AgroB, false, false, false);
+            yield return DriveAuditLeg(R7HubId.Packing, !turnShotTaken, false, false);
+            yield return DriveAuditLeg(R7HubId.Customs, !turnShotTaken, true, true);
+            yield return DriveAuditLeg(R7HubId.SeaportA, !turnShotTaken, false, false);
+            yield return DriveAuditLeg(R7HubId.LandPortB, !turnShotTaken, false, false);
+            Assert(turnShotTaken, "RigAudit.TurnShotCaptured");
+            Assert(customsReverseShotTaken, "RigAudit.CustomsReverseShotCaptured");
+            Assert(bridgeMeasured && minBridgeClearance > 0.30f, "RigAudit.BridgeClearanceOver30cm");
+
+            truck.OverrideThrottle = 0f; truck.OverrideSteer = 0f; truck.OverrideBrake = true;
+            truck.Teleport(new Vector3(0f, app.World.TruckSpawnPos.y, 80f), Quaternion.identity);
+            yield return WaitFrames(3);
+            Vector3 uStart = truck.transform.position; Vector3 startRight = truck.transform.right; float startYaw = truck.transform.eulerAngles.y;
+            float yawDelta = 0f, uMaxPsi = 0f; int uHits = 0; float uWait = 0f;
+            Action<string> uHit = _ => uHits++;
+            truck.OnPhysicalCollision += uHit;
+            app.AutoDrive.SetEnabled(false, markTripAssisted: false);
+            truck.ExternalOverrideIsAutoDrive = false; truck.UseExternalOverride = true; truck.IsPaused = false;
+            truck.OverrideThrottle = 0.25f; truck.OverrideSteer = 1f; truck.OverrideBrake = false;
+            bool uDone = false;
+            while (uWait < 15f)
+            {
+                float previousYaw = truck.transform.eulerAngles.y;
+                uWait += Time.unscaledDeltaTime;
+                yield return new WaitForEndOfFrame();
+                float delta = Mathf.DeltaAngle(previousYaw, truck.transform.eulerAngles.y);
+                yawDelta += Mathf.Abs(delta);
+                uMaxPsi = Mathf.Max(uMaxPsi, Mathf.Abs(truck.ArticulationAngleDeg));
+                maxKingpinError = Mathf.Max(maxKingpinError, MeasureRenderedKingpinError(truck));
+                if (yawDelta >= 180f) { uDone = true; break; }
+            }
+            truck.OnPhysicalCollision -= uHit;
+            float uturnDiameter = Mathf.Abs(Vector3.Dot(truck.transform.position - uStart, startRight));
+            truck.OverrideThrottle = 0f; truck.OverrideBrake = true; truck.OverrideSteer = 0f;
+            _logs.Add($"RIG_UTURN: diameter={uturnDiameter:F2}m maxPsi={uMaxPsi:F1}deg hits={uHits}");
+            Assert(uDone && uHits == 0 && uMaxPsi <= 48.01f, "RigAudit.OnPavementUTurn");
+            _logs.Add($"RIG_METRIC: max_rendered_kingpin_error={maxKingpinError:F4}m");
+            Assert(maxKingpinError < 0.03f, "RigAudit.RenderedKingpinLockUnder3cm");
+            Assert(Mathf.Abs(truck.ArticulationAngleDeg) <= 48.01f, "RigAudit.ReverseArticulationAtMost48Deg");
+            Assert(truck.RearDoorOpenAngleDeg <= 1f, "RigAudit.DoorsClosedWhileReversing");
+            Assert(truck.TrailerCollisionCount == 0, "RigAudit.ZeroTrailerScrapesAllManeuvers");
+            Assert(rigCollisionCount == 0, "RigAudit.ZeroRigCollisionsDuringManeuvers");
+            truck.OnPhysicalCollision -= rigCollision;
+
+            truck.UseExternalOverride = false;
+            truck.FixedUpdateAutoDriveHook = savedFixedAutoDriveHook;
+            app.World.OnHubEntered = savedHubEnteredForTour;
+            app.enabled = appWasEnabled;
+            for (int i = 0; i < canvases.Length; i++) canvases[i].enabled = canvasStates[i];
+            if (cameraFollow != null) cameraFollow.enabled = cameraFollowWasEnabled;
+            _logs.Add($"RIG_AUDIT: live_maneuvers=accel,brake,7hubs-driven,90deg-turn,uturn,bridge; hub_triggers_found={hubTriggers.Length}; hub_trigger_entries=7/7-driven; bridge_min_clearance={minBridgeClearance:F2}m; uturn_diameter={uturnDiameter:F2}m; max_kingpin_err={maxKingpinError:F4}m");
+        }
+
+        static float MeasureRenderedKingpinError(PortTripTruckController truck)
+        {
+            if (truck.TrailerVisualTransform == null) return float.PositiveInfinity;
+            Vector3 visual = truck.TrailerVisualTransform.TransformPoint(new Vector3(0f, 0f, truck.PhysicsParams.TrailerKingpinToCenter));
+            Vector3 cab = truck.transform.position + truck.transform.rotation * Vector3.forward * truck.PhysicsParams.HitchLocalZ;
+            cab.y = visual.y;
+            return Vector3.Distance(cab, visual);
+        }
+
         IEnumerator DriveWithRealAutoDrive(PortTripR7App app, Func<bool> targetOpen, int timeScale, string legName, int simulatedStutterMs = 0, bool toggleMidScale = false)
         {
             if (!app.AutoDrive.Enabled) app.ToggleAutoDrive();
             app.SetAutoDriveTimeScale(timeScale);
             float simStart = (float)app.SlaElapsedSeconds;
+            var wallClock = System.Diagnostics.Stopwatch.StartNew();
             float wall = 0f;
             float maxSim = 48f;
             float maxWall = timeScale >= 2 ? (toggleMidScale ? 44f : 32f) : 56f;
@@ -772,10 +1187,23 @@ namespace Game.PortTrip.Runtime
                 if (app.IsBlockedOpen) break;
                 if (simulatedStutterMs > 0) System.Threading.Thread.Sleep(simulatedStutterMs);
                 frames++;
-                wall += Time.unscaledDeltaTime;
                 float ls = (float)app.SlaElapsedSeconds - simStart;
-                if (toggleMidScale && !toggled1 && ls >= 7.0f) { toggled1 = true; app.SetAutoDriveTimeScale(timeScale == 2 ? 1 : 2); }
-                if (toggleMidScale && !toggled2 && ls >= 12.0f) { toggled2 = true; app.SetAutoDriveTimeScale(timeScale); }
+                if (toggleMidScale && !toggled1 && ls >= 7f)
+                {
+                    bool wasX2 = app.CurrentTimeScale == 2 && Time.timeScale == 2f;
+                    app.SetAutoDriveTimeScale(1);
+                    toggled1 = wasX2 && app.CurrentTimeScale == 1 && Time.timeScale == 1f;
+                    Assert(toggled1, legName + ".X2ToX1");
+                    if (!toggled1) break;
+                }
+                if (toggleMidScale && toggled1 && !toggled2 && ls >= 12f)
+                {
+                    bool wasX1 = app.CurrentTimeScale == 1 && Time.timeScale == 1f;
+                    app.SetAutoDriveTimeScale(2);
+                    toggled2 = wasX1 && app.CurrentTimeScale == 2 && Time.timeScale == 2f;
+                    Assert(toggled2, legName + ".X1ToX2");
+                    if (!toggled2) break;
+                }
                 if (ls >= nextTrace)
                 {
                     nextTrace = ls + 2.0f;
@@ -786,12 +1214,18 @@ namespace Game.PortTrip.Runtime
                 if (app.AutoDrive.Status == AutoDriveStatus.ApproachBay && app.Truck.CurrentSpeed < minSpeed)
                     minSpeed = app.Truck.CurrentSpeed;
                 yield return null;
+                wall = (float)wallClock.Elapsed.TotalSeconds;
             }
+            wallClock.Stop();
+            wall = (float)wallClock.Elapsed.TotalSeconds;
             app.Truck.OnPhysicalCollision -= hitHandler;
+            app.ShutdownAutoDrive();
+            Assert(wall < maxWall, legName + ".WallTimeBound");
+            if (toggleMidScale) Assert(toggled1 && toggled2, legName + ".BothScaleChanges");
             float legSim = (float)app.SlaElapsedSeconds - simStart;
             float legRed = app.AutoDrive.SignalWaitAccumSeconds - redWait;
             float avgFps = wall > 0.1f ? frames / wall : 0f;
-            string extra = simulatedStutterMs > 0 ? $" avgFps={avgFps:F1} stutter={simulatedStutterMs}ms toggle={toggleMidScale}" : "";
+            string extra = $" avgFps={avgFps:F1} stutter={simulatedStutterMs}ms toggle={toggled1 && toggled2}";
             string mLine = $"METRIC: {legName} arrived={opened} hits={legHits} sim={legSim:F1}s wall={wall:F1}s redWait={legRed:F1}s scale=x{timeScale} pos=({app.Truck.transform.position.x:F1},{app.Truck.transform.position.z:F1}) yaw={app.Truck.transform.eulerAngles.y:F0} psi={app.Truck.ArticulationAngleDeg:F1}{extra}";
             _logs.Add(mLine);
             Debug.Log(mLine);
@@ -887,16 +1321,56 @@ namespace Game.PortTrip.Runtime
         {
             yield return new WaitForEndOfFrame();
             string path = Path.Combine(_outDir, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0, false);
             tex.Apply();
+            if (file.StartsWith("shots/circle_", StringComparison.Ordinal))
+            {
+                var pixels = tex.GetPixels32();
+                double sum = 0, squares = 0;
+                foreach (var pixel in pixels)
+                {
+                    double luma = 0.2126 * pixel.r + 0.7152 * pixel.g + 0.0722 * pixel.b;
+                    sum += luma;
+                    squares += luma * luma;
+                }
+                double mean = sum / pixels.Length;
+                double variance = squares / pixels.Length - mean * mean;
+                _logs.Add($"CIRCLE_SHOT: {file} mean={mean:F1} variance={variance:F1}");
+                Assert(variance >= 25, "CircleAudit.NonBlank." + file);
+            }
             File.WriteAllBytes(path, tex.EncodeToPNG());
             Destroy(tex);
             _logs.Add("SHOT: " + file);
         }
 
+        void Update()
+        {
+            System.Threading.Interlocked.Exchange(ref _lastMainThreadTicks, System.Diagnostics.Stopwatch.GetTimestamp());
+        }
+
+        void WriteHeartbeat(object state)
+        {
+            try
+            {
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                long last = System.Threading.Interlocked.Read(ref _lastMainThreadTicks);
+                double mainAge = (now - last) / (double)System.Diagnostics.Stopwatch.Frequency;
+                string line = $"utc={DateTime.UtcNow:O},process_s={_heartbeatClock.Elapsed.TotalSeconds:F1},main_thread_age_s={mainAge:F3}\n";
+                byte[] bytes = Encoding.UTF8.GetBytes(line);
+                using (var stream = new FileStream(Path.Combine(_outDir, "qa_heartbeat.log"), FileMode.Append, FileAccess.Write, FileShare.Read))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+            }
+            catch { }
+        }
+
         void Finish()
         {
+            _heartbeatTimer?.Dispose();
             _logs.Insert(0, $"R7QA_SUMMARY: passed={_pass} failed={_fail}");
             File.WriteAllLines(Path.Combine(_outDir, "r7qa_report.txt"), _logs, Encoding.UTF8);
             Debug.Log($"R7QA_DONE: passed={_pass} failed={_fail}");

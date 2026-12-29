@@ -46,6 +46,7 @@ namespace Game.PortTrip.Core
             new List<(float, float, bool, bool, bool)>();
         int _wpIndex;
         bool _forceStopUntilDecision;
+        bool _brakingLatch;
         string _lastBlockedSig = "";
         float _reverseExitTimer;
 
@@ -59,6 +60,7 @@ namespace Game.PortTrip.Core
             ReroutedFlag = false;
             SignalWaitAccumSeconds = 0f;
             _forceStopUntilDecision = false;
+            _brakingLatch = false;
             _waypoints.Clear();
             _wpIndex = 0;
             _reverseExitTimer = 0f;
@@ -83,6 +85,8 @@ namespace Game.PortTrip.Core
             else
             {
                 Enabled = false;
+                _brakingLatch = false;
+                _reverseExitTimer = 0f;
                 CurrentTimeScale = 1; // Always return to x1 when disabling AutoDrive (Q15, Q17)
                 Status = AutoDriveStatus.Off;
             }
@@ -135,6 +139,7 @@ namespace Game.PortTrip.Core
             _waypoints.Clear();
             _wpIndex = 0;
             _reverseExitTimer = 0f;
+            _brakingLatch = false;
             _lastBlockedSig = BuildBlockedSignature(graph);
 
             if (graph == null || targetHub == R7HubId.None)
@@ -285,6 +290,7 @@ namespace Game.PortTrip.Core
             bool trailerInBay = PortTripTruckPhysics.IsTrailerInBay(trailerCenterX, trailerCenterZ, trailerYawDeg, bay, p);
             if (trailerInBay)
             {
+                _brakingLatch = false;
                 Status = Math.Abs(currentForwardSpeed) <= 0.35f ? AutoDriveStatus.Arrived : AutoDriveStatus.BrakingToPark;
                 cmd.Brake = Math.Abs(currentForwardSpeed) > 0.15f;
                 cmd.Throttle = 0f;
@@ -326,7 +332,7 @@ namespace Game.PortTrip.Core
                 float ex = tx - px, ez = tz - pz;
                 float eDot = fwdX * ex + fwdZ * ez;
                 float eDist = (float)Math.Sqrt(ex * ex + ez * ez);
-                if (eDist <= 5.8f || _reverseExitTimer >= 2.2f)
+                if (eDist <= 5.8f || _reverseExitTimer >= 4.0f)
                 {
                     _wpIndex = Math.Min(_wpIndex + 1, _waypoints.Count - 1);
                     target = _waypoints[_wpIndex];
@@ -339,12 +345,13 @@ namespace Game.PortTrip.Core
                     float psiRad = (float)(Math.Atan2(Math.Sin(tractorYawDeg * Math.PI / 180.0 - trailerYawDeg * Math.PI / 180.0),
                                                       Math.Cos(tractorYawDeg * Math.PI / 180.0 - trailerYawDeg * Math.PI / 180.0)));
                     float psiDeg = psiRad * (float)(180.0 / Math.PI);
-                    // Only dampen steering slightly to avoid jackknifing; never orbit!
-                    float revSteer = Clamp(-psiDeg / 40f, -0.28f, 0.28f);
-                    cmd.Throttle = -0.85f;
+                    // Steer toward articulation sign (+steer when psi>0 in reverse) to actively straighten trailer out of bay!
+                    float revSteer = Clamp(psiDeg / 14f, -0.95f, 0.95f);
+                    float reverseThrottle = Math.Abs(psiDeg) >= 35f ? -0.10f : -0.30f;
+                    cmd.Throttle = currentForwardSpeed < -1.90f ? 0f : reverseThrottle;
                     cmd.Steer = revSteer;
-                    cmd.Brake = false;
-                    cmd.TargetSpeedMps = -4.5f;
+                    cmd.Brake = currentForwardSpeed < -2.0f;
+                    cmd.TargetSpeedMps = -2.0f;
                     cmd.Status = AutoDriveStatus.ApproachBay;
                     cmd.ReroutedAroundBlock = ReroutedFlag;
                     return cmd;
@@ -365,8 +372,8 @@ namespace Game.PortTrip.Core
                     float distToTarget = (float)Math.Sqrt((target.x - px) * (target.x - px) + (target.z - pz) * (target.z - pz));
                     if (distToTarget > 16f)
                     {
-                        tx += rpx * 2.4f;
-                        tz += rpz * 2.4f;
+                        tx += rpx * 1.5f;
+                        tz += rpz * 1.5f;
                     }
                 }
             }
@@ -413,7 +420,7 @@ namespace Game.PortTrip.Core
             float dot = fwdX * toX + fwdZ * toZ;
             float angDeg = (float)(Math.Atan2(cross, dot) * 180.0 / Math.PI);
 
-            float steer = Clamp(angDeg / 26f, -1f, 1f);
+            float steer = Math.Abs(angDeg) < 0.5f ? 0f : Clamp(angDeg / 22f, -1f, 1f);
 
             // 1. Traffic signal obey rule (Q12): identical PortTripSignalController as ambient traffic!
             bool waitSignal = false;
@@ -425,6 +432,7 @@ namespace Game.PortTrip.Core
 
             if (waitSignal)
             {
+                _brakingLatch = false;
                 Status = AutoDriveStatus.WaitingSignal;
                 if (dt > 0f) SignalWaitAccumSeconds += dt;
                 cmd.Throttle = 0f;
@@ -477,9 +485,9 @@ namespace Game.PortTrip.Core
                     // Account for safe braking distance from current speed down to turnSpeed
                     float decel = p.BrakeDecel * 0.68f;
                     float brakeDist = (Math.Max(0f, currentForwardSpeed * currentForwardSpeed - turnSpeed * turnSpeed)) / (2f * decel);
-                    if (distToTurn <= brakeDist + 10.0f)
+                    if (distToTurn <= brakeDist + 13.0f)
                         desiredSpeed = Math.Min(desiredSpeed, turnSpeed);
-                    else if (distToTurn <= brakeDist + 22.0f)
+                    else if (distToTurn <= brakeDist + 24.0f)
                         desiredSpeed = Math.Min(desiredSpeed, Math.Max(turnSpeed, (turnSpeed + p.MaxForwardSpeed) * 0.5f));
                 }
             }
@@ -505,38 +513,57 @@ namespace Game.PortTrip.Core
             else if (target.isBayEntry)
             {
                 Status = AutoDriveStatus.ApproachBay;
-                desiredSpeed = Math.Min(desiredSpeed, 8.0f);
+                // Entry waypoints can span a full road segment. Keep the tighter approach
+                // cap for the last 18 m, leaving headroom for traffic and leg handoffs.
+                desiredSpeed = Math.Min(desiredSpeed, distToAim > 18f ? 9.2f : 8.0f);
             }
             else
             {
                 Status = AutoDriveStatus.Driving;
             }
 
-            // Longitudinal throttle/brake tracking (tighter deadband during bay approach/turns)
+            // Longitudinal throttle/coast/brake tracking with hysteresis to prevent bang-bang brake chatter
             float spdErr = desiredSpeed - currentForwardSpeed;
-            float brakeBand = (target.isBayEntry || target.isBayCenter || absAng > 45f) ? -0.6f : -1.2f;
-            bool brake = false;
-            float throttle = 0f;
-            if (spdErr < brakeBand)
+            bool inTightZone = target.isBayEntry || target.isBayCenter || absAng > 45f;
+            float brakeEngageBand = inTightZone ? -1.1f : -1.8f;
+            float brakeReleaseBand = inTightZone ? -0.15f : -0.25f;
+
+            if (absAng > 65f)
             {
-                brake = true;
+                float sharpCap = (target.isBayEntry || target.isBayCenter) ? 2.4f : 4.2f;
+                desiredSpeed = Math.Min(desiredSpeed, sharpCap);
+                spdErr = desiredSpeed - currentForwardSpeed;
+                brakeEngageBand = -0.65f;
+                brakeReleaseBand = -0.05f;
+            }
+
+            if (_brakingLatch)
+            {
+                if (spdErr >= brakeReleaseBand) _brakingLatch = false;
+            }
+            else if (spdErr < brakeEngageBand)
+            {
+                _brakingLatch = true;
+            }
+
+            bool brake = _brakingLatch;
+            float throttle = 0f;
+            if (brake)
+            {
                 throttle = 0f;
             }
             else if (spdErr > 0.25f)
             {
                 throttle = Clamp(spdErr / 4.5f + 0.25f, 0.25f, 1.0f);
+                if (absAng > 65f) throttle = Math.Min(throttle, 0.30f);
             }
-            else
+            else if (spdErr > -0.15f)
             {
                 throttle = 0.08f; // hold speed softly
             }
-
-            // If sharply misaligned in tight bay turn, slow down enough to tighten turn radius and prevent yard orbiting
-            if (absAng > 65f && !brake)
+            else
             {
-                float sharpCap = (target.isBayEntry || target.isBayCenter) ? 2.4f : 4.2f;
-                throttle = Math.Min(throttle, 0.30f);
-                if (currentForwardSpeed > sharpCap) { brake = true; throttle = 0f; }
+                throttle = 0f; // smooth coasting band before braking
             }
 
             cmd.Throttle = throttle;

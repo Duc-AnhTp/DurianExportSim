@@ -203,6 +203,13 @@ namespace Game.PortTrip.Runtime
                 if (arg == "-qa-no-focus-pause") _noFocusPauseFlag = true;
                 if (arg == "-demo-x4") AutoDrive.DemoX4Allowed = true;
             }
+            if (_noFocusPauseFlag)
+            {
+                Application.runInBackground = true;
+                // The project default selects Ultra (vSyncCount=1). In background QA this can block
+                // a windowed DXGI Present when the desktop is occluded or loses focus.
+                QualitySettings.vSyncCount = 0;
+            }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
             Application.targetFrameRate = -1; // optimize-web: let browser requestAnimationFrame pace frames
@@ -1625,30 +1632,33 @@ namespace Game.PortTrip.Runtime
             ResumeIfUnblocked();
         }
 
+        internal void ShutdownAutoDrive()
+        {
+            AutoDrive.SetEnabled(false);
+            _pendingBlockedModal = false;
+            Truck.OverrideThrottle = Truck.OverrideSteer = 0f;
+            Truck.OverrideBrake = false;
+            Truck.UseExternalOverride = Truck.ExternalOverrideIsAutoDrive = false;
+            // Keep frozen overlays paused. ResumeIfUnblocked will resume at x1.
+            if (!AnyFreezeModalOpen && !IsStartOpen && !IsSummaryOpen && !IsDeliverBannerOpen)
+                Time.timeScale = 1f;
+            RefreshAutoDriveUi();
+        }
+
         public void ToggleAutoDrive()
         {
             if (IsStartOpen || IsSummaryOpen || IsDeliverBannerOpen || AnyFreezeModalOpen) return;
-            bool next = !AutoDrive.Enabled;
-            AutoDrive.SetEnabled(next, markTripAssisted: true);
-            if (next)
+            if (AutoDrive.Enabled)
             {
-                bool ok = AutoDrive.PlanRoute(World.Graph, Truck.transform.position.x, Truck.transform.position.z, Truck.transform.forward.x, Truck.transform.forward.z, ActiveTargetHub);
-                if (!ok)
-                {
-                    OpenBlockedModal();
-                }
-                else
-                {
-                    Truck.UseExternalOverride = true;
-                    Truck.ExternalOverrideIsAutoDrive = true;
-                }
+                ShutdownAutoDrive();
+                return;
             }
+            AutoDrive.SetEnabled(true);
+            if (!AutoDrive.PlanRoute(World.Graph, Truck.transform.position.x, Truck.transform.position.z,
+                                     Truck.transform.forward.x, Truck.transform.forward.z, ActiveTargetHub))
+                OpenBlockedModal();
             else
-            {
-                Truck.UseExternalOverride = false;
-                Truck.ExternalOverrideIsAutoDrive = false;
-                Time.timeScale = 1f;
-            }
+                Truck.UseExternalOverride = Truck.ExternalOverrideIsAutoDrive = true;
             RefreshAutoDriveUi();
         }
 
@@ -1718,7 +1728,7 @@ namespace Game.PortTrip.Runtime
             _stopDwell = 0f;
             _openedThisEntry = false;
             _warnedTrailerOutside = false;
-            if (hub == ActiveTargetHub && Truck.CurrentSpeed > 1.25f)
+            if (hub == ActiveTargetHub && Truck.CurrentSpeed > PortTripTruckPhysics.HubStopSpeed)
                 ShowToastKey("toast_brake", PortTripUiTheme.Gold, 2.2f);
         }
 
@@ -1729,8 +1739,34 @@ namespace Game.PortTrip.Runtime
             if (_btnReopen != null) _btnReopen.gameObject.SetActive(false);
         }
 
-        public void OpenActiveHubModal(R7HubId hub)
+        void TryOpenHubModal(bool reopening)
         {
+            var hub = _insideHub;
+            if (hub == R7HubId.None || hub != ActiveTargetHub || IsStartOpen || IsSummaryOpen ||
+                IsDeliverBannerOpen || AnyFreezeModalOpen || (!reopening && _openedThisEntry)) return;
+
+            bool trailerInside = PortTripTruckPhysics.IsTrailerInBay(Truck.TrailerWorldCenter.x,
+                Truck.TrailerWorldCenter.z, Truck.TrailerYawDeg, PortTripR7RoadGraph.GetHubBay(hub), Truck.PhysicsParams);
+            if (!PortTripTruckPhysics.CanOpenHub(hub, ActiveTargetHub, _dismissedHub, reopening, Truck.CurrentSpeed, trailerInside))
+            {
+                // An unsolicited E press must not interrupt a normal arrival's dwell.
+                if (!reopening) _stopDwell = 0f;
+                if (!trailerInside && Truck.CurrentSpeed <= PortTripTruckPhysics.HubStopSpeed && !_warnedTrailerOutside)
+                {
+                    _warnedTrailerOutside = true;
+                    ShowToastKey("lbl_trailer_not_in", PortTripUiTheme.Gold, 2.5f);
+                }
+                return;
+            }
+            if (!reopening)
+            {
+                _stopDwell += Time.deltaTime;
+                if (_stopDwell < 0.28f) return;
+            }
+
+            _stopDwell = 0f;
+            _dismissedHub = R7HubId.None;
+            ShutdownAutoDrive();
             HideToast();
             _openedThisEntry = true;
             if (_btnReopen != null) _btnReopen.gameObject.SetActive(false);
@@ -1778,14 +1814,7 @@ namespace Game.PortTrip.Runtime
             if (_btnReopen != null && _insideHub == _dismissedHub) _btnReopen.gameObject.SetActive(true);
         }
 
-        public void TryReopenHubModal()
-        {
-            if (_insideHub != R7HubId.None && _insideHub == ActiveTargetHub)
-            {
-                _dismissedHub = R7HubId.None;
-                OpenActiveHubModal(_insideHub);
-            }
-        }
+        public void TryReopenHubModal() => TryOpenHubModal(reopening: true);
 
         void StartDelivery(R7HubId dest)
         {
@@ -2400,37 +2429,7 @@ namespace Game.PortTrip.Runtime
 
                 CheckTriggerEnRouteEvent();
 
-                // Q9: Open transaction ONLY ONCE when stopped inside bay AND 20ft trailer container is inside bay!
-                if (_insideHub != R7HubId.None && _insideHub == ActiveTargetHub && _insideHub != _dismissedHub && !_openedThisEntry)
-                {
-                    var bay = PortTripR7RoadGraph.GetHubBay(_insideHub);
-                    bool trailerInside = PortTripTruckPhysics.IsTrailerInBay(
-                        Truck.TrailerWorldCenter.x, Truck.TrailerWorldCenter.z, Truck.TrailerYawDeg, bay, Truck.PhysicsParams);
-
-                    if (Truck.CurrentSpeed <= 1.25f)
-                    {
-                        if (trailerInside)
-                        {
-                            _stopDwell += Time.deltaTime;
-                            if (_stopDwell >= 0.28f)
-                            {
-                                _stopDwell = 0f;
-                                if (AutoDrive.Enabled) { AutoDrive.SetEnabled(false, markTripAssisted: true); Truck.UseExternalOverride = false; Truck.ExternalOverrideIsAutoDrive = false; RefreshAutoDriveUi(); }
-                                OpenActiveHubModal(_insideHub);
-                            }
-                        }
-                        else
-                        {
-                            _stopDwell = 0f;
-                            if (!_warnedTrailerOutside)
-                            {
-                                _warnedTrailerOutside = true;
-                                ShowToastKey("lbl_trailer_not_in", PortTripUiTheme.Gold, 2.5f);
-                            }
-                        }
-                    }
-                    else _stopDwell = 0f;
-                }
+                TryOpenHubModal(reopening: false);
             }
 
             var kb = Keyboard.current;

@@ -35,6 +35,10 @@ internal static class Program
         TestEconomyAndCashTimelines();
         TestDrivingDeadlineBoundary();
         TestR7DeliveryWindows();
+        TestHolidayRush(0);
+        TestHolidayRush(0.20f);
+        TestHubAndCargoDeparture();
+        TestRigSweeps();
         TestRankingReversalAndScore();
         TestCheckpointSequenceAndAntiDuplicate();
         TestCollisionCooldownAndZeroMoneyPenalty();
@@ -48,6 +52,7 @@ internal static class Program
         TestTrafficSignalsNoConflictAndStopZones();
         TestHubBaysSeparatedFromIntersections();
         TestArticulatedTrailerAndJackknife();
+        TestInterpolatedKingpinLock();
         TestTrailerInBayForwardReverseAndCabOnly();
         TestAutoDriveSignalsCurvatureTakeoverAndTimeScale();
         TestBlockedEdgeRerouteAndNoRouteStop();
@@ -112,6 +117,146 @@ internal static class Program
             foreach (double t in new[] { 108.0, 113.3, limit, limit + 0.0004, limit + 0.001 })
                 AssertEq(t >= limit + 0.001, PortTripR7Economy.IsDeliveryLate(t, limit), $"Delivery.{limit}.{t}");
         }
+    }
+
+    static void TestHubAndCargoDeparture()
+    {
+        const R7HubId bank = R7HubId.Bank;
+        bool Reopen(R7HubId dismissed, float speed, bool inBay) =>
+            PortTripTruckPhysics.CanOpenHub(bank, bank, dismissed, true, speed, inBay);
+        AssertTrue(!Reopen(R7HubId.None, 0f, true), "Reopen.RequiresDismissal");
+        AssertTrue(!Reopen(bank, 7.6f, true) && !Reopen(bank, -1.26f, true), "Reopen.RequiresStop");
+        AssertTrue(!Reopen(bank, 0f, false), "Reopen.RequiresTrailer");
+        AssertTrue(Reopen(bank, 1.25f, true), "Reopen.Parked");
+        var ad = new PortTripAutoDriveController();
+        ad.SetEnabled(true);
+        ad.SetTimeScale(2);
+        ad.SetEnabled(false);
+        AssertTrue(!ad.Enabled && ad.CurrentTimeScale == 1 && ad.UsedInCurrentTrip, "Reopen.Shutdown");
+
+        AssertTrue(!CargoVisuals.FinishOnDeparture(0.08f, true), "Cargo.StationaryAnimation");
+        foreach (var stage in new[] { CargoStage.LoadedDurian, CargoStage.QuarantineSealed })
+        {
+            AssertTrue(CargoVisuals.FinishOnDeparture(0.081f, true), $"Cargo.{stage}.EarlyDeparture");
+            var final = CargoVisuals.Final(stage);
+            AssertTrue(final.crates && final.doorAngle == 0f && final.seal == (stage == CargoStage.QuarantineSealed),
+                       $"Cargo.{stage}.FinalState");
+        }
+    }
+
+    // Separating axes for two 3D boxes sharing vertical Y. The maximum projected gap
+    // is a lower bound on clearance. A circumscribed box covers the entire rotating tire.
+    static double RigGap(RigBox a, RigBox b, double dx, double dz, double yaw)
+    {
+        double c = Math.Cos(yaw), s = Math.Sin(yaw);
+        double Gap(double delta, double width, double otherWidth, double otherLength) =>
+            Math.Abs(delta) - (width + Math.Abs(c) * otherWidth + Math.Abs(s) * otherLength) / 2;
+        double gap = Math.Abs(a.Y - b.Y) - (a.Height + b.Height) / 2;
+        gap = Math.Max(gap, Gap(dx, a.Width, b.Width, b.Length));
+        gap = Math.Max(gap, Gap(dz, a.Length, b.Length, b.Width));
+        gap = Math.Max(gap, Gap(dx * c - dz * s, b.Width, a.Width, a.Length));
+        return Math.Max(gap, Gap(dx * s + dz * c, b.Length, a.Length, a.Width));
+    }
+
+    static void TestRigSweeps()
+    {
+        var p = new TruckPhysicsParams();
+        var chassis = TruckRigGeometry.Chassis;
+        double minTire = double.PositiveInfinity, minTrailer = double.PositiveInfinity;
+        var trailer = new[] { TruckRigGeometry.Frame(p), TruckRigGeometry.Bolster(p), TruckRigGeometry.Floor(p) };
+        foreach (int side in new[] { -1, 1 })
+        {
+            float r = TruckRigGeometry.WheelRadius;
+            var tire = new RigBox(side * TruckRigGeometry.HalfTrack, r, TruckRigGeometry.FrontAxleZ,
+                                  2 * TruckRigGeometry.TireHalfWidth, 2 * r, 2 * r);
+            for (int i = -420; i <= 420; i++)
+                minTire = Math.Min(minTire, RigGap(chassis, tire, tire.X - chassis.X, tire.Z - chassis.Z, i * Math.PI / 1800));
+
+            var tractor = new[] { TruckRigGeometry.Fender(side), chassis };
+            for (int i = -480; i <= 480; i++)
+            {
+                double yaw = -i * Math.PI / 1800;
+                foreach (var part in tractor)
+                foreach (var box in trailer)
+                {
+                    double z = box.Z - p.TrailerKingpinToCenter;
+                    double dx = box.X * Math.Cos(yaw) + z * Math.Sin(yaw) - part.X;
+                    double dz = p.HitchLocalZ + z * Math.Cos(yaw) - box.X * Math.Sin(yaw) - part.Z;
+                    minTrailer = Math.Min(minTrailer, RigGap(part, box, dx, dz, yaw));
+                }
+            }
+        }
+        // Cover half a sample between poses, even at the most distant mesh corner (< 6 m).
+        double betweenSamples = 6 * Math.PI / 3600;
+        AssertTrue(minTire - betweenSamples >= 0.02, "Rig.FrontTiresClearChassis");
+        AssertTrue(minTrailer - betweenSamples >= 0.02, "Rig.TractorClearsTrailer");
+        Console.WriteLine($"Swept clearance (0.1 deg samples): tire={minTire:F5}m trailer={minTrailer:F5}m");
+    }
+
+    static void TestHolidayRush(float handoffSeconds)
+    {
+        var market = PortTripR7Economy.CreateMarket(R7DemoPreset.RandomMarket, 90);
+        var terms = new R7ContractTerms { Grade = R7Grade.Standard, Incoterm = R7Incoterm.DDP,
+                                          PayTerm = R7PayTerm.LC30, PriceUsd = 425000 };
+        AssertEq(R7MacroEvent.HolidayRush, market.MacroEvent, "Rush.Market");
+        AssertEq(R7CustomsEvent.RedChannelInspect, market.CustomsEvent, "Rush.RedChannel");
+        AssertEq(R7NegotiationOutcome.Accepted, PortTripR7Economy.EvaluateNegotiation(market, ContractId.A, terms, 1).Outcome, "Rush.BuyerA");
+        double limit = PortTripR7Economy.GetSlaDeadlineSeconds(market);
+        AssertEq(120.0, limit, "Rush.Deadline");
+
+        const float dt = 0.02f;
+        int onTime = 0;
+        double worst = 0;
+        for (int phase = 0; phase < 18; phase++)
+        {
+            var graph = new PortTripR7RoadGraph();
+            var signals = new PortTripSignalController();
+            signals.Update(phase);
+            var ad = new PortTripAutoDriveController();
+            var p = new TruckPhysicsParams();
+            var state = new TruckPhysicsState();
+            float x = -21f, z = -96.8f, yaw = -90f;
+            double elapsed = 0;
+            foreach (var hub in new[] { R7HubId.Bank, R7HubId.AgroA, R7HubId.Packing, R7HubId.Customs, R7HubId.SeaportA })
+            {
+                var bay = PortTripR7RoadGraph.GetHubBay(hub);
+                ad.SetEnabled(true);
+                double heading = yaw * Math.PI / 180;
+                AssertTrue(ad.PlanRoute(graph, x, z, (float)Math.Sin(heading), (float)Math.Cos(heading), hub), $"Rush.{phase}.{hub}.Route");
+                int dwell = 0;
+                for (int step = 0; step < 3000 && dwell < 14; step++)
+                {
+                    var tr = PortTripTruckPhysics.ComputeTrailerPose(x, z, yaw, state.ArticulationAngleDeg, p);
+                    var cmd = ad.Evaluate(graph, signals, x, z, yaw, state.ForwardSpeed, tr.CenterX, tr.CenterZ, tr.YawDeg, p, dt);
+                    var move = PortTripTruckPhysics.Step(ref state, cmd.Throttle, cmd.Steer, cmd.Brake, dt, p, isAutoDrive: true);
+                    double mid = yaw * Math.PI / 180 + move.YawDeltaRad / 2;
+                    x += (float)Math.Sin(mid) * dt * move.ForwardSpeed;
+                    z += (float)Math.Cos(mid) * dt * move.ForwardSpeed;
+                    yaw = PortTripTruckPhysics.NormalizeAngleDeg(yaw + move.YawDeltaRad * 180f / (float)Math.PI);
+                    signals.Update(dt);
+                    elapsed += dt;
+                    dwell = Math.Abs(state.ForwardSpeed) <= PortTripTruckPhysics.HubStopSpeed &&
+                        PortTripTruckPhysics.IsTrailerInBay(tr.CenterX, tr.CenterZ, tr.YawDeg, bay, p) ? dwell + 1 : 0;
+                }
+                AssertEq(14, dwell, $"Rush.{phase}.{hub}.Parked");
+                ad.SetEnabled(false);
+                // A few live frames can pass after resuming a leg before the next command.
+                if (hub != R7HubId.SeaportA)
+                {
+                    signals.Update(handoffSeconds);
+                    elapsed += handoffSeconds;
+                }
+                if (hub == R7HubId.Customs) elapsed += 2; // Red channel overtime, signals frozen during modal.
+            }
+            var erp = PortTripR7Economy.BuildErpBreakdown(market, "A", false, terms, true, false, true, false,
+                100000, 0, 0, R7Constants.RedChannelOvertimeCost, 100, PortTripR7Economy.IsDeliveryLate(elapsed, limit),
+                elapsed, limit, ad.UsedInCurrentTrip);
+            AssertTrue(!erp.DrivingLate, $"Rush.{phase}.OnTime.{elapsed:F2}");
+            AssertEq(0, erp.SlaPenalty, $"Rush.{phase}.NoPenalty");
+            if (!erp.DrivingLate && erp.SlaPenalty == 0) onTime++;
+            worst = Math.Max(worst, elapsed);
+        }
+        Console.WriteLine($"Holiday Rush seed 90, handoff={handoffSeconds:F2}s: {onTime}/18 on time without penalty, worst={worst:F2}s");
     }
 
     static void TestDrivingDeadlineBoundary()
@@ -211,6 +356,8 @@ internal static class Program
         AssertTrue(!s.TryRegisterCollision(10.1), "Collision.Cooldown0.1s");
         AssertTrue(!s.TryRegisterCollision(10.5), "Collision.Cooldown0.5s");
         AssertTrue(!s.TryRegisterCollision(11.19), "Collision.Cooldown1.19s");
+        AssertTrue(!s.TryRegisterCollision(11.21), "Collision.ContinuousContactAfterCooldown");
+        s.NotifyWallSeparated("__wall__");
         AssertTrue(s.TryRegisterCollision(11.21), "Collision2.AfterCooldown");
 
         AssertEq(2, s.CollisionCount, "CollisionCount2");
@@ -377,6 +524,59 @@ internal static class Program
         PortTripTruckPhysics.ComputeCollisionDeflection(10f, 0f, 1f, 0f, -1f, 0f, p,
             out float hvx, out _, out _, out bool noseHead);
         AssertTrue(noseHead && hvx < 0f, "Phys.HeadOnBouncesBack");
+
+        // 8. Subtle chassis pitch (no nose dive), settles flat when stopped, outward roll sign, braking-in-turn steering authority
+        var sp = new TruckPhysicsState { ForwardSpeed = 25f, GearDirection = 1 };
+        float peakBrakePitch = 0f;
+        for (int i = 0; i < 120; i++)
+        {
+            var op = PortTripTruckPhysics.Step(ref sp, 0f, 0f, true, 0.02f, p);
+            if (op.VisualPitchDeg > peakBrakePitch) peakBrakePitch = op.VisualPitchDeg;
+        }
+        for (int i = 0; i < 25; i++) PortTripTruckPhysics.Step(ref sp, 0f, 0f, false, 0.02f, p);
+        AssertTrue(peakBrakePitch <= 1.05f && Math.Abs(sp.VisualPitchDeg) < 0.1f, "Phys.PitchSubtleAndSettlesZero");
+
+        var sr = new TruckPhysicsState { ForwardSpeed = 15f, GearDirection = 1 };
+        for (int i = 0; i < 40; i++) PortTripTruckPhysics.Step(ref sr, 0.6f, 1f, false, 0.02f, p);
+        AssertTrue(sr.VisualRollDeg > 0f && sr.VisualRollDeg <= 1.25f, "Phys.RollOutwardSign");
+        AssertTrue(PortTripTruckPhysics.ComputeMaxSteerDeg(20f, p, 1f) >= 3.0f, "Phys.BrakeInTurnKeepsSteering");
+
+        // Sustained cornering governor: realistic circle, safe reverse speed, and exact mirror response.
+        TruckPhysicsState SimCircle(float throttle, float steer, float seconds, out float diameter, out float yawDeg, out float peakSpeed)
+        {
+            var state = new TruckPhysicsState(); float dist = 0f, yaw = 0f, peak = 0f;
+            int steps = (int)(seconds * 50f); int sampleFrom = Math.Max(0, steps - 250);
+            float steadyDist = 0f, steadyYaw = 0f;
+            for (int i = 0; i < steps; i++)
+            {
+                var output = PortTripTruckPhysics.Step(ref state, throttle, steer, false, 0.02f, p);
+                if (i >= sampleFrom) { steadyDist += Math.Abs(output.ForwardSpeed) * 0.02f; steadyYaw += Math.Abs(output.YawDeltaRad) * 180f / (float)Math.PI; }
+                dist += Math.Abs(output.ForwardSpeed) * 0.02f; yaw += output.YawDeltaRad * 180f / (float)Math.PI;
+                peak = Math.Max(peak, Math.Abs(output.ForwardSpeed));
+            }
+            diameter = steadyYaw > 0.01f ? 2f * steadyDist / (steadyYaw * (float)Math.PI / 180f) : float.PositiveInfinity;
+            yawDeg = yaw; peakSpeed = peak; return state;
+        }
+        float dWd, yWd, vWd; var wd = SimCircle(1f, 1f, 20f, out dWd, out yWd, out vWd);
+        float dWa, yWa, vWa; var wa = SimCircle(1f, -1f, 20f, out dWa, out yWa, out vWa);
+        float dAs, yAs, vAs; var ass = SimCircle(-1f, -1f, 10f, out dAs, out yAs, out vAs);
+        float dDs, yDs, vDs; var dss = SimCircle(-1f, 1f, 10f, out dDs, out yDs, out vDs);
+        float dLight, yLight, vLight; SimCircle(0.30f, 1f, 20f, out dLight, out yLight, out vLight);
+        AssertTrue(dWd <= 26f && dWa <= 26f && Math.Abs(yWd) >= 360f && Math.Abs(yWa) >= 360f, "Phys.ForwardFullLockCirclesGoverned");
+        AssertTrue(vWd <= 9.3f && vWa <= 9.3f && Math.Abs(wd.ArticulationAngleDeg) <= 48f && Math.Abs(wa.ArticulationAngleDeg) <= 48f, "Phys.ForwardCornerSpeedAndPsi");
+        AssertTrue(dAs <= 26f && dDs <= 26f && Math.Abs(yAs) >= 360f && Math.Abs(yDs) >= 360f && vAs <= 4.5f && vDs <= 4.5f, "Phys.ReverseFullLockCirclesGoverned");
+        SimCircle(0.30f, -1f, 20f, out float dLightLeft, out _, out float vLightLeft);
+        AssertTrue(Math.Abs(vLight - 2.76f) < 0.001f && Math.Abs(dLight - 8.696f) < 0.002f &&
+                   vLight == vLightLeft && dLight == dLightLeft, "Phys.LightThrottleMirror");
+        AssertTrue(Math.Abs(dWd - 19.173f) < 0.002f && Math.Abs(vWd - 9.2f) < 0.001f &&
+                   Math.Abs(dAs - 11.908f) < 0.002f && Math.Abs(vAs - 4f) < 0.001f, "Phys.ManualCircleTargets");
+        AssertTrue(Math.Abs(vWd - vWa) < 0.001f && Math.Abs(dWd - dWa) < 0.001f && Math.Abs(yWd + yWa) < 0.001f, "Phys.ForwardCircleMirrorSymmetry");
+        AssertTrue(Math.Abs(vAs - vDs) < 0.001f && Math.Abs(dAs - dDs) < 0.001f && Math.Abs(yAs + yDs) < 0.001f, "Phys.ReverseCircleMirrorSymmetry");
+        var transition = new TruckPhysicsState();
+        for (int i = 0; i < 300; i++) PortTripTruckPhysics.Step(ref transition, 1f, 1f, false, 0.02f, p);
+        for (int i = 0; i < 400; i++) PortTripTruckPhysics.Step(ref transition, -1f, 1f, false, 0.02f, p);
+        for (int i = 0; i < 300; i++) PortTripTruckPhysics.Step(ref transition, 1f, -1f, false, 0.02f, p);
+        AssertTrue(Math.Abs(transition.ArticulationAngleDeg) <= 48f && Math.Abs(transition.ForwardSpeed) > 0.1f, "Phys.ForwardReverseForwardTurnTransition");
     }
 
     static void TestTrafficSignalsNoConflictAndStopZones()
@@ -446,14 +646,47 @@ internal static class Program
             var o = PortTripTruckPhysics.Step(ref sr, -1f, -1f, false, 0.02f, p);
             if (o.JackknifeWarningLevel == 1) sawWarn = true;
             if (o.JackknifeWarningLevel == 2) sawCrit = true;
-            AssertTrue(Math.Abs(o.ArticulationAngleDeg) <= p.MaxArticulationDeg + 0.001f, "Trailer.ClampedAtMaxArticulation_" + i);
+            AssertTrue(Math.Abs(o.ArticulationAngleDeg) <= p.OperationalArticulationDeg + 0.001f, "Trailer.ClampedAtOperationalArticulation_" + i);
         }
         AssertTrue(sawWarn && sawCrit, "Trailer.JackknifeWarningsFire");
 
-        // 4. Reverse steering assist activates when steering input released with non-zero angle
+        // 4. Reverse steering assist straightens trailer when steering input released with non-zero angle
         var sa = new TruckPhysicsState { ForwardSpeed = -3.5f, GearDirection = -1, ArticulationAngleDeg = 25f };
         var oa = PortTripTruckPhysics.Step(ref sa, -1f, 0f, false, 0.05f, p);
-        AssertTrue(oa.SteerAngleDeg < 0f, "Trailer.ReverseAssistCountersteers");
+        AssertTrue(oa.SteerAngleDeg > 0f, "Trailer.ReverseAssistCountersteers");
+        for (int i = 0; i < 20; i++) PortTripTruckPhysics.Step(ref sa, -1f, 0f, false, 0.02f, p);
+        AssertTrue(Math.Abs(sa.ArticulationAngleDeg) < 24.5f, "Trailer.ReverseAssistReducesArticulation");
+        AssertTrue(p.MaxSteerDegLowSpeed >= 40f, "Drive.LowSpeedSteeringAtLeast40Deg");
+        AssertTrue(Math.Abs(sa.ArticulationAngleDeg) <= p.OperationalArticulationDeg && p.MaxArticulationDeg == 72f, "Drive.OperationalCeilingBelowMechanicalStop");
+    }
+
+    static void TestInterpolatedKingpinLock()
+    {
+        var p = new TruckPhysicsParams();
+        int samples = 0;
+        float maxError = 0f;
+        for (int i = 0; i <= 60; i++)
+        {
+            float alpha = i / 60f;
+            float cabYawA = -165f + i * 1.5f;
+            float cabYawB = PortTripTruckPhysics.NormalizeAngleDeg(cabYawA + (i % 2 == 0 ? 48f : -48f));
+            float cabYaw = PortTripTruckPhysics.NormalizeAngleDeg(cabYawA +
+                PortTripTruckPhysics.NormalizeAngleDeg(cabYawB - cabYawA) * alpha);
+            float psiA = -42f + i * 1.4f;
+            float psiB = psiA + (i % 2 == 0 ? 13f : -13f);
+            float psi = psiA + (psiB - psiA) * alpha;
+            float x = -40f + alpha * 80f;
+            float z = 75f - alpha * 31f;
+            var pose = PortTripTruckPhysics.ComputeTrailerPose(x, z, cabYaw, psi, p);
+            float trailerYawRad = pose.YawDeg * (float)Math.PI / 180f;
+            float kingpinX = pose.CenterX + (float)Math.Sin(trailerYawRad) * p.TrailerKingpinToCenter;
+            float kingpinZ = pose.CenterZ + (float)Math.Cos(trailerYawRad) * p.TrailerKingpinToCenter;
+            float error = (float)Math.Sqrt((kingpinX - pose.HitchX) * (kingpinX - pose.HitchX) +
+                                           (kingpinZ - pose.HitchZ) * (kingpinZ - pose.HitchZ));
+            if (error > maxError) maxError = error;
+            samples++;
+        }
+        AssertTrue(samples == 61 && maxError < 0.03f, "RIG.InterpolatedKingpinLockUnder30mm");
     }
 
     static void TestTrailerInBayForwardReverseAndCabOnly()
@@ -685,7 +918,7 @@ internal static class Program
                 var tr = PortTripTruckPhysics.ComputeTrailerPose(x, z, yawDeg, state.ArticulationAngleDeg, phys);
                 var cmd = ad.Evaluate(graph, null, x, z, yawDeg, state.ForwardSpeed,
                                       tr.CenterX, tr.CenterZ, tr.YawDeg, phys, fdt);
-                var o = PortTripTruckPhysics.Step(ref state, cmd.Throttle, cmd.Steer, cmd.Brake, fdt, phys);
+                var o = PortTripTruckPhysics.Step(ref state, cmd.Throttle, cmd.Steer, cmd.Brake, fdt, phys, isAutoDrive: true);
                 float midRad = (yawDeg + o.YawDeltaRad * 0.5f * 180f / (float)Math.PI) * (float)Math.PI / 180f;
                 x += (float)Math.Sin(midRad) * o.ForwardSpeed * fdt;
                 z += (float)Math.Cos(midRad) * o.ForwardSpeed * fdt;
@@ -752,5 +985,41 @@ internal static class Program
                         if (!r.arrived) orbitCount++;
                     }
         AssertEq(0, orbitCount, "AD87.AgroAYardAntiOrbitSweep");
+
+        // 5. Smoothness regression: low brake chatter and clean bay reverse exit (no 72-deg jackknife)
+        var chGraph = new PortTripR7RoadGraph();
+        var chPhys = new TruckPhysicsParams();
+        foreach (var chLeg in new (string n, float x, float z, float yaw, float psi, R7HubId t)[]
+        {
+            ("Bank_to_AgroA", -90.9f, -110.5f, -121f, 13.7f, R7HubId.AgroA),
+            ("Pack_to_Customs", -24.1f, -18.4f, 129f, 5.6f, R7HubId.Customs),
+        })
+        {
+            var chState = new TruckPhysicsState { ArticulationAngleDeg = chLeg.psi };
+            var chAd = new PortTripAutoDriveController();
+            var chBay = PortTripR7RoadGraph.GetHubBay(chLeg.t);
+            chAd.SetEnabled(true);
+            float rad0 = chLeg.yaw * (float)Math.PI / 180f;
+            chAd.PlanRoute(chGraph, chLeg.x, chLeg.z, (float)Math.Sin(rad0), (float)Math.Cos(rad0), chLeg.t);
+            float cx = chLeg.x, cz = chLeg.z, cy = chLeg.yaw, maxPsi = 0f;
+            int brkSw = 0; bool prevB = false;
+            for (int i = 0; i < 2000; i++)
+            {
+                var tr = PortTripTruckPhysics.ComputeTrailerPose(cx, cz, cy, chState.ArticulationAngleDeg, chPhys);
+                var cmd = chAd.Evaluate(chGraph, null, cx, cz, cy, chState.ForwardSpeed, tr.CenterX, tr.CenterZ, tr.YawDeg, chPhys, 0.02f);
+                var o = PortTripTruckPhysics.Step(ref chState, cmd.Throttle, cmd.Steer, cmd.Brake, 0.02f, chPhys, isAutoDrive: true);
+                float midRad = (cy + o.YawDeltaRad * 0.5f * 180f / (float)Math.PI) * (float)Math.PI / 180f;
+                cx += (float)Math.Sin(midRad) * o.ForwardSpeed * 0.02f;
+                cz += (float)Math.Cos(midRad) * o.ForwardSpeed * 0.02f;
+                cy = PortTripTruckPhysics.NormalizeAngleDeg(cy + o.YawDeltaRad * 180f / (float)Math.PI);
+                if (cmd.Brake != prevB) { brkSw++; prevB = cmd.Brake; }
+                if (Math.Abs(o.ArticulationAngleDeg) > maxPsi) maxPsi = Math.Abs(o.ArticulationAngleDeg);
+                var trNow = PortTripTruckPhysics.ComputeTrailerPose(cx, cz, cy, chState.ArticulationAngleDeg, chPhys);
+                if (PortTripTruckPhysics.IsTrailerInBay(trNow.CenterX, trNow.CenterZ, trNow.YawDeg, chBay, chPhys) && Math.Abs(chState.ForwardSpeed) <= 0.35f)
+                    break;
+            }
+            AssertTrue(brkSw < 60, $"AD.LowBrakeChatter.{chLeg.n}");
+            AssertTrue(maxPsi < 50f, $"AD.NoJackknifeExit.{chLeg.n}");
+        }
     }
 }

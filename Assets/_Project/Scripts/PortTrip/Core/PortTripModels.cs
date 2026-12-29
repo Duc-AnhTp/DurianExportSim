@@ -50,6 +50,14 @@ namespace Game.PortTrip.Core
         Delivered = 3
     }
 
+    public static class CargoVisuals
+    {
+        public static bool FinishOnDeparture(float speed, bool animating) => speed > 0.08f && animating;
+
+        public static (bool crates, bool seal, float doorAngle) Final(CargoStage stage) =>
+            (stage != CargoStage.Empty, stage == CargoStage.QuarantineSealed || stage == CargoStage.Delivered, 0f);
+    }
+
     public enum TripPhase
     {
         ContractSelect = 0,
