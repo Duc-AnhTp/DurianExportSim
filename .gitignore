@@ -1,4 +1,3 @@
-# Unity generated folders
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
@@ -9,12 +8,9 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 
-# .NET CLI artifacts
 Tools/**/bin/
 Tools/**/obj/
-Tools/Sim/out/
 
-# IDE / OS
 .vs/
 .idea/
 .serena/
@@ -32,8 +28,11 @@ Tools/Sim/out/
 .DS_Store
 Thumbs.db
 
-# Raw third-party SFX inbox & generated screenshot audits
-Tools/Assets-Inbox/Kenney/interface-sounds/
-Tools/Assets-Inbox/Kenney/ui-audio/
-Tools/Assets-Inbox/Kenney/ui-pack/
-Artifacts/UIAudit/
+cloud/public/game/
+cloud/public/downloads/
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+__pycache__/
+*.pyc

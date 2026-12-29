@@ -1,7 +1,4 @@
-/* PortTrip Cloud ERP — Design Tokens & Bright Presentation Theme
- * Generated via ui-ux-pro-max (--design-system) for Logistics / Maritime Cloud ERP
- * Contrast checked >= 4.5:1 for light presentation projector readability.
- */
+/* 云端门户的颜色、间距与字体变量 */
 :root {
   --color-primary: #2563EB;
   --color-primary-dark: #1D4ED8;
@@ -75,13 +72,13 @@ body {
   border: 0;
 }
 
-/* Focus accessibility */
+/* 键盘焦点提示 */
 :focus-visible {
   outline: 3px solid var(--color-ring);
   outline-offset: 2px;
 }
 
-/* Top Navbar */
+/* 顶部导航栏 */
 .topbar {
   position: sticky;
   top: 0;
@@ -166,7 +163,7 @@ body {
   flex-wrap: wrap;
 }
 
-/* Status Pill */
+/* 连接状态标识 */
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -210,7 +207,7 @@ body {
 .status-pill.is-offline .status-dot,
 .status-pill.is-error .status-dot { background: #DC2626; }
 
-/* Language Toggle */
+/* 语言切换 */
 .lang-toggle {
   display: inline-flex;
   border: 1px solid var(--color-border);
@@ -236,7 +233,7 @@ body {
   color: #fff;
 }
 
-/* Main Container */
+/* 主内容区 */
 .container {
   max-width: 1320px;
   margin: 0 auto;
@@ -246,7 +243,7 @@ body {
   gap: 24px;
 }
 
-/* Cards */
+/* 内容卡片 */
 .card {
   background: var(--color-card);
   border: 1px solid var(--color-border);
@@ -280,7 +277,7 @@ body {
   color: var(--color-muted-ink);
 }
 
-/* Hero / Game Panel */
+/* 游戏面板 */
 .hero-card {
   padding: 18px;
 }
@@ -332,7 +329,7 @@ body {
 .nick-msg.err { color: var(--color-danger); font-weight: 600; }
 .nick-msg.ok { color: var(--color-emerald); font-weight: 600; }
 
-/* Buttons */
+/* 操作按钮 */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -372,7 +369,7 @@ body {
 }
 .btn-outline:hover { background: var(--color-bg); }
 
-/* 3D WebGL Frame */
+/* 三维游戏容器 */
 .game-frame-wrap {
   position: relative;
   width: 100%;
@@ -477,7 +474,7 @@ body {
   font-weight: 500;
 }
 
-/* KPI Strip */
+/* 关键指标栏 */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -515,14 +512,14 @@ body {
   color: var(--color-muted-ink);
 }
 
-/* Grid Sections */
+/* 分栏网格 */
 .two-col {
   display: grid;
   grid-template-columns: 1fr;
   gap: 20px;
 }
 
-/* Filter Toolbar */
+/* 筛选工具栏 */
 .filters {
   display: flex;
   gap: 8px;
@@ -541,7 +538,7 @@ body {
   min-height: 38px;
 }
 
-/* Tables */
+/* 数据表格 */
 .table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -586,7 +583,7 @@ tbody tr:hover {
 .pos { color: var(--color-emerald); font-weight: 700; }
 .neg { color: var(--color-danger); font-weight: 700; }
 
-/* Badges */
+/* 标记样式 */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -617,7 +614,7 @@ tbody tr:hover {
   font-size: 0.9rem;
 }
 
-/* Charts */
+/* 统计图表 */
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -662,7 +659,7 @@ tbody tr:hover {
 .bar-fill.accent { background: var(--color-accent); }
 .bar-fill.teal { background: var(--color-teal); }
 
-/* Download & 3D Asset Cards */
+/* 下载与三维模型卡片 */
 .download-grid {
   display: grid;
   grid-template-columns: 1.2fr 0.8fr;

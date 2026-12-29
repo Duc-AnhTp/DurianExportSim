@@ -1,7 +1,7 @@
-// Simplified version of the SDF Surface shader :
-// - No support for Bevel, Bump or envmap
-// - Diffuse only lighting
-// - Fully supports only 1 directional light. Other lights can affect it, but it will be per-vertex/SH.
+// 简化距离场表面着色器
+// 不支持倒角、凹凸或环境贴图
+// 仅漫反射光照
+// 仅完整支持一盏平行光，其余光源按顶点或球谐函数处理。
 
 Shader "TextMeshPro/Mobile/Distance Field (Surface)" {
 
@@ -24,7 +24,7 @@ Properties {
 	_WeightNormal		("Weight Normal", float) = 0
 	_WeightBold			("Weight Bold", float) = 0.5
 
-	// Should not be directly exposed to the user
+	// 不直接向用户开放。
 	_ShaderFlags		("Flags", float) = 0
 	_ScaleRatioA		("Scale RatioA", float) = 1
 	_ScaleRatioB		("Scale RatioB", float) = 1
@@ -43,8 +43,8 @@ Properties {
 	_VertexOffsetY		("Vertex OffsetY", float) = 0
 
 	_CullMode			("Cull Mode", Float) = 0
-	//_MaskCoord		("Mask Coords", vector) = (0,0,0,0)
-	//_MaskSoftness		("Mask Softness", float) = 0
+	// 已停用的设置 _MaskCoord		("Mask Coords", vector) = (0,0,0,0)
+	// 已停用的设置 _MaskSoftness		("Mask Softness", float) = 0
 }
 
 SubShader {
@@ -75,7 +75,7 @@ SubShader {
 		float2	uv_MainTex;
 		float2	uv2_FaceTex;
 		float2  uv2_OutlineTex;
-		float2	param;					// Weight, Scale
+		float2	param;					// 字重和缩放
 		float3	viewDirEnv;
 	};
 
@@ -83,7 +83,7 @@ SubShader {
 
 	ENDCG
 
-	// Pass to render object as a shadow caster
+	// 阴影投射通道
 	Pass
 	{
 		Name "Caster"

@@ -38,18 +38,13 @@ namespace Game.PortTrip.Core
         public string ShortReasonKey;
     }
 
-    /// <summary>
-    /// Pure C# model for Item 81 (3-tab guide, route progress with A/B fork dimming,
-    /// first-run & contextual hint persistence with QA isolation).
-    /// </summary>
+    /// <summary>管理三页指南、路线进度和首次提示。</summary>
     public static class PortTripR7Guide
     {
         public const string SeenPrefsKey = "PortTripAutoDrive_GuideSeen_v1";
         public const string HintsPrefsKey = "PortTripAutoDrive_GuideHints_v1";
 
-        /// <summary>
-        /// When true (set by QA driver), reads/writes stay in memory so QA NEVER alters normal player prefs.
-        /// </summary>
+        /// <summary>启用内存模式可隔离测试数据与玩家偏好。</summary>
         public static bool UseMemoryOverride;
         static bool _memSeen;
         static bool _memHints = true;
@@ -107,10 +102,7 @@ namespace Game.PortTrip.Core
             };
         }
 
-        /// <summary>
-        /// Evaluates status (Done / Next / Pending / Dimmed) for all 8 route nodes,
-        /// highlighting the active next stop and dimming the unselected Buyer A/B branch after signing.
-        /// </summary>
+        /// <summary>计算各站已完成、下一站、待办或淡化状态。</summary>
         public static List<GuideNodeState> EvaluateRouteProgress(
             R7Stage stage,
             R7HubId activeTargetHub,

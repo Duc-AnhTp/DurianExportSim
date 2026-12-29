@@ -13,7 +13,7 @@ export const ALLOWED_PLATFORMS = ["win64", "webgl", "api"] as const;
 export const ALLOWED_LANGS = ["ZH", "EN"] as const;
 export const ALLOWED_RANKS = ["S", "A", "B", "C", "D", "F"] as const;
 
-// Allowed nickname characters: Latin/digits, CJK Unified Ideographs, space, _, -, dot/middle-dot
+// 昵称仅允许规定的拉丁字母、数字、汉字和分隔符。
 const NICK_REGEX = /^[\p{Script=Han}a-zA-Z0-9 _\-·.]{1,24}$/u;
 const IDEM_REGEX = /^[a-zA-Z0-9_\-:.]{8,96}$/;
 const SESSION_CODE_REGEX = /^[a-zA-Z0-9_\-]{6,40}$/;

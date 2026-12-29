@@ -3,13 +3,7 @@ using UnityEngine;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Dynamic elevated rear chase camera tailored for the articulated tractor + 20ft reefer trailer (Q8):
-    /// - High behind tail so container rear doors, seal & road ahead stay crisp
-    /// - Smoothly widens FOV & pulls slightly back during turns to show trailer swing
-    /// - Transitions smoothly to an angled overhead yard camera when reversing (never flips 180!)
-    /// - Soft anti-occlusion sphere-cast so buildings never hide the rig
-    /// </summary>
+    /// <summary>适合铰接车辆的高位后方跟随相机。</summary>
     public sealed class PortTripCameraController : MonoBehaviour
     {
         public Transform Target;
@@ -23,12 +17,12 @@ namespace Game.PortTrip.Runtime
         public Vector3 CustomPanoramaLook;
         public float MinX = -260f, MaxX = 260f, MinZ = -170f, MaxZ = 160f;
 
-        // Legacy isometric offset (kept intact for r1-r6)
+        // 等距视角偏移量
         public Vector3 FollowOffset = new Vector3(-20f, 30f, -28f);
         public float SmoothTime = 0.22f;
         public float LeadDistance = 9.5f;
 
-        // Articulated high rear chase framing (Q8)
+        // 铰接车高位追踪构图
         public float ChaseDistance = 26.5f;
         public float ChaseHeight = 16.5f;
         public float ChaseLookAhead = 12.5f;
@@ -163,7 +157,7 @@ namespace Game.PortTrip.Runtime
 
             if (ChaseHeadingMode)
             {
-                // Always follow tractor cab yaw (never flips 180 on reverse!)
+                // 始终跟随车头方向，倒车时不翻转视角。
                 float targetYaw = Target.eulerAngles.y;
                 if (!_yawInitialized)
                 {
@@ -175,7 +169,7 @@ namespace Game.PortTrip.Runtime
                     _currentYaw = Mathf.SmoothDampAngle(_currentYaw, targetYaw, ref _yawVelocity, YawSmoothTime, Mathf.Infinity, clampedDt);
                 }
 
-                // Dynamic turn widening & reverse yard mode (Q8)
+                // 转弯时拉宽视野，倒车时切换场地视角。
                 float turnTarget = 0f;
                 bool reversing = false;
                 if (Truck != null)
@@ -201,7 +195,7 @@ namespace Game.PortTrip.Runtime
                 float normalDist = ChaseDistance + speedBoost * 0.35f + _turnBlend * 3.5f;
                 float normalHeight = ChaseHeight + _turnBlend * 2.8f;
 
-                // Reverse yard view: elevated slightly offset angle to frame trailer tail + parking bay clearly
+                // 倒车时抬高并侧移视点，便于观察挂车。
                 float activeDist = Mathf.Lerp(normalDist, ReverseYardBack, _reverseBlend);
                 float activeHeight = Mathf.Lerp(normalHeight, ReverseYardHeight, _reverseBlend);
                 float sideOffset = _reverseBlend * 5.2f;
@@ -214,7 +208,7 @@ namespace Game.PortTrip.Runtime
                 Vector3 desiredPos = ClampCamera(focusBase - headingFwd * activeDist + headingRight * sideOffset + Vector3.up * activeHeight);
                 Vector3 lookPoint = focusBase + headingFwd * Mathf.Lerp(ChaseLookAhead + speedBoost, -3.5f, _reverseBlend) + Vector3.up * 1.4f;
 
-                // Soft anti-occlusion sphere-cast ignoring both tractor AND trailer colliders!
+                // 用球形投射检测遮挡，排除牵引车与挂车。
                 float targetFrac = 1f;
                 IsOccluded = false;
                 if (EnableAntiOcclusion)

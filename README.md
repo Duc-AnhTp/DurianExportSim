@@ -1,43 +1,48 @@
-# Mùa Vàng Xuyên Biên Giới (`v2.3.0`)
+# PortTrip 国际冷链外贸模拟
 
-Mô phỏng giáo dục điều hành xuất khẩu sầu riêng **12 tháng** theo lượt (ngoại tuyến, 5–10 phút), dành cho sinh viên kinh tế / logistics và giảng viên kiểm mã replay công bằng.
+从出口总部签约出发，驾驶冷藏半挂车完成融资、采购、包装、报关和交货。结算页按美元列出月度损益。默认语言为简体中文，点击 EN 可切换到英语。
 
-> **Trạng thái nhánh hiện tại (`Duc-AnhTp/docs-mua-vang-release`):** Đã nâng cấp mã nguồn Core, Replay, `Tools/Shared/ReplayAssert`, `Tools/Tests`, `Tools/Sim`, `loc.txt` (203 key VI/EN/ZH), font tĩnh subset `NotoSansSC-Regular.otf` + `OFL.txt` + `NOTO-CJK-LICENSE.txt`, Editor tools (`LocCharsetExporter`, `TmpFontSetupUtility`, `SceneSetupUtility.FullSetupCli`, `ProjectSetupValidator`, `GlyphCheck`, `FixtureVerifier`, `BuildScripts`) và UI TMP tách view (`GoldenSeasonView`, `MonthReportView`, `EndGameView`, `HelpPopup`, `RiskConfirmPopup`, `UIFactory`, `UITheme`, `Localization`, `SparklineChart`, `DebugGameView`). **Biên dịch thực đạt 0 Warning / 0 Error trên `.NET SDK 8.0.428` (`-warnaserror`).** Còn các gate phụ thuộc môi trường chưa hoàn tất (WDAC `0x800711C7` chặn thực thi DLL local, chưa cài Unity Editor để dựng scene `Gameplay.unity`/TMP SDF/build Win64/WebGL, chưa chạy MacBook thật và playtest ≥8 người thật) — xem [QA/ReleaseChecklist.md](QA/ReleaseChecklist.md) và [QA/EnvBaseline.md](QA/EnvBaseline.md).
+- [云端经营平台](https://porttrip-cloud-erp.porttrip-cloud-erp-worker.workers.dev/)
+- [直接进入游戏](https://porttrip-cloud-erp.porttrip-cloud-erp-worker.workers.dev/game/)
+- [桌面版下载](https://porttrip-cloud-erp.porttrip-cloud-erp-worker.workers.dev/api/download/win64)
 
-## Kiến trúc (phụ thuộc 1 chiều)
-`UI (GoldenSeasonView / DebugGameView)` → `GameSession` → `EconomyEngine` → `(Balance, Events, GameModels, TokenValidation, ReplayCodec, DeterministicRandom)`
-- `Assets/_Project/Scripts/Core/Game.Core.asmdef`: `"noEngineReferences": true` (thuần C#, **không** tham chiếu `UnityEngine`).
-- RNG: FNV-1a 32-bit UTF-16 + xorshift32, seed `"{Balance.RulesetVersion}_{Seed}"` (không dùng `StudentId`), đúng **19 lần rút/tháng**.
-- `StudentId`: ASCII chữ/số `1–20` ký tự; `Seed`: ASCII chữ/số `1–16` ký tự; chuẩn hóa **1 lần**, giữ số `0` đầu.
-- Replay: `v2.3.0|<RulesetHash12>|<MSSV>|<Seed>|<T1-...-Tn>` (7 ký tự/tháng, bước `0.1`), tách `ReplayMode.Draft` vs `ReplayMode.Submission`.
+## 打开项目
 
-## Tài liệu hướng dẫn & đặc tả
-- Đặc tả & kế hoạch: `docs/superpowers/specs/` và `docs/superpowers/plans/2026-12-23-mua-vang-release.md`.
-- Hướng dẫn người chơi / phòng máy: [HUONG-DAN.txt](HUONG-DAN.txt).
-- Biên bản môi trường & WDAC: [QA/EnvBaseline.md](QA/EnvBaseline.md).
-- Báo cáo cân bằng & `noExpand`: [QA/BalanceReport-v2.3.0.md](QA/BalanceReport-v2.3.0.md).
-- Quy trình dựng scene TMP & build Unity: [QA/UnitySetupRunbook.md](QA/UnitySetupRunbook.md).
-- Ma trận kiểm thử & Go/No-Go: [QA/Matrix.csv](QA/Matrix.csv), [QA/ReleaseChecklist.md](QA/ReleaseChecklist.md), [QA/RollbackRunbook.md](QA/RollbackRunbook.md).
-- CI `.NET 8` fail-closed: `.github/workflows/dotnet-ci.yml`.
+使用 Unity Hub 安装 Unity 2022.3.62f2 和 WebGL 构建支持。在 Windows 上将本目录作为项目打开，首次导入需联网获取依赖。打开唯一的构建场景 `Assets/_Project/Scenes/PortTripR7.unity`，点击播放。项目自带简体中文字体子集、距离场字体、码头模型和音效。
 
-## Lệnh kiểm thử & kiểm mã giảng viên (`.NET 8`)
+用 WASD 或方向键驾驶，空格制动。按 G 切换自动驾驶，手动输入可随时接管。按 M 查看地图，按 E 重开站点，按 Esc 暂停。车头和挂车都要进入指定车位。
+
+## 运行核心测试
+
+在项目根目录打开 PowerShell。下列命令使用编辑器自带的编译器、参考程序集和运行时，无需另装开发套件。若编辑器位于其他目录，请修改第一行。
+
 ```powershell
-# Kiểm môi trường (exit 0 khi đạt, exit 2 khi WDAC chặn, exit 1 khi thiếu SDK 8)
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/EnvCheck/check_env.ps1
-
-# Chạy toàn bộ unit tests (Core, Replay, CashBridge, 8 sự kiện, T12, LocChecks, ReplayAssert)
-dotnet run -c Release --project Tools/Tests
-
-# Chạy mô phỏng cân bằng C# (480 chiến thuật × 200 seed và 2.000 seed mới)
-dotnet run -c Release --project Tools/Sim -- --offset 0 --count 200 --out-dir QA --assert-targets
-dotnet run -c Release --project Tools/Sim -- --offset 20000 --count 2000 --out-dir QA --assert-targets
-
-# Giảng viên kiểm mã replay nộp bài (1 mã hoặc theo lô CSV: student_id,seed,replay_code)
-dotnet run -c Release --project Tools/Tests -- --verify-code "<CODE>" --id "<MSSV>" --seed "<SEED>"
-dotnet run -c Release --project Tools/Tests -- --verify-batch "<SUBMISSIONS_CSV>"
+$ed = "$env:LOCALAPPDATA\Unity\Hub\Editor\2022.3.62f2\Editor"
+$ref = "$ed\Data\MonoBleedingEdge\lib\mono\4.7.2-api"
+$refs = 'mscorlib','System','System.Core' | ForEach-Object { "/r:$ref\$_.dll" }
+New-Item -ItemType Directory -Force Builds | Out-Null
+& "$ed\Data\NetCoreRuntime\dotnet.exe" "$ed\Data\DotNetSdkRoslyn\csc.dll" /nologo /nostdlib /langversion:9 /warnaserror /out:Builds/PortTripTests.exe $refs Assets/_Project/Scripts/PortTrip/Core/*.cs Tools/PortTripTests/Program.cs
+if ($LASTEXITCODE) { throw "编译失败" }
+& "$ed\Data\MonoBleedingEdge\bin\mono.exe" Builds/PortTripTests.exe
 ```
 
-## Build Unity (khi đã cài Unity 2022.3.62f2 LTS+ với module Win64 Mono & WebGL)
-1. Mở repo bằng Unity Hub, xác nhận `Assets/_Project/Scenes/Gameplay.unity` ở index `0` và font tĩnh `Assets/_Project/Fonts/MuaVang-SDF.asset` (`NotoSansSC-Regular.otf` + `OFL.txt` + `NOTO-CJK-LICENSE.txt`).
-2. Chạy 1 lệnh **`Tools/Mua Vang/Run Full Editor Setup (SDF + Scene + Verify)`** (`SceneSetupUtility.FullSetupCli` trong batchmode) để xuất `Assets/_Project/Editor/Charset.txt`, tạo/cập nhật static `MuaVang-SDF.asset` (giữ nguyên GUID), dựng/cập nhật `Gameplay.unity` (Main Camera, EventSystem khớp input backend, `GameRoot`), chạy `ProjectSetupValidator`, `GlyphCheck` (`0` missing), và `FixtureVerifier` (`10/10`, sai số `<= 1e-9`).
-3. Build Windows x86-64 Mono ZIP (`BuildScripts.BuildWin64MonoCli`) và/hoặc WebGL (`BuildScripts.BuildWebGLCli`) — cả hai đều sao chép `OFL.txt` và `NOTO-CJK-LICENSE.txt` kèm thư mục output.
+测试涵盖车辆与挂车几何、转弯、信号灯、自动驾驶、交付时限、损益、操作指南、历史记录和离线队列。通过时输出 `failed=0`。
+
+## 构建正式版
+
+关闭此项目的编辑器窗口。沿用上面的变量和输出目录，逐个执行下列命令。每个构建都会检查内置字体字符表，构建失败时请先检查对应日志。
+
+```powershell
+foreach ($target in 'Win64','WebGL') {
+    $method = "Game.EditorTools.PortTrip.PortTripBuildScripts.Build${target}CleanCli"
+    & "$ed\Unity.exe" -batchmode --burst-disable-compilation -nographics -quit -projectPath "$pwd" -buildTarget $target -executeMethod $method -logFile "$pwd\Builds\$target.log" | Out-Null
+    if ($LASTEXITCODE) { throw "构建失败" }
+}
+python Tools/Cloud/package_games.py
+```
+
+使用 Python 3.12 打包。桌面版程序位于 `Builds/Win64/PortTrip.exe`，加 `-cloud-offline` 参数可离线启动。网页版位于 `Builds/PortTrip_WebGL`，请通过本地网页服务访问。两个游戏压缩包生成在 `Builds`，内含启动脚本、操作指南和第三方许可。
+
+## 云端部署
+
+先运行本地数据库与接口测试，再准备网页和下载分块。具体步骤见[云端部署说明](cloud/README.md)。示例数据库仅供离线查看，不要导入正式数据库。

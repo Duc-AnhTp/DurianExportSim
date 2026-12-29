@@ -1,4 +1,4 @@
-# Cloudflare Workers Static Assets response headers for PortTrip Cloud ERP (r7)
+# 云端门户静态资源响应头
 
 /*
   X-Content-Type-Options: nosniff

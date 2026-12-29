@@ -20,7 +20,7 @@ namespace Game.PortTrip.Core
                         HiddenPayB = PaymentScenario.OnTimeDay30,
                         MacroEvent = R7MacroEvent.CoScrutinyMfn12,
                         CustomsEvent = R7CustomsEvent.RedChannelInspect,
-                        RouteEvent = R7RouteEvent.None // 2-event light showcase
+                        RouteEvent = R7RouteEvent.None // 仅触发两个事件的演示场景
                     };
 
                 case R7DemoPreset.MfnRedChannelStorm:
@@ -70,7 +70,7 @@ namespace Game.PortTrip.Core
             }
         }
 
-        // Compare at the same precision serialized in R7DecisionTrace.
+        // 先统一为决策记录的序列化精度，再比较数值。
         public static bool IsDeliveryLate(double seconds, double deadline) => Math.Round(seconds, 3) > deadline;
 
         public static double GetSlaDeadlineSeconds(R7MarketSnapshot market)
@@ -89,28 +89,25 @@ namespace Game.PortTrip.Core
             return baseCost;
         }
 
-        /// <summary>
-        /// Maximum price a buyer will accept for the given 3-axis combination.
-        /// Keeps negotiation intuitive, fair, and clearly responsive to Grade + Incoterms + PayTerm + Macro Event.
-        /// </summary>
+        /// <summary>按三项谈判条件计算买方可接受的最高价格。</summary>
         public static int GetBuyerCeilingUsd(R7MarketSnapshot market, ContractId buyer, R7Grade grade, R7Incoterm incoterm, R7PayTerm payTerm)
         {
             int c = grade == R7Grade.Premium ? 422000 : 395000;
-            // Slight natural buyer differentiation (Buyer A seaport slightly favors DDP/volume, Buyer B land port slightly favors fast turnover)
+            // 区分海港与陆路买方的报价。
             if (buyer == ContractId.A) c += 3000;
             else c += 1000;
 
             if (incoterm == R7Incoterm.CIF) c += 14000;
             else if (incoterm == R7Incoterm.DDP) c += 28000;
 
-            if (payTerm == R7PayTerm.TTSight) c -= 6000; // Seller trades price for fast 10d cash
+            if (payTerm == R7PayTerm.TTSight) c -= 6000; // 卖方让价换取十天回款。
             else if (payTerm == R7PayTerm.LC30) c += 0;
-            else if (payTerm == R7PayTerm.Net30) c += 6000; // Highest headline price, late risk!
+            else if (payTerm == R7PayTerm.Net30) c += 6000; // 报价最高，同时承担逾期风险。
 
             if (market != null && market.MacroEvent == R7MacroEvent.HolidayRush)
                 c += R7Constants.HolidayRushCeilingBonus;
 
-            // Clamp smoothly within spec bounds
+            // 将价格限制在规定区间内。
             if (c < R7Constants.MinOfferUsd) c = R7Constants.MinOfferUsd;
             if (c > R7Constants.MaxOfferUsd + (market != null && market.MacroEvent == R7MacroEvent.HolidayRush ? R7Constants.HolidayRushCeilingBonus : 0))
                 c = R7Constants.MaxOfferUsd + (market != null && market.MacroEvent == R7MacroEvent.HolidayRush ? R7Constants.HolidayRushCeilingBonus : 0);
@@ -156,7 +153,7 @@ namespace Game.PortTrip.Core
 
             if (roundOneBased <= 1)
             {
-                // Round 1: structured Counter-offer on all 3 axes!
+                // 第一轮同时调整三项条件并还价。
                 var counter = offer.Clone();
                 counter.PriceUsd = RoundTo5k(ceil);
                 if (counter.PriceUsd > ceil) counter.PriceUsd -= 5000;
@@ -242,7 +239,7 @@ namespace Game.PortTrip.Core
             int qualClaim = 0;
             if (qClamped < 85)
             {
-                // Proportional claim deduction below 85% quality threshold (e.g. 80% -> 5% deficit -> 3.5% of gross)
+                // 质量低于百分之八十五时按比例扣除索赔款。
                 double claimRate = (85 - qClamped) * 0.007;
                 qualClaim = (int)Math.Round(gross * claimRate, MidpointRounding.AwayFromZero);
             }

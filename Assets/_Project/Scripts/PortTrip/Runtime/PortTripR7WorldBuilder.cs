@@ -5,13 +5,7 @@ using UnityEngine;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// 7-Hub 3D international export regional world (500m x 340m, river + 3 bridges).
-    /// Distinct architecture, supported 3D ZH/EN signboards, layered low-poly hills,
-    /// road continuations beyond gates, animated gantry cranes, cargo ship, barrier arms,
-    /// Red/Green customs lights, Reefer cold-vapor mist, workers & ambient outer-loop trucks.
-    /// ALL animations use Time.deltaTime so they freeze 100% accurately when Time.timeScale == 0.
-    /// </summary>
+    /// <summary>构建国际出口业务节点及周边三维场景。</summary>
     public sealed class PortTripR7WorldBuilder : MonoBehaviour
     {
         public Material StandardMaterialTemplate;
@@ -27,7 +21,7 @@ namespace Game.PortTrip.Runtime
         public System.Action<R7HubId> OnHubEntered;
         public System.Action<R7HubId> OnHubExited;
 
-        // QA inspection metrics
+        // 场景检查指标
         public float AnimTime { get; private set; }
         public int TotalBuildingCount { get; private set; }
         public int TotalSolidBuildingColliders { get; private set; }
@@ -275,21 +269,20 @@ namespace Game.PortTrip.Runtime
             var northQuay = MakeStd(Color.white, 0.14f, 0f, PortTripTextures.CreateConcreteTex(), new Vector2(40f, 14f));
             var curb = MakeStd(Color.white, 0.2f, 0f, PortTripTextures.CreateStripeBannerTex(new Color(0.94f, 0.72f, 0.14f), new Color(0.24f, 0.26f, 0.28f)), new Vector2(36f, 1f));
 
-            // South landmass (z: -170 .. +11)
+            // 南岸陆地
             Box(root, "LandSouth", new Vector3(0f, -1.0f, -79.5f), new Vector3(500f, 2.0f, 181f), southGround, true);
-            // North landmass (z: +33 .. +132)
+            // 北岸陆地
             Box(root, "LandNorth", new Vector3(0f, -1.0f, 82.5f), new Vector3(500f, 2.0f, 99f), northQuay, true);
-            // Scenic NE hill land behind Land Port B
+            // 陆路口岸东北侧的山地
             Box(root, "LandHillsNE", new Vector3(205f, -1.0f, 152f), new Vector3(160f, 2.0f, 52f), MakeStd(new Color(0.42f, 0.56f, 0.36f), 0.08f), true);
 
-            // Outer guard walls matching PortTripR7RoadGraph bounds [-250..250, -170..170]
-            // Single continuous North sea wall (v8: closes former gap x=123..160 at z=131 with NO duplicate segment!)
+            // 沿路网边界设置护栏。
             Box(root, "Wall_S", new Vector3(0f, 0.8f, -162f), new Vector3(490f, 1.6f, 1.8f), curb, true);
             Box(root, "Wall_W", new Vector3(-242f, 0.8f, -15f), new Vector3(1.8f, 1.6f, 296f), curb, true);
             Box(root, "Wall_E", new Vector3(242f, 0.8f, -15f), new Vector3(1.8f, 1.6f, 296f), curb, true);
             Box(root, "Wall_N", new Vector3(0f, 0.8f, 131f), new Vector3(486f, 1.6f, 1.6f), curb, true);
 
-            // Layered low-poly hills framing every horizon (no empty grass voids!)
+            // 用多层低多边形山体围合远景。
             var rockDark = MakeStd(new Color(0.40f, 0.48f, 0.44f), 0.08f);
             var rockLight = MakeStd(new Color(0.52f, 0.57f, 0.52f), 0.08f);
             var capGreen = MakeStd(new Color(0.24f, 0.50f, 0.28f), 0.10f);
@@ -329,7 +322,7 @@ namespace Game.PortTrip.Runtime
                 cGo.GetComponent<MeshRenderer>().sharedMaterial = capGreen;
             }
 
-            // Road continuation BEYOND Land Port B into cross-border mountain tunnel
+            // 陆路口岸以外的跨境道路延伸段
             var roadMat = MakeStd(Color.white, 0.12f, 0f, PortTripTextures.CreateAsphaltTex(), new Vector2(4f, 2f));
             Box(root, "BorderRoadExt", new Vector3(220f, 0.02f, 115f), new Vector3(60f, 0.04f, PortTripR7RoadGraph.RoadWidth), roadMat);
             var tunnelDark = MakeStd(new Color(0.06f, 0.07f, 0.08f), 0.02f);
@@ -339,15 +332,15 @@ namespace Game.PortTrip.Runtime
             Box(root, "TunnelTop", new Vector3(244f, 9.2f, 115f), new Vector3(3.8f, 2.4f, 18.2f), concrete);
             Box(root, "TunnelHole", new Vector3(245.5f, 4.1f, 115f), new Vector3(1.6f, 8.2f, 13.8f), tunnelDark);
 
-            // Road continuation West BEYOND Seaport A along the quay
+            // 海港向西延伸的码头道路
             Box(root, "PortRoadExt", new Vector3(-214f, 0.02f, 115f), new Vector3(48f, 0.04f, PortTripR7RoadGraph.RoadWidth), roadMat);
 
-            // Lush farm & warehouse blocks inside inner rings
+            // 内环农场和仓库
             PopulateFarmBlock(root, new Vector3(-47.5f, 0f, -55f), 4, 3);
             PopulateFarmBlock(root, new Vector3(52.5f, 0f, -55f), 4, 3);
             PopulateFarmBlock(root, new Vector3(-137.5f, 0f, -55f), 3, 2);
             PopulateFarmBlock(root, new Vector3(140f, 0f, -55f), 2, 2);
-            // North bank logistics yards between bridges (z = 85)
+            // 北岸桥间物流场地
             PopulateLogisticsYard(root, new Vector3(-47.5f, 0f, 85f));
             PopulateLogisticsYard(root, new Vector3(52.5f, 0f, 85f));
         }
@@ -433,7 +426,7 @@ namespace Game.PortTrip.Runtime
                 }
             }
 
-            // Broad paved apron on the open customs approach for slow articulated U-turns.
+            // 在海关入口铺设宽阔的缓冲区。
             Box(root, "AutoDriveUTurnApron", new Vector3(0f, 0.045f, 80f), new Vector3(30f, 0.04f, 30f), roadMat);
         }
 
@@ -446,27 +439,27 @@ namespace Game.PortTrip.Runtime
             var gold = MakeStd(new Color(0.95f, 0.74f, 0.14f), 0.3f);
             var stone = MakeStd(Color.white, 0.12f, 0f, PortTripTextures.CreateSidewalkTex(), new Vector2(10f, 5f));
 
-            // Plaza & setback podium behind separated south-side departure bay
+            // 总部广场和退让后的裙楼
             Box(root, "HQ_Plaza", new Vector3(0f, 0.03f, -126f), new Vector3(76f, 0.06f, 32f), stone);
             Box(root, "HQ_Podium", new Vector3(0f, 3.2f, -129f), new Vector3(36f, 6.4f, 14f), wall, true);
             Box(root, "HQ_LobbyGlass", new Vector3(0f, 2.7f, -121.9f), new Vector3(24f, 4.8f, 0.25f), glass);
             Box(root, "HQ_Canopy", new Vector3(0f, 5.6f, -119.5f), new Vector3(22f, 0.55f, 5.2f), gold);
 
-            // Glass mid-rise landmark tower set back behind the podium
+            // 裙楼后方的玻璃办公楼
             Box(root, "HQ_Tower", new Vector3(0f, 15.0f, -133f), new Vector3(22f, 19f, 11f), darkGlass, true);
             for (int fy = 8; fy <= 22; fy += 4)
                 Box(root, $"HQ_Band_{fy}", new Vector3(0f, fy, -133f), new Vector3(22.6f, 0.55f, 11.6f), wall);
             Box(root, "HQ_Roof", new Vector3(0f, 25.0f, -133f), new Vector3(24f, 1.2f, 12.6f), blue);
             Box(root, "HQ_Spire", new Vector3(0f, 30.2f, -133f), new Vector3(0.9f, 9.5f, 0.9f), gold);
 
-            // Flanking glass financial tower (west wing) set back
+            // 西翼金融大楼
             Box(root, "HQ_WestTower", new Vector3(-25f, 11.0f, -134f), new Vector3(13f, 22f, 10f), darkGlass, true);
             Box(root, "HQ_WestCap", new Vector3(-25f, 22.4f, -134f), new Vector3(14f, 1.0f, 11f), blue);
-            // Plaza planter fountain in front of lobby (clear of bay!)
+            // 大厅前的花坛喷泉避开车位。
             Box(root, "HQ_PlanterRim", new Vector3(15f, 0.35f, -120f), new Vector3(5.6f, 0.7f, 3.6f), wall, true);
             Box(root, "HQ_PlanterWater", new Vector3(15f, 0.62f, -120f), new Vector3(4.6f, 0.2f, 2.6f), glass);
 
-            // Separated HQ departure bay along South curb (clear of HQ intersection!)
+            // 总部南侧的独立发车位
             var hqBay = PortTripR7RoadGraph.GetHubBay(R7HubId.HQ);
             Box(root, "HQ_Pad", new Vector3(hqBay.CenterX, 0.06f, hqBay.CenterZ), new Vector3(hqBay.SizeX, 0.02f, hqBay.SizeZ), MakeEmissive(new Color(0.18f, 0.62f, 0.90f), 0.24f));
 
@@ -480,21 +473,21 @@ namespace Game.PortTrip.Runtime
             var glass = MakeStd(new Color(0.34f, 0.68f, 0.92f), 0.88f, 0.22f);
             var pad = MakeEmissive(new Color(0.48f, 0.36f, 0.86f), 0.26f);
 
-            // Separated pull-in bay along South side of South Highway (clear of intersection & signals!)
+            // 南部干道南侧的独立停车位
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Bank);
             Box(root, "Bank_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), pad);
             Box(root, "Bank_Plaza", new Vector3(-95f, 0.03f, -126f), new Vector3(54f, 0.06f, 26f), MakeStd(Color.white, 0.12f, 0f, PortTripTextures.CreateSidewalkTex(), new Vector2(8f, 4f)));
-            // Trade Bank Glass Tower set back behind lobby podium
+            // 银行大厅后方的玻璃塔楼
             Box(root, "Bank_Podium", new Vector3(-106f, 2.8f, -125f), new Vector3(20f, 5.6f, 12f), frost, true);
             Box(root, "Bank_Building", new Vector3(-106f, 10.2f, -128f), new Vector3(15f, 14f, 10f), glass, true);
             Box(root, "Bank_Crown", new Vector3(-106f, 17.6f, -128f), new Vector3(16.6f, 1.3f, 11.4f), violet);
             Box(root, "Bank_Glass", new Vector3(-106f, 2.7f, -118.9f), new Vector3(14f, 4.4f, 0.25f), glass);
-            // Adjacent Cold-Chain Storage Warehouse with animated frost mist puffs!
+            // 相邻的冷链储存仓库
             Box(root, "Cold_Store", new Vector3(-84f, 4.2f, -125f), new Vector3(18f, 8.4f, 12f), frost, true);
             Box(root, "Cold_Roof", new Vector3(-84f, 8.8f, -125f), new Vector3(19f, 1.0f, 13f), MakeStd(new Color(0.18f, 0.62f, 0.84f), 0.35f));
             Box(root, "Cold_Door", new Vector3(-84f, 2.2f, -118.9f), new Vector3(5.6f, 4.4f, 0.3f), MakeStd(new Color(0.22f, 0.34f, 0.46f)));
 
-            // Animated cold-vapor mist puffs drifting gently out of cold-storage vents
+            // 从冷库飘出的冷雾
             var mistMat = MakeStd(new Color(0.92f, 0.98f, 1.0f, 0.72f), 0.1f);
             for (int i = 0; i < 6; i++)
             {
@@ -516,7 +509,7 @@ namespace Game.PortTrip.Runtime
 
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.AgroA);
             Box(root, "AgroA_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.95f, 0.74f, 0.16f), 0.26f));
-            // Orchard Gateway Arch framing entrance to Agro-Zone A (widened for 20ft articulated rig)
+            // 甲产区果园入口拱门
             Box(root, "AgroA_GateN", new Vector3(-186.5f, 4.0f, -24.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
             Box(root, "AgroA_GateS", new Vector3(-186.5f, 4.0f, -45.5f), new Vector3(1.1f, 8.0f, 1.1f), wood, true);
             Box(root, "AgroA_GateTop", new Vector3(-186.5f, 8.2f, -35f), new Vector3(1.6f, 1.4f, 22.6f), gold);
@@ -548,7 +541,7 @@ namespace Game.PortTrip.Runtime
 
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.AgroB);
             Box(root, "AgroB_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.90f, 0.48f, 0.14f), 0.26f));
-            // Orchard Gateway Arch framing entrance to Agro-Zone B (widened for 20ft articulated rig)
+            // 乙产区果园入口拱门
             Box(root, "AgroB_GateN", new Vector3(181.5f, 4.0f, -10.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
             Box(root, "AgroB_GateS", new Vector3(181.5f, 4.0f, -31.5f), new Vector3(1.1f, 8.0f, 1.1f), roof, true);
             Box(root, "AgroB_GateTop", new Vector3(181.5f, 8.2f, -21f), new Vector3(1.6f, 1.4f, 22.6f), orange);
@@ -574,10 +567,10 @@ namespace Game.PortTrip.Runtime
             var teal = MakeStd(new Color(0.08f, 0.54f, 0.48f), 0.32f);
             var red = MakeStd(new Color(0.86f, 0.24f, 0.20f), 0.3f);
 
-            // Packing Hall shifted slightly south so the separated loading bay (-24.5, -20.5) sits cleanly in front of the docks!
+            // 包装大厅向南退让，为独立车位留出空间。
             Box(root, "Pack_Hall", new Vector3(-32f, 4.2f, -30.0f), new Vector3(24f, 8.4f, 9.2f), white, true);
             Box(root, "Pack_Roof", new Vector3(-32f, 8.8f, -30.0f), new Vector3(25.6f, 1.1f, 10.6f), teal);
-            // 4-corner open intersection canopy widened outside 14m lanes + 20ft rig swing!
+            // 将雨棚四角支柱移至行车道外。
             Box(root, "Pack_ColSW", new Vector3(-15.0f, 4.4f, -26.0f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
             Box(root, "Pack_ColSE", new Vector3(15.0f, 4.4f, -26.0f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
             Box(root, "Pack_ColNW", new Vector3(-15.0f, 4.4f, 6.0f), new Vector3(1.1f, 8.8f, 1.1f), teal, true);
@@ -610,14 +603,14 @@ namespace Game.PortTrip.Runtime
             _custLightRed = MakeEmissive(new Color(1.0f, 0.18f, 0.16f), 1.4f);
             _custLightGreen = MakeEmissive(new Color(0.16f, 0.95f, 0.42f), 1.4f);
 
-            // Separated pull-in inspection bay in front of Customs Office (east of intersection!)
+            // 海关大厅前的独立查验车位
             var bay = PortTripR7RoadGraph.GetHubBay(R7HubId.Customs);
             Box(root, "Cust_Pad", new Vector3(bay.CenterX, 0.055f, bay.CenterZ), new Vector3(bay.SizeX, 0.02f, bay.SizeZ), MakeEmissive(new Color(0.42f, 0.50f, 0.72f), 0.26f));
             Box(root, "Cust_Office", new Vector3(24f, 4.0f, 80.5f), new Vector3(18f, 8f, 12f), cream, true);
             Box(root, "Cust_Roof", new Vector3(24f, 8.4f, 80.5f), new Vector3(19.4f, 1.0f, 13.4f), slate);
             Box(root, "Cust_Trim", new Vector3(24f, 9.1f, 80.5f), new Vector3(20f, 0.4f, 14f), gold);
 
-            // 4-corner open intersection customs canopy outside all 14m road lanes + wide 20ft rig swing!
+            // 海关雨棚支柱避开所有车道。
             Box(root, "Cust_ColSW", new Vector3(-20.0f, 4.4f, 35f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
             Box(root, "Cust_ColSE", new Vector3(20.0f, 4.4f, 35f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
             Box(root, "Cust_ColNW", new Vector3(-20.0f, 4.4f, 78f), new Vector3(1.3f, 8.8f, 1.3f), slate, true);
@@ -628,7 +621,7 @@ namespace Game.PortTrip.Runtime
             Box(root, "Cust_BeamE", new Vector3(20.0f, 8.8f, 56.5f), new Vector3(1.8f, 1.3f, 44.6f), slate);
             Box(root, "Cust_ArchBand", new Vector3(0f, 9.7f, 43.8f), new Vector3(24.4f, 0.45f, 2.2f), gold);
 
-            // Red/Green inspection signal lamps on Customs office face
+            // 海关办公室的红绿查验灯
             Box(root, "Cust_LampBox", new Vector3(14.5f, 5.2f, 69.5f), new Vector3(1.8f, 3.2f, 0.8f), slate);
             _custLampR = Sphere(root, "Cust_RedLamp", new Vector3(14.5f, 6.0f, 69.0f), Vector3.one * 1.1f, _custLightRed).GetComponent<Renderer>();
             _custLampG = Sphere(root, "Cust_GreenLamp", new Vector3(14.5f, 4.4f, 69.0f), Vector3.one * 1.1f, MakeStd(new Color(0.15f, 0.25f, 0.18f))).GetComponent<Renderer>();
@@ -666,13 +659,13 @@ namespace Game.PortTrip.Runtime
 
             _cargoShip = BuildCargoShip(root, new Vector3(-184f, -0.4f, 145f));
 
-            // Stacks
+            // 集装箱堆场
             for (int iz = 0; iz < 2; iz++)
             for (int ih = 0; ih < 2; ih++)
                 Box(root, $"Stack_{iz}_{ih}", new Vector3(-214f, 1.3f + ih * 2.6f, 94f + iz * 3.4f), new Vector3(7f, 2.5f, 2.9f), (iz + ih) % 2 == 0 ? cCoral : cGold, true);
 
             BuildWorker(root, new Vector3(-178f, 0f, 123.5f), Quaternion.Euler(0f, 180f, 0f), new Color(0.98f, 0.44f, 0.12f), R7HubId.SeaportA);
-            // Distinct maritime harbor lighthouse / control tower landmark for Seaport A
+            // 海港灯塔和控制塔
             var lhBlue = MakeStd(new Color(0.10f, 0.44f, 0.72f), 0.35f);
             var lhWhite = MakeStd(new Color(0.96f, 0.97f, 0.98f), 0.25f);
             Box(root, "PortA_ControlBase", new Vector3(-154f, 5.5f, 137f), new Vector3(5.4f, 11f, 5.4f), lhWhite, true);
@@ -683,7 +676,7 @@ namespace Game.PortTrip.Runtime
 
             CreateSupportedSign(root, "hub_s_port_a", new Vector3(-185f, 12.2f, 115f), new Vector3(-185f, 8.6f, 115f), uiFont, Color.white, 7.6f, new Color(0.08f, 0.46f, 0.30f));
 
-            // Real original .obj/.mtl 3D Reefer Terminal Crane Hub model displayed prominently in the port harbor scene
+            // 冷藏码头起重机模型及其材质
             if (ReeferCraneObjPrefab != null)
             {
                 var objInst = Instantiate(ReeferCraneObjPrefab, root);
@@ -691,7 +684,7 @@ namespace Game.PortTrip.Runtime
                 objInst.transform.position = new Vector3(-142f, 0.05f, 127f);
                 objInst.transform.rotation = Quaternion.Euler(0f, 0f, 0f);
                 objInst.transform.localScale = Vector3.one * 1.25f;
-                // Ensure shadows cast cleanly without missing URP/Standard shader warnings
+                // 确保模型使用支持投影的材质。
                 foreach (var r in objInst.GetComponentsInChildren<Renderer>(true))
                 {
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -719,7 +712,7 @@ namespace Game.PortTrip.Runtime
             Box(root, "BorderB_Booth", new Vector3(180f, 2.4f, 125.5f), new Vector3(10f, 4.8f, 4.8f), cream, true);
             Box(root, "BorderB_Win", new Vector3(180f, 2.8f, 123f), new Vector3(7.5f, 1.8f, 0.14f), glass);
 
-            // Red/Green signal lamps on Border Gate B!
+            // 陆路口岸红绿信号灯
             _borderLampR = Sphere(root, "Border_RedLamp", new Vector3(187.8f, 7.2f, 107.6f), Vector3.one * 1.1f, _borderLightRed).GetComponent<Renderer>();
             _borderLampG = Sphere(root, "Border_GreenLamp", new Vector3(187.8f, 5.6f, 107.6f), Vector3.one * 1.1f, MakeStd(new Color(0.15f, 0.25f, 0.18f))).GetComponent<Renderer>();
 
@@ -729,12 +722,12 @@ namespace Game.PortTrip.Runtime
             _borderArm = arm;
             Box(arm, "BorderArm", new Vector3(0f, 0f, -6.2f), new Vector3(0.32f, 0.32f, 12.2f), red);
 
-            // Queued trucks past customs gate
+            // 关卡外的排队货车
             BuildMiniTruck(root, new Vector3(210f, 0f, 115f), Quaternion.Euler(0f, 90f, 0f), new Color(0.86f, 0.88f, 0.90f));
             BuildMiniTruck(root, new Vector3(222f, 0f, 115f), Quaternion.Euler(0f, 90f, 0f), new Color(0.22f, 0.48f, 0.72f));
 
             BuildWorker(root, new Vector3(186f, 0f, 122.5f), Quaternion.Euler(0f, 180f, 0f), new Color(0.98f, 0.44f, 0.12f), R7HubId.LandPortB);
-            // Distinct terracotta/gold border watchtower landmark for Land Port B
+            // 边境瞭望塔的赤陶色和金色外观
             Box(root, "BorderB_Tower", new Vector3(190f, 7.8f, 129f), new Vector3(6.2f, 15.6f, 6.2f), cream, true);
             Box(root, "BorderB_TowerRoof", new Vector3(190f, 16.4f, 129f), new Vector3(8.6f, 1.8f, 8.6f), red);
             Box(root, "BorderB_TowerFinial", new Vector3(190f, 18.2f, 129f), new Vector3(4.0f, 1.2f, 4.0f), gold);
@@ -753,14 +746,14 @@ namespace Game.PortTrip.Runtime
                 BuildPalmTree(root, new Vector3(x, 0f, -88f), trunk, leaf);
                 BuildPalmTree(root, new Vector3(x, 0f, 3f), trunk, leaf);
             }
-            // Supported roadside junction signboards positioned on LEFT side (NEVER behind top-right minimap!)
+            // 路口两侧带支架的指示牌
             CreateSupportedSign(root, "jct_south", new Vector3(-28f, 7.8f, -86f), new Vector3(-28f, 0f, -86f), uiFont, new Color(1f, 0.96f, 0.78f), 4.6f, new Color(0.08f, 0.28f, 0.22f));
             CreateSupportedSign(root, "jct_north", new Vector3(-22f, 7.8f, 101f), new Vector3(-22f, 0f, 101f), uiFont, new Color(1f, 0.96f, 0.78f), 4.6f, new Color(0.08f, 0.28f, 0.22f));
         }
 
         void BuildAmbientOuterTraffic(Transform root)
         {
-            // Scenic background road perimeter ring outside the player highway lanes (zero collision/blocking!)
+            // 可驾驶区域之外的背景环路
             _outerLoop = new[]
             {
                 new Vector3(-228f, 0f, -146f),
@@ -772,7 +765,7 @@ namespace Game.PortTrip.Runtime
             for (int i = 0; i < _outerLoop.Length; i++)
                 _outerLoopLen += Vector3.Distance(_outerLoop[i], _outerLoop[(i + 1) % _outerLoop.Length]);
 
-            // Smart ambient traffic is now built by Town.BuildSmartAmbientTraffic(...)
+            // 城镇模块负责创建背景交通。
             _outerLoop = new[] { Vector3.zero };
             _outerLoopLen = 1f;
         }
@@ -788,7 +781,7 @@ namespace Game.PortTrip.Runtime
                 go.transform.position = new Vector3(bay.CenterX, 1.8f, bay.CenterZ);
                 var bc = go.AddComponent<BoxCollider>();
                 bc.isTrigger = true;
-                // Trigger matches painted bay footprint + gentle forgiving margin (never leaks into through-lane center!)
+                // 触发范围与车位标线一致，边缘略留容差。
                 bc.size = new Vector3(bay.SizeX + 0.8f, 4.0f, bay.SizeZ + 0.8f);
                 var trig = go.AddComponent<PortTripR7Trigger>();
                 trig.Hub = n.Hub;
@@ -866,7 +859,7 @@ namespace Game.PortTrip.Runtime
                     }
                     prev = cur;
                 }
-                // Append final guidance step straight into the separated off-road loading bay
+                // 最后一段导航直接引导车辆进入车位。
                 Vector3 bayPos = new Vector3(guidance.TargetBayX, 0.14f, guidance.TargetBayZ);
                 Vector3 bDiff = bayPos - prev;
                 if (bDiff.magnitude >= 3f && used < _chevPool.Count)
@@ -891,7 +884,7 @@ namespace Game.PortTrip.Runtime
 
         void CreateSupportedSign(Transform root, string locKey, Vector3 boardPos, Vector3 basePos, TMP_FontAsset uiFont, Color fg, float fontSize, Color bgColor)
         {
-            // Single sturdy central steel pylon anchored cleanly to the bottom edge of the signboard (never pokes through text!)
+            // 中央钢塔固定在桥面上。
             float postTopY = boardPos.y - 1.45f;
             float postH = Mathf.Max(0.4f, postTopY - basePos.y);
             var postMat = MakeStd(new Color(0.28f, 0.30f, 0.34f), 0.45f, 0.4f);
@@ -962,7 +955,7 @@ namespace Game.PortTrip.Runtime
                     if (kv.Value != null && kv.Value.transform.parent != null)
                         kv.Value.transform.parent.rotation = Quaternion.LookRotation(fwd, Vector3.up);
             }
-            if (dt <= 0f) return; // Frozen 100% accurately on Pause / Map / Modals!
+            if (dt <= 0f) return; // 暂停、地图或弹窗打开时冻结场景动画。
 
             AnimTime += dt;
             float t = AnimTime;
@@ -994,7 +987,7 @@ namespace Game.PortTrip.Runtime
                 cr.Payload.localPosition = new Vector3(0f, -drop - 2.08f, 0f);
             }
 
-            // Cold-vapor mist rising softly at Cold-Chain Bank Hub
+            // 银行冷库升起的薄雾
             foreach (var mp in _mistPuffs)
             {
                 float cyc = (t * 0.65f + mp.Phase) % 1f;
@@ -1003,7 +996,7 @@ namespace Game.PortTrip.Runtime
                 mp.Tf.localScale = Vector3.one * sc;
             }
 
-            // Workers wave when their hub is active
+            // 当前站点的工人挥手引导。
             foreach (var wk in _workers)
             {
                 if (wk.RightArm == null) continue;
@@ -1011,12 +1004,12 @@ namespace Game.PortTrip.Runtime
                 wk.RightArm.localRotation = Quaternion.Euler(active ? (-125f + Mathf.Sin(t * 9f) * 35f) : -12f, 0f, 0f);
             }
 
-            // Gate barrier arms
+            // 道闸横杆
             if (_packArm != null) _packArm.localRotation = Quaternion.Euler(0f, 0f, Mathf.MoveTowardsAngle(_packArm.localEulerAngles.z, _packOpen ? 82f : 0f, dt * 120f));
             if (_custArm != null) _custArm.localRotation = Quaternion.Euler(0f, 0f, Mathf.MoveTowardsAngle(_custArm.localEulerAngles.z, _custOpen ? 82f : 0f, dt * 120f));
             if (_borderArm != null) _borderArm.localRotation = Quaternion.Euler(Mathf.MoveTowardsAngle(_borderArm.localEulerAngles.x, _borderOpen ? -82f : 0f, dt * 120f), 0f, 0f);
 
-            // Animated harbor tugboat cruising softly outside shipping lane
+            // 航道外缓慢往返的港口拖船
             if (_tugBoat != null)
             {
                 float bx = -112f + Mathf.Sin(t * 0.24f) * 32f;
@@ -1025,7 +1018,7 @@ namespace Game.PortTrip.Runtime
                 _tugBoat.localRotation = Quaternion.Euler(0f, dir, Mathf.Sin(t * 1.1f) * 1.2f);
             }
 
-            // Moving yard forklifts shuttling gently off-road (Packing & Seaport aprons)
+            // 在场地内往返的叉车避开道路。
             for (int i = 0; i < _forklifts.Count; i++)
             {
                 var fl = _forklifts[i];
@@ -1037,7 +1030,7 @@ namespace Game.PortTrip.Runtime
                 if (fwd.sqrMagnitude > 0.01f) fl.Tf.localRotation = Quaternion.LookRotation(fwd, Vector3.up);
             }
 
-            // Ambient outer loop trucks
+            // 外环背景车辆
             for (int i = 0; i < _ambientTrucks.Count; i++)
             {
                 var tr = _ambientTrucks[i];
@@ -1048,7 +1041,7 @@ namespace Game.PortTrip.Runtime
                 tr.Tf.localRotation = Quaternion.LookRotation(dir, Vector3.up);
             }
 
-            // Beacon bob
+            // 信标上下浮动
             if (_beaconRoot != null && _beaconRoot.gameObject.activeSelf)
             {
                 float bob = Mathf.Sin(t * 3.8f) * 1.1f;
@@ -1085,7 +1078,7 @@ namespace Game.PortTrip.Runtime
             dir = Vector3.forward;
         }
 
-        // Helpers
+        // 辅助构建方法
         CraneRig BuildGantryCrane(Transform root, Vector3 pos, Material yellow, Material steel, Material glass, Material payloadMat, float phase)
         {
             var g = new GameObject("GantryCrane").transform;
@@ -1187,7 +1180,7 @@ namespace Game.PortTrip.Runtime
             _workers.Add(new WorkerRig { RightArm = armP, Hub = hub });
         }
 
-        // ============ RICH PORT SCENERY & LIVING CORRIDORS (ZERO ROAD BLOCKERS!) ============
+        // 港区景观与道路沿线细节
 
         void BuildRichPortDecor(Transform root)
         {
@@ -1210,7 +1203,7 @@ namespace Game.PortTrip.Runtime
             var cWhite = MakeStd(Color.white, 0.32f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.92f, 0.95f, 0.98f)));
             var cTeal = MakeStd(Color.white, 0.28f, 0.08f, PortTripTextures.CreateContainerTex(new Color(0.08f, 0.58f, 0.48f)));
 
-            // 1. HQ Courtyard: modern annex, banner poles, parked service vans & palms (clear of departure bay!)
+            // 总部庭院的附楼、旗杆与停车区
             Box(decor, "HQ_AnnexWing", new Vector3(30f, 3.2f, -128f), new Vector3(16f, 6.4f, 10f), white, true);
             Box(decor, "HQ_AnnexBand", new Vector3(30f, 6.6f, -128f), new Vector3(16.6f, 0.7f, 10.6f), blue);
             for (int i = 0; i < 3; i++)
@@ -1224,7 +1217,7 @@ namespace Game.PortTrip.Runtime
             BuildMiniTruck(decor, new Vector3(-28f, 0f, -115.5f), Quaternion.Euler(0f, 90f, 0f), new Color(0.95f, 0.96f, 0.98f), solidParked: true);
             Town.AddContactShadow(decor, new Vector3(-28f, 0f, -115.5f), 2.8f, 5.4f);
 
-            // 2. Cold-Chain & Trade Bank Yard: stacked white reefers & rooftop chillers (off-road!)
+            // 银行场地内的白色冷藏箱堆
             for (int ix = 0; ix < 2; ix++)
             for (int ih = 0; ih < 2; ih++)
                 Box(decor, $"Bank_Reefer_{ix}_{ih}", new Vector3(-130f + ix * 8.2f, 1.35f + ih * 2.7f, -72f), new Vector3(7.2f, 2.5f, 2.8f), (ix + ih) % 2 == 0 ? cWhite : cTeal, ih == 0);
@@ -1232,7 +1225,7 @@ namespace Game.PortTrip.Runtime
             Town.AddContactShadow(decor, new Vector3(-126f, 0f, -84f), 2.8f, 5.4f);
             BuildWorker(decor, new Vector3(-118f, 0f, -78f), Quaternion.Euler(0f, 90f, 0f), new Color(0.28f, 0.80f, 0.92f), R7HubId.Bank);
 
-            // 3. Agro-Zone A & B: orchard crate stacks, greenhouse sheds & tractor trailers
+            // 两处产区的果箱和温室
             for (int i = 0; i < 4; i++)
                 Box(decor, $"AgroA_Crate_{i}", new Vector3(-196f + i * 2.8f, 0.9f, -64f), new Vector3(2.2f, 1.8f, 2.2f), crateWood, true);
             Box(decor, "AgroA_Shed", new Vector3(-214f, 2.4f, -52f), new Vector3(14f, 4.8f, 8f), white, true);
@@ -1240,7 +1233,7 @@ namespace Game.PortTrip.Runtime
             BuildDurianTree(decor, new Vector3(-226f, 0f, -42f), 1.15f);
             BuildDurianTree(decor, new Vector3(-226f, 0f, -58f), 1.0f);
 
-            // Agro-Zone B premium greenhouses (shifted south, clear of bay driveway)
+            // 乙产区温室向南退让。
             for (int i = 0; i < 2; i++)
             {
                 Box(decor, $"AgroB_GH_{i}", new Vector3(198f, 2.2f, -66f - i * 15f), new Vector3(16f, 4.4f, 9f), MakeStd(new Color(0.84f, 0.95f, 0.98f), 0.7f), true);
@@ -1249,18 +1242,18 @@ namespace Game.PortTrip.Runtime
             for (int i = 0; i < 3; i++)
                 Box(decor, $"AgroB_Crate_{i}", new Vector3(190f + i * 2.8f, 0.9f, -72f), new Vector3(2.2f, 1.8f, 2.2f), orange, true);
 
-            // 4. Packing & QC Center: moving forklifts + pallet stacks + safety cones
+            // 包装质检中心的叉车与托盘
             for (int ix = 0; ix < 3; ix++)
                 Box(decor, $"Pack_Pallet_{ix}", new Vector3(26f + ix * 3.6f, 1.1f, -24f), new Vector3(2.8f, 2.2f, 2.6f), ix == 1 ? cWhite : crateWood, true);
             BuildForklift(decor, new Vector3(22f, 0f, -22f), Vector3.right, 5.5f, 0.75f, 0f, yellow, slate);
             BuildWorker(decor, new Vector3(18f, 0f, -15f), Quaternion.Euler(0f, 180f, 0f), new Color(0.96f, 0.74f, 0.14f), R7HubId.Packing);
 
-            // 5. Customs & C/O Clearance Hall: inspection lane containers + waiting patrol van
+            // 海关查验通道的集装箱
             for (int ih = 0; ih < 2; ih++)
                 Box(decor, $"Cust_Stack_{ih}", new Vector3(-30f, 1.35f + ih * 2.65f, 70f), new Vector3(7.2f, 2.45f, 2.8f), ih == 0 ? cBlue : cOrange, ih == 0);
             BuildMiniTruck(decor, new Vector3(-24f, 0f, 48f), Quaternion.Euler(0f, 0f, 0f), new Color(0.24f, 0.30f, 0.40f), solidParked: true);
 
-            // 6. Seaport A extra bustling stacks + moving forklift + animated tugboat!
+            // 海港堆场与作业叉车
             for (int ix = 0; ix < 3; ix++)
             for (int ih = 0; ih < 2; ih++)
                 Box(decor, $"PortA_EastStack_{ix}_{ih}", new Vector3(-130f + ix * 8.0f, 1.3f + ih * 2.55f, 92f), new Vector3(7.0f, 2.4f, 2.8f), (ix + ih) % 2 == 0 ? cBlue : cOrange, ih == 0);
@@ -1273,13 +1266,13 @@ namespace Game.PortTrip.Runtime
             Box(tug, "Stack", new Vector3(-2f, 3.0f, 0f), new Vector3(1.2f, 1.4f, 1.2f), blue);
             _tugBoat = tug;
 
-            // 7. Land Port B waiting cargo queue + border storage shed
+            // 陆路口岸货车队列与边境仓库
             Box(decor, "BorderB_Warehouse", new Vector3(152f, 3.0f, 92f), new Vector3(18f, 6.0f, 11f), white, true);
             Box(decor, "BorderB_WhRoof", new Vector3(152f, 6.3f, 92f), new Vector3(19f, 0.8f, 12f), teal);
             BuildMiniTruck(decor, new Vector3(170f, 0f, 96f), Quaternion.Euler(0f, 90f, 0f), new Color(0.84f, 0.24f, 0.20f), solidParked: true);
             BuildMiniTruck(decor, new Vector3(156f, 0f, 102f), Quaternion.Euler(0f, 90f, 0f), new Color(0.14f, 0.44f, 0.78f), solidParked: true);
 
-            // 8. Roadside Streetlights & Lush Greenery Belts filling sparse open quadrants
+            // 道路照明和绿化带
             float[] southLampsX = { -160f, -110f, -60f, -20f, 20f, 60f, 110f, 160f };
             foreach (float lx in southLampsX)
                 BuildStreetLamp(decor, new Vector3(lx, 0f, -109f), slate, glowLamp);
@@ -1287,7 +1280,7 @@ namespace Game.PortTrip.Runtime
             foreach (float lx in northLampsX)
                 BuildStreetLamp(decor, new Vector3(lx, 0f, 124f), slate, glowLamp);
 
-            // Lush groves safely outside all 14m road corridors
+            // 树丛避开十四米宽的道路。
             Vector3[] groves =
             {
                 new Vector3(-68f, 0f, -52f), new Vector3(-56f, 0f, -44f), new Vector3(-76f, 0f, -38f),
@@ -1302,7 +1295,7 @@ namespace Game.PortTrip.Runtime
                 else BuildDurianTree(decor, groves[i], i % 2 == 0 ? 1.05f : 0.88f);
             }
 
-            // 9. Crisp flat road direction chevrons painted right on asphalt near major junctions
+            // 在路面绘制行车方向箭头。
             var paint = MakeStd(new Color(0.96f, 0.96f, 0.92f), 0.1f);
             BuildRoadArrow(decor, new Vector3(-28f, 0.06f, -100f), Quaternion.Euler(0f, -90f, 0f), paint);
             BuildRoadArrow(decor, new Vector3(0f, 0.06f, -72f), Quaternion.Euler(0f, 0f, 0f), paint);
@@ -1345,7 +1338,7 @@ namespace Game.PortTrip.Runtime
             Box(g, "HeadR", new Vector3(0.65f, 0f, 1.0f), new Vector3(0.55f, 0.02f, 1.8f), mat, false, Quaternion.Euler(0f, -38f, 0f));
         }
 
-        // ============ DENSE ARCHITECTURAL DISTRICTS (SHARED MATERIALS, ZERO COLLIDERS, SAFE SETBACKS) ============
+        // 共用材质的建筑街区
 
         void BuildCityAndIndustrialDistricts(Transform root)
         {
@@ -1353,7 +1346,7 @@ namespace Game.PortTrip.Runtime
             city.SetParent(root, false);
             int count = 0;
 
-            // Tight shared material palette for minimal WebGL draw-call / memory cost
+            // 限制材质种类，减少网页端绘制调用。
             var mCream = MakeStd(new Color(0.95f, 0.93f, 0.87f), 0.18f);
             var mWhite = MakeStd(new Color(0.94f, 0.96f, 0.99f), 0.22f);
             var mSand = MakeStd(new Color(0.91f, 0.82f, 0.66f), 0.16f);
@@ -1375,7 +1368,7 @@ namespace Game.PortTrip.Runtime
 
             int solidCount = 0;
 
-            // Helper local builders (each building gets ONE clean static footprint BoxCollider, ZERO Rigidbodies!)
+            // 使用局部辅助方法构建单体建筑。
             void Office(float x, float z, float w, float d, int floors, float yaw, Material wall, Material roof, Material awning)
             {
                 float h = floors * 3.8f + 1.2f;
@@ -1386,9 +1379,9 @@ namespace Game.PortTrip.Runtime
                 Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
                 Box(g, "Cornice", new Vector3(0f, h + 0.45f, 0f), new Vector3(w + 0.9f, 0.9f, d + 0.9f), roof);
                 Box(g, "Pent", new Vector3(-w * 0.18f, h + 1.8f, 0f), new Vector3(w * 0.42f, 1.9f, d * 0.45f), mSlate);
-                // Ground-floor podium band for realistic setback streetwall
+                // 底层裙楼形成沿街退台。
                 Box(g, "Podium", new Vector3(0f, 1.7f, 0f), new Vector3(w + 0.6f, 3.4f, d + 0.6f), mCream);
-                // Recessed tinted glass window bands per floor (front & back facades)
+                // 每层设置内凹的深色玻璃窗带。
                 for (int f = 1; f < floors; f++)
                 {
                     float wy = f * 3.8f + 0.4f;
@@ -1409,7 +1402,7 @@ namespace Game.PortTrip.Runtime
                 g.localPosition = new Vector3(x, 0f, z);
                 g.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 Box(g, "Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
-                // Sloped dual-pitch gable roof look using angled panels
+                // 用斜面拼接双坡屋顶。
                 Box(g, "RoofL", new Vector3(0f, h + 1.15f, -d * 0.26f), new Vector3(w + 0.8f, 0.42f, d * 0.62f), roof, false, Quaternion.Euler(26f, 0f, 0f));
                 Box(g, "RoofR", new Vector3(0f, h + 1.15f, d * 0.26f), new Vector3(w + 0.8f, 0.42f, d * 0.62f), roof, false, Quaternion.Euler(-26f, 0f, 0f));
                 Box(g, "StoreAwning", new Vector3(0f, 2.8f, d * 0.5f + 0.75f), new Vector3(w * 0.84f, 0.35f, 1.5f), awning);
@@ -1431,14 +1424,14 @@ namespace Game.PortTrip.Runtime
                 Box(g, "Hall", new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wall, true); solidCount++;
                 Box(g, "Trim", new Vector3(0f, h - 0.5f, 0f), new Vector3(w + 0.3f, 0.85f, d + 0.3f), roof);
                 Box(g, "RoofCap", new Vector3(0f, h + 0.65f, 0f), new Vector3(w * 0.88f, 0.8f, d * 0.88f), roof);
-                // Loading dock roll-up doors
+                // 装卸月台卷帘门
                 int doors = Mathf.Max(2, Mathf.FloorToInt(w / 6.5f));
                 for (int i = 0; i < doors; i++)
                 {
                     float dx = Mathf.Lerp(-w * 0.34f, w * 0.34f, doors == 1 ? 0.5f : (float)i / (doors - 1));
                     Box(g, $"Dock_{i}", new Vector3(dx, 1.9f, d * 0.5f + 0.08f), new Vector3(3.2f, 3.8f, 0.16f), mDoor);
                 }
-                // Rooftop chiller units
+                // 屋顶制冷机组
                 Cyl(g, "Chiller1", new Vector3(-w * 0.2f, h + 1.5f, 0f), new Vector3(1.8f, 1.0f, 1.8f), mSlate);
                 Cyl(g, "Chiller2", new Vector3(w * 0.2f, h + 1.5f, 0f), new Vector3(1.8f, 1.0f, 1.8f), mSlate);
             }
@@ -1471,7 +1464,7 @@ namespace Game.PortTrip.Runtime
                     Cyl(g, "Silo", new Vector3(w * 0.65f, h * 0.72f, -d * 0.1f), new Vector3(3.2f, h * 0.72f, 3.2f), mWhite);
             }
 
-            // 1. CENTRAL DOWNTOWN WEST (x=-76..-22, z=-78..-32) — 12 varied offices & townhouses
+            // 市中心西区
             Office(-32f, -72f, 14f, 11f, 5, 0f, mWhite, mRoofBlue, mAwningBlue);
             Office(-54f, -72f, 15f, 12f, 4, 0f, mSky, mSlate, mAwningOrange);
             Office(-74f, -72f, 13f, 10f, 3, 90f, mCream, mRoofTeal, mAwningBlue);
@@ -1482,7 +1475,7 @@ namespace Game.PortTrip.Runtime
             Townhouse(-68f, -52f, 12f, 9f, 3, 0f, mWhite, mRoofBlue, mAwningOrange);
             Townhouse(-68f, -36f, 11f, 9f, 2, 180f, mCoral, mSlate, mAwningBlue);
 
-            // 2. CENTRAL DOWNTOWN EAST (x=+26..+82, z=-78..-32) — 12 varied offices & townhouses
+            // 市中心东区
             Office(34f, -72f, 14f, 11f, 5, 0f, mSky, mRoofBlue, mAwningOrange);
             Office(56f, -72f, 15f, 11f, 4, 0f, mCream, mRoofTeal, mAwningBlue);
             Office(78f, -72f, 13f, 11f, 3, -90f, mWhite, mSlate, mAwningOrange);
@@ -1493,7 +1486,7 @@ namespace Game.PortTrip.Runtime
             Townhouse(74f, -52f, 12f, 9f, 3, 0f, mCream, mSlate, mAwningBlue);
             Townhouse(74f, -36f, 11f, 9f, 2, 180f, mSky, mRoofRed, mAwningOrange);
 
-            // 3. SOUTH TRADE BOULEVARD SKYLINE (z=-136..-128, flanking HQ & Bank & East) — 14 buildings
+            // 南部贸易大道天际线
             float[] southX = { -196f, -172f, -148f, -124f, -74f, -50f, -26f, 54f, 78f, 102f, 132f, 156f, 182f, 206f };
             for (int i = 0; i < southX.Length; i++)
             {
@@ -1502,14 +1495,14 @@ namespace Game.PortTrip.Runtime
                 else Townhouse(sx, -132f, 13f, 10f, 2 + (i % 2), 0f, walls[(i + 2) % walls.Length], roofs[(i + 1) % roofs.Length], i % 2 == 0 ? mAwningOrange : mAwningBlue);
             }
 
-            // 4. WEST COLD-CHAIN & LOGISTICS DISTRICT (x=-160..-116, z=-78..-32) — 6 warehouses/factories
+            // 西部冷链物流区
             Warehouse(-148f, -74f, 18f, 12f, 6.2f, 0f, mWhite, mRoofTeal);
             Warehouse(-124f, -56f, 16f, 11f, 5.8f, 90f, mSky, mRoofBlue);
             SawtoothFactory(-150f, -44f, 19f, 13f, 5.5f, 0f, mCream, mSlate);
             Townhouse(-126f, -34f, 12f, 9f, 2, 180f, mSage, mRoofGold, mAwningBlue);
             Warehouse(-152f, -24f, 15f, 9f, 4.8f, 0f, mWhite, mRoofTeal);
 
-            // 5. AGRO-ZONE A & B VILLAGES (outer flanks of both agro highways) — 10 barns & cottages
+            // 两处产区外围的村落
             AgroBarn(-216f, -78f, 14f, 10f, 4.8f, 90f, mCream, mRoofRed, true);
             AgroBarn(-218f, -56f, 13f, 9f, 4.4f, 90f, mSand, mRoofGold, false);
             Townhouse(-216f, -32f, 11f, 9f, 2, 90f, mSage, mRoofRed, mAwningOrange);
@@ -1520,13 +1513,12 @@ namespace Game.PortTrip.Runtime
             Townhouse(214f, -34f, 11f, 9f, 2, -90f, mCoral, mRoofBlue, mAwningBlue);
             AgroBarn(214f, -14f, 14f, 9f, 4.6f, -90f, mSand, mRoofTeal, true);
 
-            // 6. EAST AGRO-TRADE STRIP (x=+124..+156, z=-78..-32) — 5 buildings
+            // 东部农贸街区
             Warehouse(142f, -74f, 17f, 11f, 5.6f, 0f, mWhite, mRoofGold);
             SawtoothFactory(142f, -52f, 18f, 12f, 5.2f, 180f, mCream, mRoofTeal);
             Townhouse(140f, -34f, 12f, 9f, 2, 180f, mCoral, mRoofRed, mAwningOrange);
 
-            // 7. NORTHERN INDUSTRIAL CUSTOMS & PORT BELTS (z=+74..+96, flanking both ports!) — 14 buildings
-            // NW Industrial belt (toward Seaport A)
+            // 北部海关与港口工业带
             Warehouse(-52f, 84f, 20f, 13f, 6.6f, 0f, mWhite, mRoofBlue);
             SawtoothFactory(-76f, 84f, 16f, 12f, 5.8f, 0f, mCream, mSlate);
             Warehouse(-124f, 74f, 18f, 11f, 5.8f, 0f, mSky, mRoofTeal);
@@ -1534,7 +1526,7 @@ namespace Game.PortTrip.Runtime
             Townhouse(-34f, 92f, 12f, 9f, 3, 180f, mSand, mRoofRed, mAwningBlue);
             Warehouse(-64f, 98f, 16f, 9f, 5.2f, 180f, mCream, mRoofTeal);
 
-            // NE Logistics & Border Trade belt (toward Land Port B)
+            // 通往陆路口岸的东北物流商贸带
             Warehouse(56f, 84f, 20f, 13f, 6.4f, 0f, mWhite, mRoofTeal);
             SawtoothFactory(80f, 84f, 16f, 12f, 5.8f, 0f, mSand, mRoofBlue);
             Office(130f, 76f, 15f, 11f, 4, 0f, mSky, mRoofBlue, mAwningOrange);

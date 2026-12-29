@@ -1,8 +1,4 @@
-/**
- * Exact 1:1 port of .NET System.Random (CompatPrng / Knuth subtractive generator)
- * so Cloudflare Worker reproduces the exact same R7MarketSnapshot for any seed
- * used by Unity Mono / IL2CPP (2022.3).
- */
+/* 按原有随机数算法复现客户端的种子序列。 */
 export class DotNetRandom {
   private static readonly MBIG = 2147483647;
   private static readonly MSEED = 161803398;
@@ -61,9 +57,7 @@ export class DotNetRandom {
   }
 }
 
-/**
- * C# Math.Round(value, MidpointRounding.AwayFromZero)
- */
+/* 与客户端一致，中点值向远离零的方向舍入。 */
 export function roundAwayFromZero(val: number): number {
   return val >= 0 ? Math.floor(val + 0.5) : Math.ceil(val - 0.5);
 }

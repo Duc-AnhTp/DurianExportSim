@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""
-Verify our Win64 streaming download end-to-end against SHA-256 of the source ZIP.
-"""
+"""核对流式下载的桌面版压缩包、字节数和摘要。"""
 import hashlib
 import json
 import sys
@@ -31,9 +29,9 @@ def main():
         raise AssertionError(f"X-Content-SHA256 mismatch: {xsha} != {got_sha}")
     zf = zipfile.ZipFile(io.BytesIO(data))
     names = zf.namelist()
-    has_exe = any(n.endswith("MuaVang.exe") for n in names)
+    has_exe = any(n.endswith("PortTrip.exe") for n in names)
     if not has_exe:
-        raise AssertionError("ZIP missing MuaVang.exe!")
+        raise AssertionError("ZIP missing PortTrip.exe!")
     print(f"PASS: Streaming Win64 ZIP verified! entries={len(names)} sha256={got_sha}")
 
 if __name__ == "__main__":

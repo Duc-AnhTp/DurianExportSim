@@ -2,9 +2,7 @@ using System.Collections.Generic;
 
 namespace Game.PortTrip.Core
 {
-    /// <summary>
-    /// Quản lý trạng thái nút cảm ứng đa điểm an toàn: nhấn giữ, nhả, trượt ra ngoài, mất focus không bao giờ kẹt.
-    /// </summary>
+    /// <summary>分别记录每个触点的按下和释放状态，防止多指操作后按键卡住。</summary>
     public sealed class MultiTouchControlState
     {
         readonly HashSet<int> _leftPointers = new HashSet<int>();

@@ -3,13 +3,7 @@ using UnityEngine;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Safe window/fullscreen manager for Win64 and WebGL (direct + ERP portal iframe).
-    /// WebGL uses real DOM document.fullscreenElement via jslib instead of Unity's broken
-    /// Screen.fullScreenMode == FullScreenWindow (which always returns true on WebGL and
-    /// reparents/locks the canvas via Emscripten Browser.requestFullscreen).
-    /// Win64 remembers the last windowed dimensions and safely restores inside desktop bounds.
-    /// </summary>
+    /// <summary>桌面端保存窗口大小，网页端通过浏览器接口查询和切换实际全屏状态。</summary>
     public static class PortTripWindowManager
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -18,6 +12,13 @@ namespace Game.PortTrip.Runtime
         [DllImport("__Internal")] static extern void PortTripCloud_ExitFullscreen();
 #endif
 
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [DllImport("user32.dll")]
+        static extern System.IntPtr GetActiveWindow();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern bool SetWindowText(System.IntPtr handle, string title);
+#endif
         static int _savedWinW = 1280;
         static int _savedWinH = 720;
         static float _pendingUntil = -1f;
@@ -40,6 +41,7 @@ namespace Game.PortTrip.Runtime
         public static void ApplyDefaultWindowedIfNoScreenArg()
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            SetWindowText(GetActiveWindow(), "PortTrip 国际冷链外贸模拟");
             var args = System.Environment.GetCommandLineArgs();
             foreach (var a in args)
             {
@@ -87,7 +89,7 @@ namespace Game.PortTrip.Runtime
             }
             else
             {
-                // Save current windowed dimensions before expanding
+                // 进入全屏前保存当前窗口尺寸。
                 if (Screen.width >= 640 && Screen.height >= 360)
                 {
                     _savedWinW = Screen.width;

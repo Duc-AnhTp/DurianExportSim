@@ -1,49 +1,47 @@
 #!/usr/bin/env python3
+"""从完整网页构建生成部署目录，本地构建中的原文件保持不变。"""
+import hashlib
 import json
-import os
-import sys
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+NAME = "PortTrip_WebGL"
+CHUNK = 16 * 1024 * 1024
+
 
 def main():
-    root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    tag = sys.argv[1] if len(sys.argv) >= 2 else "6"
-    game_dir = os.path.join(root, "cloud", "public", "game")
-    build_dir = os.path.join(game_dir, "Build")
-    src = os.path.join(build_dir, "Cloud_WebGL.wasm")
-    with open(src, "rb") as f:
-        raw = f.read()
+    src = ROOT / "Builds" / NAME
+    game = ROOT / "cloud/public/game"
+    build = game / "Build"
+    parts = build / "parts"
+    parts.mkdir(parents=True, exist_ok=True)
+    html = (src / "index.html").read_text("utf-8")
+    wasm = src / "Build" / (NAME + ".wasm")
+    for suffix in ("loader.js", "framework.js", "data", "wasm"):
+        filename = NAME + "." + suffix
+        if filename not in html:
+            raise ValueError(f"网页中缺少文件引用 {filename}")
+        html = html.replace(filename, filename + "?v=r9")
+        if suffix != "wasm":
+            shutil.copyfile(src / "Build" / filename, build / filename)
+    for old in parts.glob("wasm.part[0-9][0-9]"):
+        old.unlink()
+    (build / wasm.name).unlink(missing_ok=True)
+    manifest = {"fileName": wasm.name, "version": "r7-cloud-v9",
+                "totalBytes": wasm.stat().st_size, "parts": []}
+    digest = hashlib.sha256()
+    with wasm.open("rb") as stream:
+        while data := stream.read(CHUNK):
+            part = parts / f"wasm.part{len(manifest['parts']):02d}"
+            part.write_bytes(data)
+            digest.update(data)
+            manifest["parts"].append({"path": "/game/Build/parts/" + part.name, "bytes": len(data)})
+    manifest["sha256"] = digest.hexdigest()
+    (build / "wasm-manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (game / "index.html").write_text(html, encoding="utf-8")
+    print(manifest)
 
-    pdir = os.path.join(build_dir, "parts")
-    os.makedirs(pdir, exist_ok=True)
-    half = 16 * 1024 * 1024
-    p0, p1 = raw[:half], raw[half:]
-    with open(os.path.join(pdir, "wasm.part00"), "wb") as f:
-        f.write(p0)
-    with open(os.path.join(pdir, "wasm.part01"), "wb") as f:
-        f.write(p1)
-    os.remove(src)
-
-    manifest = {
-        "fileName": "Cloud_WebGL.wasm",
-        "version": f"r7-cloud-v{tag}",
-        "totalBytes": len(raw),
-        "parts": [
-            {"path": "/game/Build/parts/wasm.part00", "bytes": len(p0)},
-            {"path": "/game/Build/parts/wasm.part01", "bytes": len(p1)},
-        ],
-    }
-    with open(os.path.join(build_dir, "wasm-manifest.json"), "w", encoding="utf-8") as mf:
-        json.dump(manifest, mf, indent=2)
-
-    hp = os.path.join(game_dir, "index.html")
-    with open(hp, "r", encoding="utf-8") as hf:
-        html = hf.read()
-    for fn in ("Cloud_WebGL.loader.js", "Cloud_WebGL.data", "Cloud_WebGL.framework.js", "Cloud_WebGL.wasm"):
-        html = html.replace(f'buildUrl + "/{fn}"', f'buildUrl + "/{fn}?v={tag}"')
-    with open(hp, "w", encoding="utf-8") as hf:
-        hf.write(html)
-
-    data_bytes = os.path.getsize(os.path.join(build_dir, "Cloud_WebGL.data"))
-    print(f"V{tag} STAGED: wasm={len(raw)} ({len(raw)/1048576:.2f} MiB -> part00={len(p0)}, part01={len(p1)}), data={data_bytes} ({data_bytes/1048576:.2f} MiB)")
 
 if __name__ == "__main__":
     main()

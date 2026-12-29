@@ -93,7 +93,7 @@ async function logRejection(db: D1Database, reasonCode: string, platform: string
       .bind(reasonCode.slice(0, 48), platform.slice(0, 12), new Date().toISOString())
       .run();
   } catch {
-    // Non-fatal telemetry failure
+    // 统计写入失败不影响主流程。
   }
 }
 
@@ -113,13 +113,13 @@ async function checkRateLimit(db: D1Database, request: Request, maxPerMin: numbe
       .bind(ipHash, bucket)
       .first<{ req_count: number }>();
 
-    // Opportunistic cleanup of old buckets (keep DB tiny on free tier)
+    // 顺便清理过期的限流记录。
     if (Math.random() < 0.05) {
       await db.prepare("DELETE FROM rate_limits WHERE window_bucket < ?").bind(bucket - 5).run();
     }
     return (row?.req_count ?? 1) <= maxPerMin;
   } catch {
-    return true; // Fail open only if transient D1 issue; main write still validates
+    return true; // 限流查询暂时失败时继续执行，主写入仍需校验。
   }
 }
 
@@ -129,7 +129,7 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
     return jsonResponse(request, {
       ok: true,
       service: "porttrip-cloud-erp",
-      version: env.APP_VERSION || "r7-cloud-1.0",
+      version: env.APP_VERSION || "r7-cloud-v9",
       db: "connected",
       baseSlaSeconds: R7_CONST.BASE_SLA_SECONDS,
       totalSessions: row?.cnt ?? 0,
@@ -141,7 +141,7 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
       {
         ok: false,
         service: "porttrip-cloud-erp",
-        version: env.APP_VERSION || "r7-cloud-1.0",
+        version: env.APP_VERSION || "r7-cloud-v9",
         db: "error",
         error: "DB_UNAVAILABLE",
         serverTimeIso: new Date().toISOString(),
@@ -151,7 +151,7 @@ async function handleHealth(request: Request, env: Env): Promise<Response> {
   }
 }
 
-// Both the receipt and the unfiltered ERP board rank the best trip per nickname.
+// 回执和未筛选的排行榜使用相同排序规则。
 const BOARD_ORDER = "best_net_profit DESC, last_run_iso ASC, nickname ASC";
 
 async function leaderboardPosition(db: D1Database, nickname: string): Promise<number | null> {
@@ -209,7 +209,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     return jsonResponse(request, { ok: false, error: "INVALID_IDEMPOTENCY_KEY" }, 400);
   }
 
-  // Fast idempotency check before heavy work
+  // 先检查幂等键，避免重复计算。
   const existing = await env.DB.prepare("SELECT * FROM sessions WHERE idempotency_key = ?")
     .bind(idemKey)
     .first<Record<string, unknown>>();
@@ -295,10 +295,10 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     elapsedSeconds: Math.round((body.elapsedSeconds as number) * 1000) / 1000,
   };
 
-  // Reconstruct authoritative market from seed/preset
+  // 根据种子与预设重建市场。
   const market = createMarket(decision.preset, decision.seed);
 
-  // Check contract negotiation legality
+  // 校验议价条件是否合法。
   const legalErr = validateContractLegality(decision, market);
   if (legalErr) {
     await logRejection(env.DB, legalErr, platform);
@@ -309,15 +309,13 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     );
   }
 
-  // Recalculate entire monthly USD P&L on server
-  // Official v7 never sent the assist flag. AutoDrive always sends it, even for manual trips.
-  // The server chooses one of two fixed schedules, never a deadline supplied by a client.
+  // 服务器重算月度损益。旧客户端不发送辅助驾驶字段，服务器据此选择固定时限，不采信客户端传入的期限。
   if (body.usedAutoDrive !== undefined && typeof body.usedAutoDrive !== "boolean") {
     return jsonResponse(request, { ok: false, error: "INVALID_ASSIST_FLAG" }, 400);
   }
   const erp = calculateAuthoritativeErp(decision, market, body.usedAutoDrive === undefined);
 
-  // Anti-cheat: if client sent summary figures, reject ANY mismatch strictly
+  // 逐项核对客户端提交的结算数字，有差异即拒绝。
   if (body.clientReportedGross !== undefined && body.clientReportedGross !== erp.grossSalesRevenue) {
     await logRejection(env.DB, "TAMPERED_GROSS", platform);
     return jsonResponse(
@@ -391,7 +389,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
 
   const nowIso = new Date().toISOString();
 
-  // Atomic idempotent write via INSERT OR IGNORE + SELECT
+  // 忽略重复插入并查询已有数据，实现幂等写入。
   await env.DB.prepare(
     `INSERT OR IGNORE INTO sessions (
       idempotency_key, session_code, nickname, client_platform, preset, seed,
@@ -479,7 +477,7 @@ async function handleSubmitSession(request: Request, env: Env): Promise<Response
     .bind(idemKey)
     .first<Record<string, unknown>>();
   if (!saved) {
-    // Possible session_code collision with different idempotency key
+    // 不同幂等键可能使用了相同的会话编号。
     return jsonResponse(request, { ok: false, error: "SESSION_CODE_CONFLICT" }, 409);
   }
 
@@ -673,9 +671,9 @@ async function handleDownloadWin64(request: Request, env: Env): Promise<Response
   }
   const manifest = (await mRes.json()) as Win64Manifest;
   const h = withSecurityHeaders(getCorsHeaders(request));
-  const safeName = (manifest.fileName || env.WIN64_ZIP_NAME || "MuaVang-PortTrip-Cloud-Win64.zip").replace(/[^a-zA-Z0-9._\-]/g, "_");
+  const safeName = (env.WIN64_ZIP_NAME || "PortTrip-Win64.zip").replace(/[^a-zA-Z0-9._\-]/g, "_");
   h.set("Content-Type", "application/zip");
-  h.set("Content-Disposition", `attachment; filename="${safeName}"`);
+  h.set("Content-Disposition", `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(manifest.fileName || safeName)}`);
   h.set("Content-Length", String(manifest.totalBytes));
   h.set("X-Content-SHA256", manifest.sha256);
   h.set("Cache-Control", "public, max-age=3600");
@@ -687,7 +685,7 @@ async function handleDownloadWin64(request: Request, env: Env): Promise<Response
   const origin = new URL(request.url).origin;
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
 
-  // Stream each <25 MiB static chunk sequentially without buffering the full ZIP in RAM
+  // 依次流式传输各分块，避免整包占用内存。
   (async () => {
     try {
       for (const part of manifest.parts) {
@@ -702,7 +700,7 @@ async function handleDownloadWin64(request: Request, env: Env): Promise<Response
       try {
         await writable.abort(err);
       } catch {
-        // ignore
+        // 忽略关闭流时的异常。
       }
     }
   })();
@@ -728,7 +726,7 @@ async function handleStreamedWasm(request: Request, env: Env): Promise<Response>
   const h = withSecurityHeaders(getCorsHeaders(request));
   h.set("Content-Type", "application/wasm");
   h.set("Cache-Control", "public, max-age=300, must-revalidate");
-  h.set("X-PortTrip-Build", env.APP_VERSION || "r7-cloud-v5");
+  h.set("X-PortTrip-Build", env.APP_VERSION || "r7-cloud-v9");
   if (request.method === "HEAD") {
     h.set("Content-Length", String(manifest.totalBytes));
     return new Response(null, { status: 200, headers: h });
@@ -758,7 +756,7 @@ async function handleNoCacheHtml(request: Request, env: Env, assetPath: string):
   h.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
   h.set("CDN-Cache-Control", "no-store");
   h.set("Pragma", "no-cache");
-  h.set("X-PortTrip-Build", env.APP_VERSION || "r7-cloud-v5");
+  h.set("X-PortTrip-Build", env.APP_VERSION || "r7-cloud-v9");
   if (request.method === "HEAD") {
     return new Response(null, { status: res.status, headers: h });
   }
@@ -774,12 +772,12 @@ export default {
       return new Response(null, { status: 204, headers: withSecurityHeaders(getCorsHeaders(request)) });
     }
 
-    // Serve HTML uncached across ALL query-string variants (?v=..., ?nick=..., ?lang=...)
+    // 所有查询参数组合都返回不缓存的页面。
     if ((p === "/" || p === "/index.html") && (request.method === "GET" || request.method === "HEAD")) {
       return handleNoCacheHtml(request, env, "/index.html");
     }
     if ((p === "/game" || p === "/game/" || p === "/game/index.html") && (request.method === "GET" || request.method === "HEAD")) {
-      // Redirect bare /game -> /game/ keeping query string so relative Build/ URLs always resolve cleanly!
+      // 补齐游戏地址末尾的斜杠并保留查询参数，确保相对路径有效。
       if (p === "/game") {
         const dst = `${url.origin}/game/${url.search}`;
         return new Response(null, {
@@ -794,7 +792,7 @@ export default {
       return handleNoCacheHtml(request, env, "/game/index.html");
     }
 
-    if (p.startsWith("/game/Build/") && p.endsWith(".wasm") && (request.method === "GET" || request.method === "HEAD")) {
+    if (p === "/game/Build/PortTrip_WebGL.wasm" && (request.method === "GET" || request.method === "HEAD")) {
       return handleStreamedWasm(request, env);
     }
 
@@ -826,7 +824,7 @@ export default {
       return jsonResponse(request, { ok: false, error: "NOT_FOUND" }, 404);
     }
 
-    // Fallback to static assets (note: run_worker_first only matches /api/* so normal assets bypass Worker CPU)
+    // 未命中接口时返回静态资源。
     const assetRes = await env.ASSETS.fetch(request);
     return assetRes;
   },

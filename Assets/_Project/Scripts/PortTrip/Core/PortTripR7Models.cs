@@ -6,20 +6,20 @@ namespace Game.PortTrip.Core
     public enum R7HubId
     {
         None = 0,
-        HQ = 1,       // International Export HQ
-        Bank = 2,     // Cold-Chain & Trade Bank Hub
-        AgroA = 3,    // Standard Agro-Zone A ($280,000)
-        AgroB = 4,    // Premium Agro-Zone B ($310,000)
-        Packing = 5,  // Packing & QC Center ($20,000 + optional $6,000 MRL lab)
-        Customs = 6,  // Customs & C/O Clearance Hall ($4,000 C/O FTA)
-        SeaportA = 7, // International Seaport A (Buyer A)
-        LandPortB = 8 // Cross-Border Land Port B (Buyer B)
+        HQ = 1,       // 出口总部
+        Bank = 2,     // 冷链与贸易银行
+        AgroA = 3,    // 标准产区，采购价二十八万美元
+        AgroB = 4,    // 优质产区，采购价三十一万美元
+        Packing = 5,  // 包装质检两万美元，选做农残检测另付六千美元
+        Customs = 6,  // 海关大厅，优惠原产地证书四千美元
+        SeaportA = 7, // 买方甲所在的国际海港
+        LandPortB = 8 // 买方乙所在的陆路口岸
     }
 
     public enum R7Grade
     {
-        Standard = 0, // $280,000
-        Premium = 1   // $310,000
+        Standard = 0, // 二十八万美元
+        Premium = 1   // 三十一万美元
     }
 
     public enum R7Incoterm
@@ -31,9 +31,9 @@ namespace Game.PortTrip.Core
 
     public enum R7PayTerm
     {
-        TTSight = 0, // -3% discount, 10d loan interest
-        LC30 = 1,    // $2,200 fee, 1.2%/30d interest, 30d guaranteed
-        Net30 = 2    // Highest price, 1.8%/30d interest, 30d or hidden 60d late
+        TTSight = 0, // 折让百分之三，计息十天
+        LC30 = 1,    // 手续费二千二百美元，月息百分之一点二，三十天保证回款
+        Net30 = 2    // 报价最高，月息百分之一点八，可能延期至六十天
     }
 
     public enum R7DemoPreset
@@ -47,25 +47,25 @@ namespace Game.PortTrip.Core
     public enum R7MacroEvent
     {
         None = 0,
-        CoScrutinyMfn12 = 1,   // Strict C/O checks & 12% MFN tariff enforcement
-        MrlResidueTight = 2,   // Tight MRL residue testing (buy $6k lab or risk quality/retest)
-        FxFreightSurge = 3,    // USD FX & ocean freight surcharge (+$9k unhedged CIF/DDP)
-        OrchardStorm = 4,      // Heavy rain at agro-zones (+$15k procurement)
-        HolidayRush = 5        // +$22k buyer price ceiling, -20% SLA time
+        CoScrutinyMfn12 = 1,   // 严格查验证书并征收百分之十二的最惠国关税
+        MrlResidueTight = 2,   // 加强农残检测，未送检可能被索赔
+        FxFreightSurge = 3,    // 未对冲汇率时到岸价和完税交货加收九千美元
+        OrchardStorm = 4,      // 暴雨使采购成本增加一万五千美元
+        HolidayRush = 5        // 报价上限增加二万二千美元，交付时限缩短两成
     }
 
     public enum R7CustomsEvent
     {
         None = 0,
-        RedChannelInspect = 6, // +10s free OR $5,500 overtime (+2s)
-        ExtraColdCert = 7      // $4,000 express OR +8s hold
+        RedChannelInspect = 6, // 免费等待十秒或付五千五百美元加班两秒
+        ExtraColdCert = 7      // 加急四千美元或等待八秒
     }
 
     public enum R7RouteEvent
     {
         None = 0,
-        ReeferTempSpike = 8,   // Free if deep-freeze bought; else $7,000 nitrogen OR quality -> 80%
-        PortCongestion = 9     // +12s queue OR $6,000 fast-track (+2s)
+        ReeferTempSpike = 8,   // 已深冷则免费，否则可付七千美元充氮以保护品质
+        PortCongestion = 9     // 排队十二秒或付六千美元快速通行两秒
     }
 
     public enum R7Stage
@@ -123,7 +123,7 @@ namespace Game.PortTrip.Core
         public PaymentScenario HiddenPayB;
         public R7MacroEvent MacroEvent;
         public R7CustomsEvent CustomsEvent;
-        public R7RouteEvent RouteEvent; // May be None for 2-event light chains
+        public R7RouteEvent RouteEvent; // 仅两个事件时可为空
 
         public bool Accepts(ContractId buyer, R7Grade grade)
         {
@@ -157,44 +157,44 @@ namespace Game.PortTrip.Core
 
     public sealed class R7ErpBreakdown
     {
-        public string BuyerCode = "A"; // "A", "B", or "BROKER"
+        public string BuyerCode = "A"; // 买方甲、买方乙或经纪人
         public R7Grade Grade;
         public R7Incoterm Incoterm;
         public R7PayTerm PayTerm;
-        public int PaymentDays; // 10, 30, or 60
+        public int PaymentDays; // 回款天数为十、三十或六十天
         public bool UsedBroker;
         public bool UsedCoFta;
         public bool UsedMrlLab;
         public bool UsedDeepFreeze;
         public bool UsedFxHedge;
-        public bool UsedAutoDrive; // Sticky assist badge — ranked together by NetProfit (Q14)
+        public bool UsedAutoDrive; // 保留辅助驾驶标记，统一按净利润排名。
         public bool DrivingLate;
         public double ElapsedSeconds;
         public double DeadlineSeconds;
-        public int QualityPct; // 100 default, may drop below 85 on unmitigated events
+        public int QualityPct; // 初始品质为一百，未处理事件可能使品质低于八十五。
         public int LoanPrincipal;
         public int OverdraftPrincipal;
         public int EmergencyOverdraftCount;
 
-        // Exact USD ERP Monthly P&L Lines (all non-negative magnitudes except NetProfit)
+        // 月度美元损益表各项按非负金额记录。
         public int GrossSalesRevenue;
-        public int EarlyPaymentDiscount;      // T/T Sight 3%
-        public int ProcurementCost;           // $280k or $310k + $15k storm
-        public int PackingCost;               // $20k mandatory
-        public int ColdChainCost;             // $8k deep freeze
-        public int FreightCost;               // $12k on CIF/DDP + $9k FX unhedged
-        public int MrlAndHedgeCost;           // $6k MRL + $3.5k hedge
-        public int CoFilingFee;               // $4k C/O FTA
-        public int MfnTariffCost;             // 12% of Gross on DDP if C/O skipped
-        public int IncidentFees;              // Red channel / Cold cert / Nitrogen / Congestion / Retest
-        public int SlaPenalty;                // $9k once if late
-        public int QualityClaimDeduction;     // Proportional claim if quality < 85%
-        public int LoanInterest;              // Standard 1.8%/30d or L/C 1.2%/30d
-        public int LcFee;                     // $2,200 if L/C 30d
-        public int OverdraftInterest;         // 3.5%/30d penalty interest
-        public int OverdraftFee;              // $2,000 arrangement fee if overdraft used
+        public int EarlyPaymentDiscount;      // 即期电汇折让百分之三
+        public int ProcurementCost;           // 采购成本含暴雨附加费
+        public int PackingCost;               // 固定包装费两万美元
+        public int ColdChainCost;             // 深冷费八千美元
+        public int FreightCost;               // 海运一万二千美元，未对冲时可能加收九千美元
+        public int MrlAndHedgeCost;           // 农残检测六千美元，对冲三千五百美元
+        public int CoFilingFee;               // 优惠原产地证书四千美元
+        public int MfnTariffCost;             // 完税交货未办证时按毛收入的百分之十二计税
+        public int IncidentFees;              // 查验、冷链证书、充氮、拥堵等附加费
+        public int SlaPenalty;                // 逾期一次性扣九千美元
+        public int QualityClaimDeduction;     // 品质低于八十五时按比例索赔
+        public int LoanInterest;              // 普通贷款月息百分之一点八，信用证月息百分之一点二
+        public int LcFee;                     // 三十天信用证手续费二千二百美元
+        public int OverdraftInterest;         // 透支罚息每三十天百分之三点五
+        public int OverdraftFee;              // 使用透支时收取二千美元安排费
 
-        // Rollup lines matching exact ERP statement
+        // 与损益表对应的汇总金额
         public int ProcurementAndPackingCogs => ProcurementCost + PackingCost;
         public int ColdChainFreightMrlHedge => ColdChainCost + FreightCost + MrlAndHedgeCost;
         public int CustomsTariffAndCoFiling => CoFilingFee + MfnTariffCost;
@@ -231,7 +231,7 @@ namespace Game.PortTrip.Core
         public string PayTerm = "LC30";
         public int PaymentDays = 30;
         public bool UsedCoFta;
-        public bool UsedAutoDrive; // Optional in legacy JSON (defaults false)
+        public bool UsedAutoDrive; // 旧记录缺少该字段时默认为未使用
         public bool DrivingLate;
         public double ElapsedSeconds;
         public double DeadlineSeconds;
@@ -271,7 +271,7 @@ namespace Game.PortTrip.Core
         public const int OverdraftArrangementFee = 2000;
         public const int SlaLatePenaltyUsd = 9000;
 
-        // 108-113s measured with the articulated rig, plus room for manual parking. Rush keeps 80%.
+        // 根据铰接车辆实测的一百零八至一百一十三秒车程预留余量。
         public const double BaseSlaSeconds = 150.0;
         public const double HolidayRushSlaMultiplier = 0.80;
 

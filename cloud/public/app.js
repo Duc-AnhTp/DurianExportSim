@@ -270,7 +270,7 @@
   }
 
   async function loadAssetManifests() {
-    // Win64 download metadata
+    // 桌面版下载信息
     try {
       var dl = await fetchJson("/api/download/info");
       var meta = document.getElementById("dl-meta");
@@ -286,7 +286,7 @@
       document.getElementById("dl-status").textContent = t("dlUnavailable");
     }
 
-    // 3D OBJ Model metadata
+    // 三维模型信息
     try {
       var m = await fetchJson("/api/model/info");
       var mm = document.getElementById("model-meta");
@@ -296,7 +296,7 @@
       mm.appendChild(el("span", "", (m.triangles || 0) + " tris"));
       mm.appendChild(el("span", "", fmtBytes(m.objBytes || 0)));
     } catch {
-      // Optional metadata unavailable
+      // 可选的下载信息暂不可用。
     }
   }
 
@@ -399,7 +399,7 @@
       searchTimer = setTimeout(refreshAllData, 280);
     });
 
-    // Listen for live sync & fullscreen messages from the embedded Unity WebGL iframe
+    // 接收嵌入游戏的同步通知与全屏请求。
     window.addEventListener("message", function (ev) {
       if (ev.origin !== window.location.origin) return;
       if (ev.data && ev.data.type === "porttrip:synced") {

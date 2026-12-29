@@ -73,10 +73,7 @@ namespace Game.PortTrip.Core
         public float OffRoadDistanceMeters;
     }
 
-    /// <summary>
-    /// 7-Hub international export regional road network (500m x 340m, river + 3 bridges).
-    /// Pure C# shared across 3D World, GPS ribbon, Truck bounds clamping, Minimap and QA.
-    /// </summary>
+    /// <summary>七个业务节点共用的区域路网。</summary>
     public sealed class PortTripR7RoadGraph
     {
         public const float MapMinX = -250f;
@@ -95,14 +92,14 @@ namespace Game.PortTrip.Core
 
         public PortTripR7RoadGraph()
         {
-            // South Trade Highway (z = -100): West -> Bank -> HQ -> East
+            // 南部贸易干道，从西侧经银行和总部向东延伸。
             AddNode("SW", -180f, -100f);
             AddNode("BANK", -95f, -100f, R7HubId.Bank);
             AddNode("HQ", 0f, -100f, R7HubId.HQ);
             AddNode("E_S", 105f, -100f);
             AddNode("SE", 175f, -100f);
 
-            // Agro-Zones & Mid-South Processing Highway (z = -10)
+            // 产区与中南部加工干道
             AddNode("AGRO_A", -180f, -35f, R7HubId.AgroA);
             AddNode("AGRO_B", 175f, -35f, R7HubId.AgroB);
 
@@ -112,61 +109,60 @@ namespace Game.PortTrip.Core
             AddNode("E_M", 105f, -10f, R7HubId.None, true);
             AddNode("ME", 175f, -10f);
 
-            // River sits at z = 11 .. 33 (center = 22, width = 22m)
-            // North Bank Customs Highway (z = 55)
+            // 河道中心位于纵坐标二十二米，宽二十二米。
             AddNode("W_N", -95f, 55f, R7HubId.None, true);
             AddNode("CUSTOMS", 0f, 55f, R7HubId.Customs, true);
             AddNode("E_N", 105f, 55f, R7HubId.None, true);
 
-            // Far North International Port & Border Corridor (z = 115)
+            // 北端海港与陆路口岸通道
             AddNode("PORT_A", -185f, 115f, R7HubId.SeaportA);
             AddNode("NW", -95f, 115f);
             AddNode("CN", 0f, 115f);
             AddNode("NE", 105f, 115f);
             AddNode("BORDER_B", 190f, 115f, R7HubId.LandPortB);
 
-            // South E-W
+            // 南部东西干道
             AddEdge("SW", "BANK");
             AddEdge("BANK", "HQ");
             AddEdge("HQ", "E_S");
             AddEdge("E_S", "SE");
 
-            // Mid-South E-W
+            // 中南部东西干道
             AddEdge("MW", "W_M");
             AddEdge("W_M", "PACK");
             AddEdge("PACK", "E_M");
             AddEdge("E_M", "ME");
 
-            // North Bank E-W (Customs row)
+            // 北岸海关所在的东西干道
             AddEdge("W_N", "CUSTOMS");
             AddEdge("CUSTOMS", "E_N");
 
-            // Far North E-W (Port A <-> Land Port B)
+            // 连接两个口岸的北部东西干道
             AddEdge("PORT_A", "NW");
             AddEdge("NW", "CN");
             AddEdge("CN", "NE");
             AddEdge("NE", "BORDER_B");
 
-            // West outer loop through Agro A
+            // 经甲产区的西外环
             AddEdge("SW", "AGRO_A");
             AddEdge("AGRO_A", "MW");
 
-            // West bridge spine (Bank -> W_M -> Bridge -> W_N -> NW)
+            // 经银行和西桥的纵向主路
             AddEdge("BANK", "W_M");
             AddEdge("W_M", "W_N", isBridge: true);
             AddEdge("W_N", "NW");
 
-            // Central cable-stayed bridge spine (HQ -> Pack -> Bridge -> Customs -> CN)
+            // 从总部经包装中心和斜拉桥的中央主路
             AddEdge("HQ", "PACK");
             AddEdge("PACK", "CUSTOMS", isBridge: true);
             AddEdge("CUSTOMS", "CN");
 
-            // East bridge spine (E_S -> E_M -> Bridge -> E_N -> NE)
+            // 经东桥的纵向主路
             AddEdge("E_S", "E_M");
             AddEdge("E_M", "E_N", isBridge: true);
             AddEdge("E_N", "NE");
 
-            // East outer loop through Agro B
+            // 经乙产区的东外环
             AddEdge("SE", "AGRO_B");
             AddEdge("AGRO_B", "ME");
         }
@@ -310,7 +306,7 @@ namespace Game.PortTrip.Core
             float dToB = edgeBlocked ? float.MaxValue * 0.25f : Dist(proj.x, proj.z, Nodes[e.B].X, Nodes[e.B].Z);
             if (edgeBlocked)
             {
-                // Allow escaping off the currently occupied blocked edge back to the nearer end node
+                // 允许车辆先驶离当前所在的封闭路段。
                 dToA = Dist(proj.x, proj.z, Nodes[e.A].X, Nodes[e.A].Z);
                 dToB = Dist(proj.x, proj.z, Nodes[e.B].X, Nodes[e.B].Z);
             }

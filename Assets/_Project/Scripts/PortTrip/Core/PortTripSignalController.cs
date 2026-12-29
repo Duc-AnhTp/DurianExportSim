@@ -46,22 +46,18 @@ namespace Game.PortTrip.Core
         public bool HasConflict => NsLight != SignalLight.Red && EwLight != SignalLight.Red;
     }
 
-    /// <summary>
-    /// Coordinated 3-phase traffic signal FSM for harbor town main intersections.
-    /// Strict safety invariant: NS and EW are NEVER simultaneously Green or Yellow;
-    /// every phase switch passes through an All-Red clearance interval.
-    /// </summary>
+    /// <summary>港口城镇的三相位信号灯协调控制器。</summary>
     public sealed class PortTripSignalController
     {
         public readonly List<IntersectionSignalDef> Intersections = new List<IntersectionSignalDef>();
         public readonly IntersectionSignalState[] States;
         public float Clock { get; private set; }
 
-        public const float StopLineOffsetFromCenter = 9.2f; // 14m road half-width (7m) + crosswalk (2.2m)
+        public const float StopLineOffsetFromCenter = 9.2f; // 停止线位于半幅路宽加人行横道宽度处
 
         public PortTripSignalController()
         {
-            // Coordinated 17.6s green-wave offsets tuned for 72 km/h routes (2.3s Y+AR clears 23m @ 10m/s, 100% <= 95s SLA!)
+            // 按每小时七十二公里同步绿灯相位。
             Intersections.Add(new IntersectionSignalDef("HQ", 0f, -100f, phaseOffset: 0.0f));
             Intersections.Add(new IntersectionSignalDef("BANK", -95f, -100f, phaseOffset: 14.0f));
             Intersections.Add(new IntersectionSignalDef("PACK", 0f, -10f, phaseOffset: 2.0f));
@@ -108,11 +104,7 @@ namespace Game.PortTrip.Core
             return isNorthSouth ? States[intersectionIndex].NsLight : States[intersectionIndex].EwLight;
         }
 
-        /// <summary>
-        /// Checks whether an ambient vehicle approaching an intersection stop bar should brake and wait.
-        /// distToCenter is signed distance along vehicle's travel direction (>0 = before center).
-        /// Once past the stop bar, vehicles proceed through cleanly so nobody traps inside the box.
-        /// </summary>
+        /// <summary>判断驶近路口的背景车辆是否需要停车。</summary>
         public bool ShouldAmbientVehicleStop(
             float px, float pz, float fwdX, float fwdZ,
             float speed, float brakingLookahead = 18f,
@@ -122,14 +114,14 @@ namespace Game.PortTrip.Core
             for (int i = 0; i < Intersections.Count; i++)
             {
                 var def = Intersections[i];
-                // Must be aligned on the same road corridor (within half road width + small tolerance)
+                // 只检查同一道路范围内的车辆。
                 float latErr = isNs ? Math.Abs(px - def.X) : Math.Abs(pz - def.Z);
                 if (latErr > 8.0f) continue;
 
                 float distToCenter = (def.X - px) * fwdX + (def.Z - pz) * fwdZ;
                 float distToStopBar = distToCenter - stopBarOffset;
 
-                // Stop zone: from 0.2m past stop bar up to braking lookahead
+                // 停车区从停止线内侧零点二米延伸至预判制动位置。
                 if (distToStopBar < -0.2f || distToStopBar > brakingLookahead) continue;
 
                 var light = isNs ? States[i].NsLight : States[i].EwLight;

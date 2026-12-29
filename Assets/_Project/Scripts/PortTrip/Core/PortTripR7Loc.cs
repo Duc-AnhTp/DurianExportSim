@@ -3,10 +3,7 @@ using System.Globalization;
 
 namespace Game.PortTrip.Core
 {
-    /// <summary>
-    /// 100% pure Simplified Chinese (default) and English localization table for PortTrip r7.
-    /// Zero Vietnamese characters anywhere.
-    /// </summary>
+    /// <summary>界面默认使用简体中文，可切换至英语。</summary>
     public static class PortTripR7Loc
     {
         public static LangCode Current { get; set; } = LangCode.ZH;
@@ -14,7 +11,7 @@ namespace Game.PortTrip.Core
 
         static readonly Dictionary<string, (string zh, string en)> Map = new Dictionary<string, (string, string)>
         {
-            // Global & Brand
+            // 通用按钮和标题
             ["title"] = ("国际冷链外贸模拟 · 从产地到口岸", "International Cold-Chain Export Sim"),
             ["subtitle"] = ("7大国际业务节点 · 三轴议价 · 供应链融资 · 月度ERP损益表", "7 Trade Hubs · 3-Axis Negotiation · Working Capital · Monthly ERP P&L"),
             ["equity_note"] = ("币种：美元 USD  |  自有启动资本：$180,000  |  签单后启动 SLA 倒计时", "Currency: USD  |  Initial Equity: $180,000  |  SLA Starts After Signing"),
@@ -30,12 +27,12 @@ namespace Game.PortTrip.Core
             ["btn_cancel"] = ("取消", "Cancel"),
             ["btn_confirm"] = ("确认", "Confirm"),
 
-            // Student identity (Start & Summary ONLY, never in driving HUD or saved JSON)
+            // 学生信息仅在开始和结算界面显示，不写入运输记录。
             ["student_name"] = ("学生：阮陈金银", "Nguyen Tran Kim Ngan"),
             ["student_id"] = ("学号：24249004", "Student ID: 24249004"),
-            ["student_summary"] = ("阮陈金银  ·  24249004", "Nguyen Tran Kim Ngan  ·  24249004"),
+            ["student_summary"] = ("阮陈金银 · 24249004", "Nguyen Tran Kim Ngan · 24249004"),
 
-            // Presets
+            // 演示预设
             ["preset_label"] = ("演示预设：", "Demo Preset:"),
             ["preset_random"] = ("随机市场", "Random Market"),
             ["preset_fta"] = ("FTA零关税", "FTA C/O Zero-Tariff"),
@@ -46,7 +43,7 @@ namespace Game.PortTrip.Core
             ["btn_replay_same"] = ("同月重玩", "Replay Same Month"),
             ["controls_hint"] = ("WASD/方向键驾驶 · Space刹车 · E重开站窗 · M地图 · R脱困 · Tab/Enter选择 · Esc暂停 · F11全屏", "WASD/Arrows Drive · Space Brake · E Reopen · M Map · R Unstuck · Tab/Enter Select · Esc Pause · F11 Full"),
 
-            // 7 Hubs full & short names
+            // 各业务节点的全名和简称
             ["hub_hq"] = ("国际外贸总部", "International Export HQ"),
             ["hub_bank"] = ("冷链与贸融银行", "Cold-Chain & Trade Bank Hub"),
             ["hub_agro_a"] = ("标准农业产区 A", "Standard Agro-Zone A"),
@@ -70,7 +67,7 @@ namespace Game.PortTrip.Core
             ["market_sign"] = ("鲜果市场", "Fruit Market"),
             ["sign_red_tip"] = ("红灯请停线等待", "Red Light · Wait at Line"),
 
-            // Demands & Grades
+            // 采购需求与等级
             ["dem_std"] = ("仅收标准果", "Standard Only"),
             ["dem_prem"] = ("仅收精选果", "Premium Only"),
             ["dem_both"] = ("标准/精选皆收", "Standard & Premium"),
@@ -79,7 +76,7 @@ namespace Game.PortTrip.Core
             ["grade_std_short"] = ("标准果", "Standard"),
             ["grade_prem_short"] = ("精选果", "Premium"),
 
-            // Macro / Customs / Route Events
+            // 市场、海关和途中事件
             ["ev_macro_tag"] = ("本月宏观新闻", "Monthly Macro Brief"),
             ["ev_m_none"] = ("市场运行平稳", "Normal market conditions."),
             ["ev_m_co"] = ("C/O 核查趋严，DDP 未办原产地证将征收 12% MFN 关税。", "Strict C/O checks: DDP without C/O faces 12% MFN tariff."),
@@ -109,7 +106,7 @@ namespace Game.PortTrip.Core
             ["ev_r_cong_free"] = ("排队等待 (+12s)", "Queue Free (+12s)"),
             ["ev_r_cong_pay"] = ("快速通道 (-$6,000 / +2s)", "Fast-Track (-$6,000 / +2s)"),
 
-            // Negotiation 3-Axis
+            // 三项议价条件
             ["neg_title"] = ("国际外贸总部 · 三轴合同议价（每位客户最多 2 轮）", "Export HQ · 3-Axis Negotiation (Max 2 Rounds / Buyer)"),
             ["neg_buyer_a"] = ("客户 A · 海运港", "Buyer A · Seaport"),
             ["neg_buyer_b"] = ("客户 B · 陆路口岸", "Buyer B · Land Port"),
@@ -137,7 +134,7 @@ namespace Game.PortTrip.Core
             ["neg_broker_body"] = ("两位客户均无法成交！可通过应急经纪低价清货（FOB / T/T即期），避免卡死并完成本月 ERP 结算。", "No primary buyer available. Use Emergency Broker (FOB / T/T Sight) to avoid soft-lock and complete ERP settlement."),
             ["neg_broker_btn"] = ("签署应急经纪单并出发", "Sign Broker Deal & Depart"),
 
-            // Bank Hub
+            // 银行
             ["bank_title"] = ("冷链与贸融银行 · 融资与冷链保值", "Cold-Chain & Trade Bank Hub"),
             ["bank_body"] = ("自有资本 $180,000 不足以全额采购 10 柜鲜果。请提取营运贷款并按需配置冷链预冷与汇率保险。", "Own equity ($180,000) cannot cover full 10-container lot. Draw working capital loan and optional cold-chain / FX protection."),
             ["bank_loan_info"] = ("需补缺口：{0}  |  当前现金：{1}  |  已贷本金：{2}\n利率：{3}", "Deficit: {0}  |  Cash: {1}  |  Loan Drawn: {2}\nRate: {3}"),
@@ -149,27 +146,27 @@ namespace Game.PortTrip.Core
             ["bank_btn_fx_on"] = ("锁汇保险已启用 [✓]", "FX Hedge Active [✓]"),
             ["bank_btn_done"] = ("完成配置 · 前往产区", "Continue to Agro-Zone"),
 
-            // Agro Hub
+            // 产区
             ["agro_title"] = ("产区采购站 · 确认装柜", "Agro-Zone Procurement Station"),
             ["agro_short_warn"] = ("资金不足！当前现金 {0}，采购需 {1}。\n建议立即前往银行融资；若强制采购将触发 3.5%/月 + $2,000 应急透支。", "Cash Shortfall! Cash {0} < Cost {1}.\nRoute to Bank Hub recommended; buying now triggers 3.5%/30d + $2,000 emergency overdraft."),
             ["agro_btn_goto_bank"] = ("导航回冷链银行", "GPS to Bank Hub"),
             ["agro_btn_buy"] = ("确认采购并装车 ({0})", "Buy Lot & Load ({0})"),
             ["agro_ready"] = ("资金充足！现金 {0}，采购成本 {1}。装车后前往分拣质检中心。", "Funds ready! Cash {0}, cost {1}. Head to Packing & QC next."),
 
-            // Packing & QC Hub
+            // 包装与质检
             ["pack_title"] = ("分拣质检中心 · 出口包装与药残检测", "Packing & QC Center"),
             ["pack_body"] = ("必须完成标准出口包装 ($20,000)。若遇 MRL 严检，推荐加购实验室深检 ($6,000) 以防品质扣款。", "Mandatory export packing ($20,000). Optional deep lab MRL test ($6,000) prevents residue fines/claims."),
             ["pack_btn_mrl"] = ("加购 MRL 深检 (-$6,000)", "Add MRL Lab Test (-$6,000)"),
             ["pack_btn_mrl_on"] = ("已加购 MRL 深检 [✓]", "MRL Lab Added [✓]"),
             ["pack_btn_done"] = ("完成包装 (-$20,000) · 前往海关", "Pack Lot (-$20,000) · Go to Customs"),
 
-            // Customs & C/O Hub
+            // 海关与原产地证书
             ["cust_title"] = ("海关与原产地中心 · C/O FTA 零关税", "Customs & C/O Clearance Hall"),
             ["cust_body"] = ("办理原产地证 C/O FTA ($4,000) 可享 DDP 0% 进口关税！跳过此步将面对 12% MFN 关税或合规风险。", "Filing C/O FTA ($4,000) grants 0% DDP import tariff! Skipping risks 12% MFN tariff on DDP shipments."),
             ["cust_btn_co"] = ("办理 C/O 享 0% 关税 (-$4,000)", "File C/O for 0% Tariff (-$4,000)"),
             ["cust_btn_skip"] = ("跳过 C/O 赶时间 (MFN 12% 风险)", "Skip C/O to Save Time (12% Risk)"),
 
-            // HUD, Map, Pause, Touch
+            // 驾驶界面、地图、暂停和触屏操作
             ["hud_cash"] = ("现金 {0}", "Cash {0}"),
             ["hud_od_badge"] = ("透支预警 {0}", "OVERDRAFT {0}"),
             ["hud_quality"] = ("品质 {0}%", "Qual {0}%"),
@@ -202,7 +199,7 @@ namespace Game.PortTrip.Core
             ["toast_delivered"] = ("交付成功！正在生成月度 ERP 损益表…", "Delivered! Generating Monthly ERP P&L…"),
             ["toast_focus_pause"] = ("失焦已自动暂停（不计超时、不卡键）", "Auto-paused on focus loss (safe, no stuck keys)"),
 
-            // ERP Monthly P&L Summary
+            // 月度损益汇总
             ["erp_title"] = ("月度 ERP 损益表（Monthly P&L Statement）", "Monthly ERP P&L Statement"),
             ["erp_session"] = ("编号：{0}", "Session: {0}"),
             ["erp_metric_col"] = ("损益科目（USD）", "Line Item (USD)"),
@@ -219,12 +216,12 @@ namespace Game.PortTrip.Core
             ["erp_sla_ok"] = ("准时 {0:0.0}s / {1:0}s · 违约金 $0", "On Time {0:0.0}s / {1:0}s · Penalty $0"),
             ["erp_sla_late"] = ("超时 {0:0.0}s / {1:0}s · 违约金 -$9,000", "Late {0:0.0}s / {1:0}s · Penalty -$9,000"),
 
-            // History
+            // 历史记录
             ["hist_title"] = ("本机匿名 ERP 历史记录", "Anonymous ERP Session History"),
             ["hist_empty"] = ("暂无记录。完成一次月度出口后自动保存。", "No sessions yet. Complete a trip to record."),
             ["hist_clear"] = ("清空记录", "Clear History"),
 
-            // Cloud ERP Sync & Safe Nickname (r7 Cloud — uses 100% NotoSansSC-R7-Subset glyphs!)
+            // 云端同步和昵称校验
             ["nick_label"] = ("网名：", "Nick:"),
             ["nick_placeholder"] = ("1-24位中文/EN", "1-24 chars"),
             ["nick_save"] = ("保存", "Save"),
@@ -240,8 +237,8 @@ namespace Game.PortTrip.Core
             ["cloud_rejected"] = ("线上已退回：{0}", "Server Rejected: {0}"),
             ["cloud_error"] = ("暂未接通 · 本机已保存", "Cloud Unreachable · Saved Locally"),
 
-            // Auto Drive, 20ft Reefer Trailer, Seal & Time Scale (Q1–Q18, 100% R7 SDF glyphs)
-            ["btn_autodrive_on"] = ("Auto[G]", "Auto Drive [G]"),
+            // 自动驾驶、冷藏挂车、封签和倍速
+            ["btn_autodrive_on"] = ("自动驾驶[G]", "Auto Drive [G]"),
             ["btn_autodrive_off"] = ("自动开[G]", "Auto ON [G]"),
             ["btn_speed_x1"] = ("×1", "×1"),
             ["btn_speed_x2"] = ("×2", "×2"),
@@ -274,10 +271,10 @@ namespace Game.PortTrip.Core
             ["lbl_trailer_not_in"] = ("请将冷链箱停入亮光区", "Pull 20ft reefer trailer into bay"),
             ["lbl_seal_active"] = ("已锁签", "Sealed"),
             ["lbl_empty_box"] = ("空箱", "Empty"),
-            ["erp_assist_note"] = ("本局使用：自动 [自动]（无额外费用 · 同榜按净利润排）", "Assist used: Auto Drive [Assist] ($0 fee · ranked together by Net Profit)"),
-            ["erp_manual_note"] = ("本局全程手动驾驶", "Manual driving throughout"),
+            ["erp_assist_note"] = ("本次已开启自动驾驶（无额外费用 · 均按净利润排名）", "Assist used: Auto Drive [Assist] ($0 fee · ranked together by Net Profit)"),
+            ["erp_manual_note"] = ("本次仅手动驾驶", "Manual driving throughout"),
 
-            // Item 81 · 3-Tab Guide, Route Diagram & Contextual Driving Hints (100% verified R7 SDF glyphs!)
+            // 指南、路线图和驾驶提示
             ["btn_guide"] = ("导览", "Guide"),
             ["guide_title"] = ("游戏导览 · 从产地到口岸", "Export Guide · Farm to Port"),
             ["guide_tab_overview"] = ("总览", "Overview"),

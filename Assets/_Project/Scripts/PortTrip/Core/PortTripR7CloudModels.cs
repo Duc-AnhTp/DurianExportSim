@@ -21,7 +21,7 @@ namespace Game.PortTrip.Core
 
     public static class R7NicknameValidator
     {
-        // Matches server validation: CJK Han + ASCII alphanumeric + space _ - · . (1..24 chars)
+        // 昵称与服务器使用相同的汉字和英文字符校验规则。
         static readonly Regex ValidPattern = new Regex(@"^[\u4e00-\u9fffa-zA-Z0-9 _\-·.]{1,24}$", RegexOptions.Compiled);
 
         public static string Normalize(string raw)
@@ -65,7 +65,7 @@ namespace Game.PortTrip.Core
         public string IdempotencyKey = "";
         public string SessionCode = "";
         public string Nickname = "PortTrader";
-        public string ClientPlatform = "win64"; // "win64" | "webgl"
+        public string ClientPlatform = "win64"; // 客户端平台标识
         public string Preset = "RandomMarket";
         public int Seed;
         public string BuyerCode = "A";
@@ -78,10 +78,10 @@ namespace Game.PortTrip.Core
         public bool UsedMrlLab;
         public bool UsedDeepFreeze;
         public bool UsedFxHedge;
-        public bool UsedAutoDrive; // Backward-compatible optional flag (Q14)
+        public bool UsedAutoDrive; // 旧记录可省略辅助驾驶标记
         public int LoanPrincipalUsd;
-        public int CustomsChoice; // 0 = wait free, 1 = pay overtime/express
-        public int RouteChoice;   // 0 = none/safe/free/skip, 1 = pay nitrogen/fast-track
+        public int CustomsChoice; // 零为免费等待，一为付费加急
+        public int RouteChoice;   // 零为免费或跳过，一为付费充氮或快速通行
         public double ElapsedSeconds;
         public int ClientReportedGross;
         public int ClientReportedNetProfit;

@@ -6,12 +6,7 @@ using UnityEngine.UI;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// 7-Hub interactive minimap and full-screen M overview map driven strictly by PortTripR7RoadGraph.
-    /// Supports Heading-Up and North-Up with upright horizontal collision-free hub labels,
-    /// snug dynamic pill widths, subtle leader ticks, and safe obstacle avoidance around dots,
-    /// the truck arrow, and the N compass badge at every rotation angle (0/45/90/180/270 deg).
-    /// </summary>
+    /// <summary>绘制可交互的小地图与全屏路线地图。</summary>
     public sealed class PortTripR7Minimap : MaskableGraphic
     {
         public PortTripR7RoadGraph Graph;
@@ -39,10 +34,10 @@ namespace Game.PortTrip.Runtime
         readonly List<LeaderLine> _leaders = new List<LeaderLine>();
         bool _refreshingLayout;
 
-        // Compact heading-up zoom radius in world meters
+        // 小地图显示半径，单位为米
         const float CompactWorldRadius = 155f;
 
-        // Hub label placement priority: tightest central cluster first so they claim clean spots
+        // 优先放置中心密集区域的标签。
         static int HubPriority(R7HubId hub) => hub switch
         {
             R7HubId.Packing => 0,
@@ -119,7 +114,7 @@ namespace Game.PortTrip.Runtime
                 }
                 else
                 {
-                    // Full M Heading-Up dynamically fits all 7 hubs comfortably at any rotation angle!
+                    // 全屏地图随航向缩放以容纳全部业务节点。
                     Vector2 mapCenter = new Vector2(2.5f, 7.5f);
                     Vector2 d = new Vector2(wx - mapCenter.x, wz - mapCenter.y);
                     float localRight = Vector2.Dot(d, rt);
@@ -144,7 +139,7 @@ namespace Game.PortTrip.Runtime
             northDir.Normalize();
             if (IsCompact)
             {
-                // Project N onto compact minimap rim with generous margin so it never crowds C/O Hall pills
+                // 将北向标记投影到小地图边缘并保留间距。
                 float rx = (r.width * 0.5f) - 12f;
                 float ry = (r.height * 0.5f) - 12f;
                 float tx = Mathf.Abs(northDir.x) > 0.001f ? rx / Mathf.Abs(northDir.x) : float.MaxValue;
@@ -154,7 +149,7 @@ namespace Game.PortTrip.Runtime
             }
             else
             {
-                // Place N compass cleanly along top-left/perimeter lane away from center cluster
+                // 沿地图边缘放置指北标记。
                 float rx = (r.width * 0.5f) - 28f;
                 float ry = (r.height * 0.5f) - 26f;
                 float tx = Mathf.Abs(northDir.x) > 0.001f ? rx / Mathf.Abs(northDir.x) : float.MaxValue;
@@ -208,21 +203,21 @@ namespace Game.PortTrip.Runtime
             if (Graph == null) return;
             var r = rectTransform.rect;
 
-            // Land backdrop
+            // 陆地底色
             AddRect(vh, r.xMin, r.yMin, r.xMax, r.yMax, new Color(0.84f, 0.90f, 0.80f, 0.97f));
 
-            // Northern Ocean (z > 128) — rotates smoothly in Heading-Up mode!
+            // 北部海面随航向旋转。
             AddWorldQuad(vh, -460f, 128f, 460f, 420f, r, new Color(0.18f, 0.62f, 0.78f, 0.95f));
 
-            // East-West River (z = 11..33)
+            // 东西向河道
             float rz0 = PortTripR7RoadGraph.RiverCenterZ - PortTripR7RoadGraph.RiverWidth * 0.5f;
             float rz1 = PortTripR7RoadGraph.RiverCenterZ + PortTripR7RoadGraph.RiverWidth * 0.5f;
             AddWorldQuad(vh, -460f, rz0, 460f, rz1, r, new Color(0.20f, 0.68f, 0.82f, 0.95f));
 
-            // Limestone hills NE behind Land Port B
+            // 陆路口岸东北方的石灰岩山丘
             AddWorldQuad(vh, 145f, 126f, 380f, 260f, r, new Color(0.45f, 0.55f, 0.48f, 0.90f));
 
-            // Road network
+            // 道路网络
             float roadThick = IsCompact ? 5.8f : 11f;
             float bridgeThick = IsCompact ? 7.8f : 15f;
             foreach (var e in Graph.Edges)
@@ -235,7 +230,7 @@ namespace Game.PortTrip.Runtime
                 AddLine(vh, a, b, roadThick, new Color(0.24f, 0.28f, 0.32f, 1f));
             }
 
-            // Active GPS route ribbon
+            // 当前导航路线
             if (Guidance.Valid && Guidance.NodePath != null && Guidance.NodePath.Count > 0)
             {
                 Color routeCol = new Color(1.0f, 0.76f, 0.10f, 0.98f);
@@ -260,7 +255,7 @@ namespace Game.PortTrip.Runtime
                 }
             }
 
-            // Subtle leader ticks linking offset label pills back to their exact hub marker
+            // 用短引线连接偏移的标签和标记。
             float dotR = IsCompact ? 5.2f : 9.5f;
             foreach (var ld in _leaders)
             {
@@ -270,7 +265,7 @@ namespace Game.PortTrip.Runtime
                     AddLine(vh, ld.DotPos, edgePt, IsCompact ? 1.2f : 1.8f, ld.Color);
             }
 
-            // Hub markers anchored to separated off-road loading bays (consistent with 3D beacon & GPS!)
+            // 将站点标记放在独立装卸车位。
             foreach (var node in Graph.Nodes)
             {
                 if (node.Hub == R7HubId.None) continue;
@@ -287,7 +282,7 @@ namespace Game.PortTrip.Runtime
                 AddDot(vh, p, dotR, col);
             }
 
-            // Player truck directional triangle: ALWAYS straight UP when HeadingUp is active!
+            // 玩家车辆箭头始终向上。
             Vector2 tp = MapWorld(TruckPos.x, TruckPos.z, r);
             Vector2 tf = HeadingUp ? Vector2.up : HeadingForward2D();
             Vector2 tr = new Vector2(tf.y, -tf.x);
@@ -353,7 +348,7 @@ namespace Game.PortTrip.Runtime
                 var r = rectTransform.rect;
                 if (r.width < 80f || r.height < 60f) return;
 
-                // Collect visible hubs (positioned at separated bay centers matching 3D beacon & triggers!)
+                // 收集可见车位中心的站点。
                 var items = new List<(R7RoadNode node, Vector2 dotPos, bool isTarget)>();
                 foreach (var node in Graph.Nodes)
                 {
@@ -366,12 +361,12 @@ namespace Game.PortTrip.Runtime
                     items.Add((node, p, node.Hub == Guidance.TargetHub));
                 }
 
-                // Order tightest central cluster first so they claim crisp non-overlapping lanes
+                // 优先为密集区域分配标签空间。
                 items.Sort((a, b) => HubPriority(a.node.Hub).CompareTo(HubPriority(b.node.Hub)));
 
                 EnsurePoolSize(items.Count);
 
-                // Fixed obstacle rects: every hub dot, truck arrow, and N badge
+                // 将站点、车辆箭头等作为固定避让区域。
                 var fixedObstacles = new List<Rect>();
                 float dotClear = IsCompact ? 9f : 15f;
                 foreach (var it in items)
@@ -384,7 +379,7 @@ namespace Game.PortTrip.Runtime
                     fixedObstacles.Add(MakeCenteredRect(tp, truckClear * 2f, truckClear * 2f));
                 }
 
-                // Upright "N" compass pill on Heading-Up minimap & full map
+                // 旋转地图时保持指北文字直立。
                 if (HeadingUp)
                 {
                     EnsureNorthPill();
@@ -441,7 +436,7 @@ namespace Game.PortTrip.Runtime
                     var prt = pill.GetComponent<RectTransform>();
                     prt.sizeDelta = new Vector2(pillW, pillH);
 
-                    // Compute outward radial bias from map center
+                    // 计算从中心向外的径向偏移。
                     Vector2 outward = it.dotPos - r.center;
                     if (outward.sqrMagnitude < 4f) outward = Vector2.left;
                     outward.Normalize();
@@ -492,7 +487,7 @@ namespace Game.PortTrip.Runtime
             float dyFar = dyNear + (IsCompact ? 10f : 28f);
             float dxWide = dxNear + (IsCompact ? 18f : 112f);
 
-            // Preferred alternating side for central vertical/diagonal cluster so HQ / Packing / Customs breathe effortlessly
+            // 为中央密集节点交替选择标签侧边。
             float sideBias = hub switch
             {
                 R7HubId.Packing => 1f,
@@ -517,17 +512,17 @@ namespace Game.PortTrip.Runtime
                 }
                 : new[]
                 {
-                    // Ring 1: crisp close cardinal positions (prefer sideBias for central hubs)
+                    // 第一圈优先选择相邻的上下左右位置。
                     new Vector2(dxNear * sideBias, 0f),
                     new Vector2(-dxNear * sideBias, 0f),
                     new Vector2(0f, dyNear),
                     new Vector2(0f, -dyNear),
-                    // Ring 2: diagonals
+                    // 第二圈使用对角位置。
                     new Vector2(dxNear * sideBias * 0.85f, dyNear),
                     new Vector2(-dxNear * sideBias * 0.85f, dyNear),
                     new Vector2(dxNear * sideBias * 0.85f, -dyNear),
                     new Vector2(-dxNear * sideBias * 0.85f, -dyNear),
-                    // Ring 3: generous staggered offsets when rotated 90° / 45° packs nodes together
+                    // 第三圈在地图旋转时交错排列。
                     new Vector2(dxFar * sideBias, 0f),
                     new Vector2(-dxFar * sideBias, 0f),
                     new Vector2(dxFar * sideBias, dyNear),
@@ -540,7 +535,7 @@ namespace Game.PortTrip.Runtime
                     new Vector2(-dxFar * sideBias, dyFar),
                     new Vector2(dxFar * sideBias, -dyFar),
                     new Vector2(-dxFar * sideBias, -dyFar),
-                    // Ring 4: wide outer callout shelves (keeps all 3 middle labels completely clear on narrow 90° maps!)
+                    // 第四圈扩展到外围标注区域。
                     new Vector2(dxWide * sideBias, 0f),
                     new Vector2(-dxWide * sideBias, 0f),
                     new Vector2(dxWide * sideBias, dyNear),
@@ -563,24 +558,24 @@ namespace Game.PortTrip.Runtime
 
                 float score = 0f;
 
-                // Heavily penalize overlapping any placed label pill
+                // 对已放置标签的重叠施加高惩罚。
                 foreach (var other in placedPills)
                 {
                     float oa = OverlapArea(paddedRect, ExpandRect(other, minGap * 0.5f));
                     if (oa > 0f) score += 100000f + oa * 12f;
                 }
 
-                // Strongly penalize covering any hub marker dot, truck arrow, or N badge
+                // 避免遮挡站点、车辆箭头和指北标记。
                 foreach (var obs in fixedObstacles)
                 {
                     float oa = OverlapArea(testRect, obs);
                     if (oa > 0f) score += 25000f + oa * 8f;
                 }
 
-                // Slightly penalize clamping distortion (keeps pill faithfully beside its anchor)
+                // 轻微惩罚边界夹紧造成的偏移。
                 score += Vector2.Distance(raw, c) * 4f;
 
-                // Gentle distance preference + outward alignment
+                // 优先选择邻近且朝外的位置。
                 float dist = Vector2.Distance(c, dotPos);
                 score += dist * 0.75f + i * 2.5f;
 
@@ -592,7 +587,7 @@ namespace Game.PortTrip.Runtime
                 {
                     bestScore = score;
                     bestPos = c;
-                    if (score < 120f) break; // clean close zero-overlap hit
+                    if (score < 120f) break; // 找到近距离且无重叠的位置即可停止。
                 }
             }
 

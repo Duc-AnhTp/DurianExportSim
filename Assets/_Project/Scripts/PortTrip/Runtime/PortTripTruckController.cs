@@ -11,19 +11,15 @@ namespace Game.PortTrip.Runtime
         public PortTripTruckController Owner;
     }
 
-    /// <summary>
-    /// Articulated White-Blue Mùa Vàng tractor + 20ft ISO reefer container semitrailer (Q1–Q10, Q17).
-    /// Uses pure C# PortTripTruckPhysics for BOTH tractor bicycle kinematics and kingpin trailer yaw,
-    /// with physical OverlapBox + ComputePenetration solid collision resolution on the trailer too.
-    /// </summary>
+    /// <summary>控制蓝白牵引车和二十英尺冷藏半挂车的物理与显示。</summary>
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public sealed class PortTripTruckController : MonoBehaviour
     {
-        public float MaxForwardSpeed = 25.0f;   // 90 km/h straight-line cap (Q2)
-        public float MaxReverseSpeed = 6.5f;    // ~23.4 km/h controlled backing
-        public float Acceleration = 11.5f;      // m/s^2 brisk launch tapering with speed (Q3)
-        public float BrakeDecel = 12.0f;        // m/s^2 firm progressive brake (matches TruckPhysicsParams)
-        public float TurnRateDeg = 112f;        // legacy fallback property
+        public float MaxForwardSpeed = 25.0f;   // 直线最高时速九十公里
+        public float MaxReverseSpeed = 6.5f;    // 倒车最高时速约二十三公里
+        public float Acceleration = 11.5f;      // 随车速衰减的起步加速度
+        public float BrakeDecel = 12.0f;        // 与物理参数一致的渐进制动减速度
+        public float TurnRateDeg = 112f;        // 备用属性
         public float WheelRadius = TruckRigGeometry.WheelRadius;
 
         public TruckPhysicsParams PhysicsParams { get; } = new TruckPhysicsParams();
@@ -35,7 +31,7 @@ namespace Game.PortTrip.Runtime
         public bool IsReversing { get; private set; }
         public bool UseKinematicBicycle = true;
 
-        // Articulated 20ft reefer trailer world pose telemetry
+        // 挂车在世界坐标中的位置和朝向
         public Transform TrailerTransform => _trailerRoot;
         public Transform TrailerVisualTransform => _trailerVisualRoot;
         public Vector3 TrailerWorldCenter { get; private set; }
@@ -44,12 +40,12 @@ namespace Game.PortTrip.Runtime
         public float TrailerYawDeg { get; private set; }
         public int TrailerCollisionCount { get; private set; }
 
-        // Container cargo animation state (Q10)
+        // 货物动画状态
         public CargoStage CurrentCargoStage { get; private set; } = CargoStage.Empty;
         public bool IsCargoAnimating => _cargoAnimActive;
         public string ActiveCargoAnimLabelKey { get; private set; } = "";
 
-        // Playable region bounds
+        // 可行驶区域边界
         public float BoundsMinX = -63.5f;
         public float BoundsMaxX = 63.5f;
         public float BoundsMinZ = -41.5f;
@@ -86,7 +82,7 @@ namespace Game.PortTrip.Runtime
         readonly List<Transform> _frontWheelPivots = new List<Transform>();
         readonly List<Transform> _trailerWheels = new List<Transform>();
 
-        // 20ft container animated visuals
+        // 冷藏箱动画对象
         Transform _doorLeftPivot, _doorRightPivot;
         GameObject _sealGroup, _sealStrapGroup, _sealBeaconObj;
         readonly List<Transform> _crateItems = new List<Transform>();
@@ -97,17 +93,17 @@ namespace Game.PortTrip.Runtime
         float _wheelAngle;
         bool _built;
 
-        // Cargo animation timeline (0..1)
+        // 归一化装货动画进度
         bool _cargoAnimActive;
         float _cargoAnimTime;
         float _cargoAnimDur;
         CargoStage _cargoAnimTargetStage;
-        float _doorOpenAngleDeg = 0f; // Rear doors stay closed unless a stationary loading animation opens them.
+        float _doorOpenAngleDeg = 0f; // 仅在停车装卸时允许打开后门。
         public float RearDoorOpenAngleDeg => Mathf.Abs(_doorOpenAngleDeg);
         float _lastTrailerHitTime = -100f;
         readonly Collider[] _overlapBuf = new Collider[16];
 
-        // AutoDrive / QA external input hooks
+        // 自动驾驶的外部输入接口
         public bool UseExternalOverride;
         public bool ExternalOverrideIsAutoDrive;
         public float OverrideThrottle;
@@ -115,7 +111,7 @@ namespace Game.PortTrip.Runtime
         public bool OverrideBrake;
         public Action<float> FixedUpdateAutoDriveHook;
 
-        // Authoritative physics pose (avoids stale interpolated transform reads during multi-step FixedUpdate)
+        // 使用物理状态，避免读取滞后的插值位置。
         public Vector3 PhysicsPosition => _rb != null ? _rb.position : transform.position;
         public Quaternion PhysicsRotation => _rb != null ? _rb.rotation : transform.rotation;
 
@@ -177,17 +173,17 @@ namespace Game.PortTrip.Runtime
                 return m;
             }
 
-            // White-Blue Mùa Vàng brand palette (Q1)
-            var cabWhiteMat = MakeMat(new Color(0.96f, 0.98f, 1.00f), 0.62f, 0.14f);  // Crisp pearl white cab
-            var brandBlueMat = MakeMat(new Color(0.08f, 0.38f, 0.78f), 0.55f, 0.16f); // Mùa Vàng ocean/cobalt blue
-            var goldTrimMat = MakeMat(new Color(0.95f, 0.72f, 0.14f), 0.52f, 0.18f);  // Subtle Golden Season stripe
-            var emeraldMat = MakeMat(new Color(0.08f, 0.58f, 0.40f), 0.45f, 0.08f);   // Seal / brand emblem emerald
+            // 蓝白配色
+            var cabWhiteMat = MakeMat(new Color(0.96f, 0.98f, 1.00f), 0.62f, 0.14f);  // 珠光白驾驶室
+            var brandBlueMat = MakeMat(new Color(0.08f, 0.38f, 0.78f), 0.55f, 0.16f); // 钴蓝色装饰
+            var goldTrimMat = MakeMat(new Color(0.95f, 0.72f, 0.14f), 0.52f, 0.18f);  // 金色细条纹
+            var emeraldMat = MakeMat(new Color(0.08f, 0.58f, 0.40f), 0.45f, 0.08f);   // 绿色封签和徽章
             var chassisMat = MakeMat(new Color(0.18f, 0.21f, 0.25f), 0.25f, 0.28f);
             var glassMat = MakeMat(new Color(0.56f, 0.84f, 0.97f), 0.90f, 0.20f);
             var rubberMat = MakeMat(new Color(0.13f, 0.14f, 0.16f), 0.15f, 0f);
             var rimMat = MakeMat(new Color(0.84f, 0.87f, 0.90f), 0.72f, 0.65f);
-            var reeferBodyMat = MakeMat(new Color(0.94f, 0.97f, 0.99f), 0.42f, 0.06f); // Insulated white reefer
-            var interiorMat = MakeMat(new Color(0.76f, 0.82f, 0.86f), 0.20f, 0.04f);  // Cool aluminum interior
+            var reeferBodyMat = MakeMat(new Color(0.94f, 0.97f, 0.99f), 0.42f, 0.06f); // 白色隔热冷藏箱
+            var interiorMat = MakeMat(new Color(0.76f, 0.82f, 0.86f), 0.20f, 0.04f);  // 冷色铝制内壁
             var floorMat = MakeMat(new Color(0.52f, 0.56f, 0.60f), 0.25f, 0.15f);
             var lightMat = MakeMat(new Color(1.0f, 0.96f, 0.76f), 0.8f, 0f);
             lightMat.EnableKeyword("_EMISSION");
@@ -205,7 +201,7 @@ namespace Game.PortTrip.Runtime
 
             _cabBaseColor = cabWhiteMat.color;
 
-            // ============ TRACTOR ============
+            // 牵引车
             var body = new GameObject("TruckVisual");
             body.transform.SetParent(transform, false);
 
@@ -227,7 +223,7 @@ namespace Game.PortTrip.Runtime
 
             _visualTiltRoot = new GameObject("SuspensionBody").transform;
             _visualTiltRoot.SetParent(body.transform, false);
-            _visualTiltRoot.localPosition = new Vector3(0f, 0.58f, 0f); // Pivot at chassis center-of-mass
+            _visualTiltRoot.localPosition = new Vector3(0f, 0.58f, 0f); // 以底盘重心为旋转中心。
             var bp = new GameObject("SuspensionParts").transform;
             bp.SetParent(_visualTiltRoot, false);
             bp.localPosition = new Vector3(0f, -0.58f, 0f);
@@ -241,9 +237,9 @@ namespace Game.PortTrip.Runtime
             Part(frame, "BumperF", PrimitiveType.Cube, new Vector3(0f, 0.56f, 2.58f), new Vector3(2.28f, 0.32f, 0.24f), brandBlueMat);
             Part(frame, "BumperGold", PrimitiveType.Cube, new Vector3(0f, 0.42f, 2.66f), new Vector3(2.00f, 0.10f, 0.12f), goldTrimMat);
             Part(frame, "BumperR", PrimitiveType.Cube, new Vector3(0f, 0.52f, -2.50f), new Vector3(2.15f, 0.22f, 0.18f), chassisMat);
-            // The skirt begins forward of the steered tire envelope (z <= 2.13 m).
+            // 侧裙从转向轮扫掠范围前方开始。
             Part(bp, "CabLowerNose", PrimitiveType.Cube, new Vector3(0f, 0.86f, 2.32f), new Vector3(1.54f, 0.36f, 0.28f), brandBlueMat);
-            // Front wheel-arch trims & rear mudguards/fenders raised cleanly above 0.90m tire tops
+            // 抬高前轮拱和后挡泥板以避开轮胎。
             Part(bp, "CabArchSkirtL", PrimitiveType.Cube, new Vector3(-1.12f, 0.99f, 1.62f), new Vector3(0.50f, 0.07f, 1.18f), brandBlueMat);
             Part(bp, "CabArchSkirtR", PrimitiveType.Cube, new Vector3( 1.12f, 0.99f, 1.62f), new Vector3(0.50f, 0.07f, 1.18f), brandBlueMat);
             foreach (int side in new[] { -1, 1 })
@@ -252,38 +248,38 @@ namespace Game.PortTrip.Runtime
                 Part(frame, "FenderPost", PrimitiveType.Cube, new Vector3(side * 0.54f, 0.83f, TruckRigGeometry.RearAxleZ), new Vector3(0.08f, 0.24f, 0.12f), chassisMat);
                 Part(frame, "FenderStay", PrimitiveType.Cube, new Vector3(side * 0.72f, 0.95f, TruckRigGeometry.RearAxleZ), new Vector3(0.40f, 0.04f, 0.12f), chassisMat);
             }
-            // Visible fifth-wheel kingpin coupler plate seated flush on chassis top (Cylinder default height = 2)
+            // 鞍座连接板与牵引销贴合。
             Part(frame, "FifthWheelPlate", PrimitiveType.Cylinder, new Vector3(0f, 0.80f, PhysicsParams.HitchLocalZ), new Vector3(0.96f, 0.06f, 0.96f), chassisMat);
             Part(frame, "KingpinRing", PrimitiveType.Cylinder, new Vector3(0f, 0.89f, PhysicsParams.HitchLocalZ), new Vector3(0.36f, 0.03f, 0.36f), goldTrimMat);
 
-            // Cab main pearl-white body raised cleanly above front tires (bottom y=1.02 >= tire top 0.90)
+            // 驾驶室主体高于前轮。
             var cab = Part(bp, "Cab", PrimitiveType.Cube, new Vector3(0f, 1.82f, 1.52f), new Vector3(2.24f, 1.60f, 1.88f), cabWhiteMat);
             _cabRenderer = cab.GetComponent<Renderer>();
             Part(bp, "CabBlueStripe", PrimitiveType.Cube, new Vector3(0f, 1.24f, 1.52f), new Vector3(2.28f, 0.32f, 1.92f), brandBlueMat);
             Part(bp, "CabGoldPinstripe", PrimitiveType.Cube, new Vector3(0f, 1.44f, 1.52f), new Vector3(2.30f, 0.08f, 1.94f), goldTrimMat);
-            // Aerodynamic roof fairing in blue + gold cap
+            // 蓝色车顶导流罩和金色顶饰
             Part(bp, "CabRoofFairing", PrimitiveType.Cube, new Vector3(0f, 2.82f, 1.24f), new Vector3(2.08f, 0.42f, 1.38f), brandBlueMat);
             Part(bp, "CabRoofGold", PrimitiveType.Cube, new Vector3(0f, 3.05f, 1.32f), new Vector3(1.40f, 0.08f, 0.90f), goldTrimMat);
-            // Mùa Vàng side badges on cab doors
+            // 驾驶室门侧徽章
             Part(bp, "DoorBadgeL", PrimitiveType.Cube, new Vector3(-1.14f, 1.28f, 1.44f), new Vector3(0.05f, 0.26f, 0.68f), emeraldMat);
             Part(bp, "DoorBadgeR", PrimitiveType.Cube, new Vector3( 1.14f, 1.28f, 1.44f), new Vector3(0.05f, 0.26f, 0.68f), emeraldMat);
 
-            // Windshield & side windows
+            // 挡风玻璃和侧窗
             Part(bp, "Windshield", PrimitiveType.Cube, new Vector3(0f, 2.02f, 2.47f), new Vector3(1.92f, 0.68f, 0.06f), glassMat);
             Part(bp, "SideWinL", PrimitiveType.Cube, new Vector3(-1.13f, 2.00f, 1.70f), new Vector3(0.06f, 0.58f, 1.04f), glassMat);
             Part(bp, "SideWinR", PrimitiveType.Cube, new Vector3( 1.13f, 2.00f, 1.70f), new Vector3(0.06f, 0.58f, 1.04f), glassMat);
-            // Headlights, grille & mirrors
+            // 车灯、格栅与后视镜
             Part(bp, "HeadlightL", PrimitiveType.Cube, new Vector3(-0.80f, 1.16f, 2.49f), new Vector3(0.40f, 0.22f, 0.08f), lightMat);
             Part(bp, "HeadlightR", PrimitiveType.Cube, new Vector3( 0.80f, 1.16f, 2.49f), new Vector3(0.40f, 0.22f, 0.08f), lightMat);
             Part(bp, "Grill", PrimitiveType.Cube, new Vector3(0f, 1.18f, 2.48f), new Vector3(1.02f, 0.34f, 0.06f), chassisMat);
             Part(bp, "GrillEmblem", PrimitiveType.Cube, new Vector3(0f, 1.20f, 2.52f), new Vector3(0.32f, 0.14f, 0.05f), goldTrimMat);
             Part(bp, "MirrorL", PrimitiveType.Cube, new Vector3(-1.32f, 2.00f, 2.18f), new Vector3(0.14f, 0.42f, 0.18f), chassisMat);
             Part(bp, "MirrorR", PrimitiveType.Cube, new Vector3( 1.32f, 2.00f, 2.18f), new Vector3(0.14f, 0.42f, 0.18f), chassisMat);
-            // Twin chrome exhaust stacks behind cab
+            // 驾驶室后方的双排气管
             Part(bp, "ExhaustL", PrimitiveType.Cylinder, new Vector3(-1.02f, 2.18f, 0.48f), new Vector3(0.14f, 0.92f, 0.14f), rimMat);
             Part(bp, "ExhaustR", PrimitiveType.Cylinder, new Vector3( 1.02f, 2.18f, 0.48f), new Vector3(0.14f, 0.92f, 0.14f), rimMat);
 
-            // 4 Tractor Wheels (front pair in steering pivots)
+            // 牵引车四轮，前轮分别设置转向轴。
             Vector3[] wheelOffsets =
             {
                 new Vector3(-TruckRigGeometry.HalfTrack, WheelRadius, TruckRigGeometry.FrontAxleZ),
@@ -304,33 +300,33 @@ namespace Game.PortTrip.Runtime
                 BuildWheelMesh(wheelSpin, WheelRadius, TruckRigGeometry.TireHalfWidth, rubberMat, rimMat);
             }
 
-            // ============ ARTICULATED 20FT REEFER CONTAINER TRAILER ============
+            // 二十英尺铰接冷藏挂车
             var trGo = new GameObject("ReeferTrailer20ft");
             var marker = trGo.AddComponent<PortTripTrailerMarker>();
             marker.Owner = this;
             _trailerRoot = trGo.transform;
 
-            // Kinematic Rigidbody prevents moving-static-collider BVH stalls in PhysX during FixedUpdate/LateUpdate!
+            // 使用运动学刚体避免移动静态碰撞体。
             _trailerRb = trGo.AddComponent<Rigidbody>();
             _trailerRb.isKinematic = true;
             _trailerRb.useGravity = false;
             _trailerRb.interpolation = RigidbodyInterpolation.None;
 
             _trailerCol = trGo.AddComponent<BoxCollider>();
-            // Trailer local origin sits at the trailer BOX CENTER (6.06m x 2.44m)
+            // 挂车局部原点位于货箱中心。
             float tLen = PhysicsParams.TrailerLengthMeters;
             float tWid = PhysicsParams.TrailerWidthMeters;
             _trailerCol.center = new Vector3(0f, 2.20f, 0f);
             _trailerCol.size = new Vector3(tWid, 2.50f, tLen);
-            // Fifth-wheel kingpin overlap between tractor cab & 20ft trailer must NEVER trigger PhysX depenetration!
+            // 鞍座与冷藏挂车的牵引销连接区
             Physics.IgnoreCollision(col, _trailerCol, true);
 
-            // Visual child moves independently in LateUpdate to stay locked to the interpolated tractor cab (zero jitter/detachment!)
+            // 在帧末独立更新显示对象以保持连接。
             var trVisGo = new GameObject("TrailerVisual");
             trVisGo.transform.SetParent(_trailerRoot, false);
             _trailerVisualRoot = trVisGo.transform;
 
-            // Ground shadow under 20ft trailer
+            // 挂车下方的地面阴影
             var trShadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
             trShadow.name = "TrailerContactShadow";
             var trShCol = trShadow.GetComponent<Collider>();
@@ -344,8 +340,8 @@ namespace Game.PortTrip.Runtime
             trShRend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             trShRend.receiveShadows = false;
 
-            // Trailer flatbed steel frame (narrowed to clear tandem tires cleanly) + visible kingpin coupling
-            float trailerAxleLocalZ = PhysicsParams.TrailerKingpinToCenter - PhysicsParams.TrailerKingpinToAxle; // -2.25m
+            // 收窄平板钢架以避开双轴轮胎。
+            float trailerAxleLocalZ = PhysicsParams.TrailerKingpinToCenter - PhysicsParams.TrailerKingpinToAxle; // 后移二点二五米
             RigPart(_trailerVisualRoot, "TrailerFrame", TruckRigGeometry.Frame(PhysicsParams), chassisMat);
             RigPart(_trailerVisualRoot, "TrailerBolster", TruckRigGeometry.Bolster(PhysicsParams), chassisMat);
             Part(_trailerVisualRoot, "TrailerKingpinPin", PrimitiveType.Cylinder, new Vector3(0f, 0.95f, PhysicsParams.TrailerKingpinToCenter), new Vector3(0.24f, 0.09f, 0.24f), rimMat);
@@ -355,7 +351,7 @@ namespace Game.PortTrip.Runtime
             Part(_trailerVisualRoot, "TrailerTaillightL", PrimitiveType.Cube, new Vector3(-0.88f, 0.76f, -tLen * 0.5f - 0.16f), new Vector3(0.42f, 0.18f, 0.08f), tailMat);
             Part(_trailerVisualRoot, "TrailerTaillightR", PrimitiveType.Cube, new Vector3( 0.88f, 0.76f, -tLen * 0.5f - 0.16f), new Vector3(0.42f, 0.18f, 0.08f), tailMat);
 
-            // Hollow 20ft container shell above the stepped frame.
+            // 阶梯式车架上方的中空货箱。
             float wallT = 0.12f;
             float boxH = 2.40f;
             var floor = TruckRigGeometry.Floor(PhysicsParams);
@@ -366,20 +362,20 @@ namespace Game.PortTrip.Runtime
             Part(_trailerVisualRoot, "BoxFrontWall", PrimitiveType.Cube, new Vector3(0f, midY, tLen * 0.5f - wallT * 0.5f), new Vector3(tWid, boxH, wallT), reeferBodyMat);
             Part(_trailerVisualRoot, "BoxWallL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f + wallT * 0.5f, midY, 0f), new Vector3(wallT, boxH, tLen), reeferBodyMat);
             Part(_trailerVisualRoot, "BoxWallR", PrimitiveType.Cube, new Vector3( tWid * 0.5f - wallT * 0.5f, midY, 0f), new Vector3(wallT, boxH, tLen), reeferBodyMat);
-            // Subtle inner lining trim for readability when doors open
+            // 开门时可见的内衬包边
             Part(_trailerVisualRoot, "InnerLinerL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f + 0.14f, midY, 0f), new Vector3(0.04f, boxH - 0.25f, tLen - 0.3f), interiorMat);
             Part(_trailerVisualRoot, "InnerLinerR", PrimitiveType.Cube, new Vector3( tWid * 0.5f - 0.14f, midY, 0f), new Vector3(0.04f, boxH - 0.25f, tLen - 0.3f), interiorMat);
-            // External blue/gold Mùa Vàng side livery stripes
+            // 车厢外部蓝金条纹
             Part(_trailerVisualRoot, "SideStripeL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f - 0.02f, 2.13f, 0f), new Vector3(0.05f, 0.44f, tLen - 0.16f), brandBlueMat);
             Part(_trailerVisualRoot, "SideStripeR", PrimitiveType.Cube, new Vector3( tWid * 0.5f + 0.02f, 2.13f, 0f), new Vector3(0.05f, 0.44f, tLen - 0.16f), brandBlueMat);
             Part(_trailerVisualRoot, "SideGoldL", PrimitiveType.Cube, new Vector3(-tWid * 0.5f - 0.03f, 1.80f, 0f), new Vector3(0.04f, 0.10f, tLen - 0.16f), goldTrimMat);
             Part(_trailerVisualRoot, "SideGoldR", PrimitiveType.Cube, new Vector3( tWid * 0.5f + 0.03f, 1.80f, 0f), new Vector3(0.04f, 0.10f, tLen - 0.16f), goldTrimMat);
-            // Front Reefer refrigeration unit mounted ahead of container box
+            // 货箱前侧的制冷机组
             Part(_trailerVisualRoot, "ReeferUnit", PrimitiveType.Cube, new Vector3(0f, 2.46f, tLen * 0.5f + 0.26f), new Vector3(1.88f, 1.65f, 0.46f), brandBlueMat);
             Part(_trailerVisualRoot, "ReeferVent", PrimitiveType.Cube, new Vector3(0f, 2.80f, tLen * 0.5f + 0.50f), new Vector3(1.32f, 0.72f, 0.06f), chassisMat);
             Part(_trailerVisualRoot, "ReeferUnitCap", PrimitiveType.Cube, new Vector3(0f, 3.32f, tLen * 0.5f + 0.26f), new Vector3(1.94f, 0.14f, 0.50f), goldTrimMat);
 
-            // Animated Durian Crates inside container (2 rows x 2 cols x 2 layers = 8 crates)
+            // 货箱内分层排列的榴莲箱
             _crateItems.Clear();
             for (int row = 0; row < 2; row++)
             for (int layer = 0; layer < 2; layer++)
@@ -389,13 +385,13 @@ namespace Game.PortTrip.Runtime
                 float y = floorY + 0.48f + layer * 0.86f;
                 float z = 1.45f - row * 1.95f;
                 var cr = Part(_trailerVisualRoot, $"ReeferCrate_{row}_{layer}_{side}", PrimitiveType.Cube, new Vector3(x, y, z), new Vector3(0.92f, 0.78f, 1.52f), crateMat);
-                // Golden durian peak indicator on upper layer
+                // 上层金色榴莲标记
                 if (layer == 1)
                     Part(cr.transform, "FruitTop", PrimitiveType.Sphere, new Vector3(0f, 0.52f, 0f), new Vector3(0.55f, 0.42f, 0.42f), durianFruitMat);
                 _crateItems.Add(cr.transform);
             }
 
-            // Hinged Rear Container Doors (open outward showing empty box / loading!)
+            // 向外打开的铰链式后门
             _doorLeftPivot = new GameObject("RearDoorLeftPivot").transform;
             _doorLeftPivot.SetParent(_trailerVisualRoot, false);
             _doorLeftPivot.localPosition = new Vector3(-tWid * 0.5f + 0.06f, midY, -tLen * 0.5f);
@@ -408,7 +404,7 @@ namespace Game.PortTrip.Runtime
             Part(_doorRightPivot, "DoorRPanel", PrimitiveType.Cube, new Vector3(-tWid * 0.25f + 0.03f, 0f, -0.05f), new Vector3(tWid * 0.48f, boxH - 0.12f, 0.09f), reeferBodyMat);
             Part(_doorRightPivot, "DoorRStripe", PrimitiveType.Cube, new Vector3(-tWid * 0.25f + 0.03f, -0.18f, -0.10f), new Vector3(tWid * 0.46f, 0.40f, 0.04f), brandBlueMat);
 
-            // Prominent Quarantine Seal Latch & Straps (clearly visible on rear doors + roof while driving! Q10)
+            // 检疫封签锁扣与绑带
             _sealGroup = new GameObject("CargoSealRear");
             _sealGroup.transform.SetParent(_trailerVisualRoot, false);
             Part(_sealGroup.transform, "SealLatchPlate", PrimitiveType.Cube, new Vector3(0f, 2.10f, -tLen * 0.5f - 0.18f), new Vector3(0.68f, 0.92f, 0.10f), emeraldMat);
@@ -425,7 +421,7 @@ namespace Game.PortTrip.Runtime
             _sealBeaconObj.transform.SetParent(_trailerVisualRoot, false);
             Part(_sealBeaconObj.transform, "BeaconDisc", PrimitiveType.Cylinder, new Vector3(0f, floorY + boxH + 0.20f, -1.65f), new Vector3(0.86f, 0.12f, 0.86f), sealBadgeMat);
 
-            // 4 Trailer Rear Tandem Wheels (aligned at TrailerKingpinToAxle behind kingpin!)
+            // 与挂车后轴对齐的四个车轮
             Vector3[] trWheelOffsets =
             {
                 new Vector3(-1.14f, WheelRadius, trailerAxleLocalZ + 0.55f),
@@ -700,7 +696,7 @@ namespace Game.PortTrip.Runtime
                     SkipCargoAnimation();
             }
 
-            // Also close stray doors when no animation owns them.
+            // 没有动画控制时关闭遗留开启的车门。
             if (!_cargoAnimActive && CurrentSpeed > 0.08f && _doorOpenAngleDeg > 0f)
             {
                 _doorOpenAngleDeg = 0f;
@@ -761,7 +757,7 @@ namespace Game.PortTrip.Runtime
 
             if (UseExternalOverride)
             {
-                // Q17: If player presses real manual controls during AutoDrive, yield immediately at x1 preserving velocity!
+                // 自动驾驶期间收到手动输入时立即交还控制权。
                 if (ExternalOverrideIsAutoDrive && HasManualDrivingInput(out float mt, out float ms, out bool mb))
                 {
                     UseExternalOverride = false;
@@ -813,7 +809,7 @@ namespace Game.PortTrip.Runtime
                 if (Mathf.Abs(outStep.YawDeltaRad) > 1e-6f)
                     _rb.MoveRotation(startRot * Quaternion.Euler(0f, yawDeg, 0f));
 
-                // True midpoint rotation heading (v8 fix: autoSyncTransforms=false so transform.forward lags 1 step!)
+                // 按中点航向计算转动，避免依赖变换同步。
                 Quaternion midRot = startRot * Quaternion.Euler(0f, yawDeg * 0.5f, 0f);
                 Vector3 fwd = midRot * Vector3.forward;
                 Vector3 desiredVel = fwd * outStep.ForwardSpeed;
@@ -836,7 +832,7 @@ namespace Game.PortTrip.Runtime
                 CurrentSpeed = Mathf.Abs(fwdVel);
             }
 
-            // Safety clamp inside active map bounds
+            // 将车辆限制在当前地图范围内。
             Vector3 pos = _rb.position;
             pos.y = _spawnPos.y;
             if (pos.x < BoundsMinX || pos.x > BoundsMaxX || pos.z < BoundsMinZ || pos.z > BoundsMaxZ)
@@ -866,7 +862,7 @@ namespace Game.PortTrip.Runtime
 
         void LateUpdate()
         {
-            // Trailer visuals use the same rendered cab pose and interpolated articulation pair.
+            // 挂车与车头使用相同的渲染姿态和插值进度。
             if (_trailerVisualRoot == null || _rb == null || IsPaused) return;
             Vector3 vPos = transform.position;
             float vYaw = transform.eulerAngles.y;
@@ -911,11 +907,7 @@ namespace Game.PortTrip.Runtime
             }
         }
 
-        /// <summary>
-        /// Solidly prevents the articulated 20ft trailer tail/sides from clipping through buildings,
-        /// market stalls, bridge parapets, or the north boundary wall — pushing back along penetration MTV
-        /// and damping speed cleanly without tunneling at x1/x2/x4!
-        /// </summary>
+        /// <summary>防止挂车尾部和侧面穿过障碍物。</summary>
         void ResolveTrailerCollisions()
         {
             if (_trailerRoot == null || _trailerCol == null || !PhysicsParams.EnableTrailerArticulation) return;
@@ -958,7 +950,7 @@ namespace Game.PortTrip.Runtime
             {
                 float mag = Mathf.Min(pushAccum.magnitude, 1.5f);
                 Vector3 pushDir = pushAccum.normalized;
-                // Push tractor rig back gently so trailer stays attached at exact kingpin geometry
+                // 整体推回车组以保持牵引销连接。
                 Vector3 newTractorPos = _rb.position + pushDir * mag;
                 newTractorPos.y = _spawnPos.y;
                 _rb.position = newTractorPos;
@@ -970,7 +962,7 @@ namespace Game.PortTrip.Runtime
                     _rb.velocity -= pushDir * vDotPush;
                     PhysicsState.ForwardSpeed = Vector3.Dot(_rb.velocity, PhysicsRotation * Vector3.forward) * 0.6f;
                 }
-                // Gently relieve articulation if rear pressed sideways into wall
+                // 挂车侧向受压时适当减小铰接角。
                 SyncTrailerTransformNow();
 
                 if (Time.unscaledTime - _lastTrailerHitTime > 0.45f)

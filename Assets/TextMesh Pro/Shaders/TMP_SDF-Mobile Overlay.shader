@@ -1,7 +1,7 @@
-// Simplified SDF shader:
-// - No Shading Option (bevel / bump / env map)
-// - No Glow Option
-// - Softness is applied on both side of the outline
+// 简化距离场着色器
+// 无倒角、凹凸或环境贴图选项
+// 无发光选项
+// 对描边内外两侧应用柔化。
 
 Shader "TextMeshPro/Mobile/Distance Field Overlay" {
 
@@ -108,12 +108,12 @@ SubShader {
 			float4	vertex			: SV_POSITION;
 			fixed4	faceColor		: COLOR;
 			fixed4	outlineColor	: COLOR1;
-			float4	texcoord0		: TEXCOORD0;			// Texture UV, Mask UV
-			half4	param			: TEXCOORD1;			// Scale(x), BiasIn(y), BiasOut(z), Bias(w)
-			half4	mask			: TEXCOORD2;			// Position in clip space(xy), Softness(zw)
+			float4	texcoord0		: TEXCOORD0;			// 纹理与遮罩坐标
+			half4	param			: TEXCOORD1;			// 缩放、内偏移、外偏移和总偏移
+			half4	mask			: TEXCOORD2;			// 裁剪空间位置和柔化程度
 		#if (UNDERLAY_ON | UNDERLAY_INNER)
-			float4	texcoord1		: TEXCOORD3;			// Texture UV, alpha, reserved
-			half2	underlayParam	: TEXCOORD4;			// Scale(x), Bias(y)
+			float4	texcoord1		: TEXCOORD3;			// 纹理坐标、透明度与保留分量
+			half2	underlayParam	: TEXCOORD4;			// 缩放与偏移
 		#endif
 		};
 
@@ -172,11 +172,11 @@ SubShader {
 			float2 layerOffset = float2(x, y);
 		#endif
 
-			// Generate UV for the Masking Texture
+			// 生成遮罩纹理坐标。
 			float4 clampedRect = clamp(_ClipRect, -2e10, 2e10);
 			float2 maskUV = (vert.xy - clampedRect.xy) / (clampedRect.zw - clampedRect.xy);
 
-			// Populate structure for pixel shader
+			// 填充像素着色器输入。
 			output.vertex = vPosition;
 			output.faceColor = faceColor;
 			output.outlineColor = outlineColor;
@@ -192,7 +192,7 @@ SubShader {
 		}
 
 
-		// PIXEL SHADER
+		// 像素着色器
 		fixed4 PixShader(pixel_t input) : SV_Target
 		{
 			UNITY_SETUP_INSTANCE_ID(input);
@@ -216,7 +216,7 @@ SubShader {
 			c += float4(_UnderlayColor.rgb * _UnderlayColor.a, _UnderlayColor.a) * (1 - saturate(d - input.underlayParam.y)) * sd * (1 - c.a);
 		#endif
 
-		// Alternative implementation to UnityGet2DClipping with support for softness.
+		// 使用支持柔边的二维裁剪算法。
 		#if UNITY_UI_CLIP_RECT
 			half2 m = saturate((_ClipRect.zw - _ClipRect.xy - abs(input.mask.xy)) * input.mask.zw);
 			c *= m.x * m.y;

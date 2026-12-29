@@ -7,7 +7,7 @@ namespace Game.PortTrip.Runtime
 {
     public static class PortTripUiTheme
     {
-        // Tropical Export Ledger — warm sunlit cream palette, deep forest ink, high projector contrast
+        // 使用暖色背景与深色文字统一外贸界面。
         public static readonly Color CreamPaper = Hex("#FFFBEB");
         public static readonly Color CreamCard = Hex("#F5EDD4");
         public static readonly Color CreamDeep = Hex("#E8DEC0");

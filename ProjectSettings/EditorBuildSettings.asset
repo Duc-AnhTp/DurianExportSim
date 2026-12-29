@@ -6,4 +6,5 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/_Project/Scenes/Gameplay.unity
+    path: Assets/_Project/Scenes/PortTripR7.unity
+    guid: 3b46973e7b2f4fb4e9825779c3dde62f

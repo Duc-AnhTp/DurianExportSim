@@ -1,5 +1,6 @@
 window.PORTTRIP_I18N = {
   zh: {
+    student: "阮陈金银 · 24249004",
     brandTitle: "PortTrip Cloud ERP",
     brandSub: "国际冷链外贸模拟 · 云端协同平台 (r7)",
     navGame: "3D模拟",
@@ -81,6 +82,7 @@ window.PORTTRIP_I18N = {
     updatedAt: "更新于",
   },
   en: {
+    student: "Nguyen Tran Kim Ngan · 24249004",
     brandTitle: "PortTrip Cloud ERP",
     brandSub: "International Cold-Chain Export Sim · Cloud Platform (r7)",
     navGame: "3D Sim",

@@ -1,4 +1,4 @@
-// Run directly with Node v26+: node Tools/Cloud/test_economy_unit.ts
+// 运行经济模型与输入校验测试。
 import assert from "node:assert/strict";
 import {
   calculateAuthoritativeErp,
@@ -9,7 +9,7 @@ import {
 } from "../../cloud/worker/src/economy.ts";
 import { sanitizeNickname, validateIdempotencyKey } from "../../cloud/worker/src/validation.ts";
 
-// 1. FTA Zero-Tariff, full loan covering all expenses (0 overdraft)
+// 优惠关税且贷款覆盖全部支出
 {
   const m = createMarket("FtaZeroTariff", 20261301);
   const d: R7DecisionInput = {
@@ -29,7 +29,7 @@ import { sanitizeNickname, validateIdempotencyKey } from "../../cloud/worker/src
   console.log("PASS 1: FTA Zero-Tariff full loan (net=$83,108, S)");
 }
 
-// 2. FTA Zero-Tariff, minimum procurement-only loan (triggers Pack+C/O+RedChannel overdraft)
+// 贷款只覆盖采购费时的透支
 {
   const m = createMarket("FtaZeroTariff", 20261301);
   const d: R7DecisionInput = {
@@ -46,7 +46,7 @@ import { sanitizeNickname, validateIdempotencyKey } from "../../cloud/worker/src
   console.log("PASS 2: FTA min loan overdraft replay (OD=$29,500, net=$80,429, S)");
 }
 
-// 3. MFN 12% + FxFreightSurge unhedged + ReeferTempSpike ignored (80% quality claim) + Late SLA
+// 最惠国关税、未对冲运费上涨与冷藏异常
 {
   const m = createMarket("MfnRedChannelStorm", 20261402);
   const d: R7DecisionInput = {
@@ -69,7 +69,7 @@ import { sanitizeNickname, validateIdempotencyKey } from "../../cloud/worker/src
   console.log("PASS 3: MFN+Storm+Claim+Late+OD (net=$22,925, B)");
 }
 
-// 4. Net30 Late Day-60 Cash Crunch + MRL fine (no lab test) + ExtraColdCert express + PortCongestion fast-track
+// 延期回款、农残罚款、证书加急与港口拥堵
 {
   const m = createMarket("Net30LateCashCrunch", 20261503);
   const d: R7DecisionInput = {
@@ -87,7 +87,7 @@ import { sanitizeNickname, validateIdempotencyKey } from "../../cloud/worker/src
   console.log(`PASS 4: Net30 60d cash crunch (payDays=60, inc=${e.incidentFees}, net=$${e.netProfit}, ${e.rankGrade})`);
 }
 
-// 5. Emergency Broker fallback validation
+// 验证紧急经纪人方案。
 {
   const m = createMarket("RandomMarket", 424242);
   const d: R7DecisionInput = {
@@ -100,28 +100,28 @@ import { sanitizeNickname, validateIdempotencyKey } from "../../cloud/worker/src
   const e = calculateAuthoritativeErp(d, m);
   assert.equal(e.earlyPaymentDiscount, 10650);
   assert.equal(e.paymentDays, 10);
-  // Broker with wrong price MUST fail!
+  // 必须拒绝错误的经纪人报价。
   assert.equal(validateContractLegality({ ...d, priceUsd: 400000 }, m), "BROKER_PRICE_INVALID");
   console.log(`PASS 5: Emergency Broker valid & tampered price rejected (net=$${e.netProfit})`);
 }
 
-// 6. Nickname & Idempotency validation
+// 昵称与幂等键校验
 assert.equal(sanitizeNickname("  测试_Port 01  ").ok, true);
-assert.equal(sanitizeNickname("Nguyễn").ok, false); // pure ZH/EN/ASCII allowed by r7 regex
+assert.equal(sanitizeNickname("Nguy\u1ec5n").ok, false); // 拒绝规定范围之外的字符
 assert.equal(sanitizeNickname("<script>").ok, false);
 assert.equal(sanitizeNickname("A".repeat(25)).ok, false);
 assert.equal(validateIdempotencyKey("r7:R7-20261228-ABCD:12345:deadbeef") !== null, true);
 assert.equal(validateIdempotencyKey("bad key!") === null, true);
 console.log("PASS 6: Nickname & idempotency validator checks");
 
-// 7. RandomMarket seed determinism & ceiling check
+// 随机种子的可重复性与报价上限
 const rm1 = createMarket("RandomMarket", 20261228);
 const rm2 = createMarket("RandomMarket", 20261228);
 assert.deepEqual(rm1, rm2);
 const ceilA = getBuyerCeilingUsd(rm1, "A", "Premium", "DDP", "Net30");
 assert.ok(ceilA >= 380000 && ceilA <= 477000);
 console.log(`PASS 7: RandomMarket deterministic seed (macro=${rm1.macroEvent}, ceilA=$${ceilA})`);
-// A 1ms overrun is the smallest distinguishable delay on the wire.
+// 序列化能区分的最小超时量为一毫秒。
 {
   const m = createMarket("FtaZeroTariff", 20261301);
   const input: R7DecisionInput = {

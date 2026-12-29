@@ -6,10 +6,7 @@ using UnityEngine.TextCore.LowLevel;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Cung cấp font TMP hiển thị ĐẦY ĐỦ cả Giản thể ZH lẫn Tiếng Việt trên Windows mà
-    /// KHÔNG sửa MuaVang-SDF.asset cũ và KHÔNG đóng gói font Windows bản quyền vào ZIP.
-    /// </summary>
+    /// <summary>优先使用内置的中英文字体，必要时从操作系统获取备用字体。</summary>
     public static class PortTripFontProvider
     {
         static TMP_FontAsset _combinedFont;
@@ -62,7 +59,7 @@ namespace Game.PortTrip.Runtime
 
         static TMP_FontAsset TryCreateOsDynamicFontAsset()
         {
-            // Method 1: Load Windows system Font via direct file path (Unity 2022.3 + TMP 3.0.9 API)
+            // 优先从系统字体目录创建动态字体。
             string[] winPaths =
             {
                 @"C:\Windows\Fonts\msyh.ttc",
@@ -109,7 +106,7 @@ namespace Game.PortTrip.Runtime
                 catch { }
             }
 
-            // Method 2: Unity CreateDynamicFontFromOSFont fallback
+            // 找不到字体文件时通过系统字体名称加载。
             try
             {
                 var font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "Segoe UI", "SimHei", "Arial" }, 36);

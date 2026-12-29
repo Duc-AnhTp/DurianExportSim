@@ -33,7 +33,7 @@ Properties {
 
     _ReflectFaceColor   ("Reflection Color", Color) = (0,0,0,1)
     _ReflectOutlineColor("Reflection Color", Color) = (0,0,0,1)
-    _Cube               ("Reflection Cubemap", Cube) = "black" { /* TexGen CubeReflect */ }
+    _Cube               ("Reflection Cubemap", Cube) = "black" { /* 立方体反射坐标 */ }
     _EnvMatrixRotation  ("Texture Rotation", vector) = (0, 0, 0, 0)
 
 
@@ -144,7 +144,7 @@ SubShader {
             float4	color           : COLOR;
             float2	atlas           : TEXCOORD0;
             float	weight          : TEXCOORD1;
-            float2	mask            : TEXCOORD2;		// Position in object space(xy)
+            float2	mask            : TEXCOORD2;		// 物体空间位置
             float3	viewDir         : TEXCOORD3;
 
         #if (UNDERLAY_ON || UNDERLAY_INNER)
@@ -154,7 +154,7 @@ SubShader {
             float4 textures         : TEXCOORD5;
         };
 
-        // Used by Unity internally to handle Texture Tiling and Offset.
+        // 引擎内部处理纹理平铺和偏移。
         float4 _FaceTex_ST;
         float4 _OutlineTex_ST;
 
@@ -191,10 +191,10 @@ SubShader {
             float2 bOffset = float2(x, y);
         #endif
 
-            // Generate UV for the Masking Texture
+            // 生成遮罩纹理坐标。
             float4 clampedRect = clamp(_ClipRect, -2e10, 2e10);
 
-            // Support for texture tiling and offset
+            // 支持纹理平铺和偏移。
             float2 textureUV = UnpackUV(input.texcoord1.x);
             float2 faceUV = TRANSFORM_TEX(textureUV, _FaceTex);
             float2 outlineUV = TRANSFORM_TEX(textureUV, _OutlineTex);
@@ -287,7 +287,7 @@ SubShader {
             faceColor.rgb += glowColor.rgb * glowColor.a;
         #endif
 
-            // Alternative implementation to UnityGet2DClipping with support for softness.
+            // 使用支持柔边的二维裁剪算法。
         #if UNITY_UI_CLIP_RECT
             float2 maskZW = 0.25 / (0.25 * half2(_MaskSoftnessX, _MaskSoftnessY) + (1 / scale));
             half2 m = saturate((_ClipRect.zw - _ClipRect.xy - abs(input.mask.xy)) * maskZW);

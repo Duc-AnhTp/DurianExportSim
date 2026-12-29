@@ -8,12 +8,7 @@ using UnityEngine.UI;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Complete PortTrip r7 controller:
-    /// 100% ZH (default) <-> EN, USD, 7-Hub 3D regional trade map, 3-axis negotiation (2 rounds + counter-offer + broker),
-    /// Bank working capital & L/C loans, 9-event chain (2-3 per trip), emergency overdraft,
-    /// full ERP Monthly P&L statement, Win64 + WebGL responsive multi-touch support.
-    /// </summary>
+    /// <summary>管理简体中文和英语界面、驾驶、站点业务与损益结算。</summary>
     public sealed class PortTripR7App : MonoBehaviour
     {
         public TMP_FontAsset R7BundledFont;
@@ -31,7 +26,7 @@ namespace Game.PortTrip.Runtime
         public int CurrentTimeScale => AutoDrive.CurrentTimeScale;
         public bool DemoX4Allowed { get => AutoDrive.DemoX4Allowed; set => AutoDrive.DemoX4Allowed = value; }
 
-        // Market & Trade state
+        // 市场与贸易状态
         public R7DemoPreset SelectedPreset { get; private set; } = R7DemoPreset.RandomMarket;
         public R7MarketSnapshot CurrentMarket { get; private set; }
         public R7Stage Stage { get; private set; } = R7Stage.StartMenu;
@@ -39,7 +34,7 @@ namespace Game.PortTrip.Runtime
         public R7ErpBreakdown LastErp { get; private set; }
         public string LastSessionCode { get; private set; } = "";
 
-        // Negotiation state
+        // 议价状态
         public ContractId ActiveNegBuyer { get; private set; } = ContractId.A;
         public R7ContractTerms DraftOffer { get; private set; } = new R7ContractTerms { Grade = R7Grade.Standard, PriceUsd = 415000, Incoterm = R7Incoterm.DDP, PayTerm = R7PayTerm.LC30 };
         public int RoundA { get; private set; } = 1;
@@ -52,7 +47,7 @@ namespace Game.PortTrip.Runtime
         public bool UsedBroker { get; private set; }
         public R7ContractTerms SignedContract { get; private set; }
 
-        // Operational / Financial state
+        // 运营与财务状态
         public int CashUsd { get; private set; } = R7Constants.OwnEquityUsd;
         public int LoanPrincipalUsd { get; private set; }
         public int OverdraftPrincipalUsd { get; private set; }
@@ -74,7 +69,7 @@ namespace Game.PortTrip.Runtime
         public double SlaDeadlineSeconds { get; private set; } = R7Constants.BaseSlaSeconds;
         public int CollisionCount { get; private set; }
 
-        // Modal flags
+        // 弹窗状态
         public bool IsStartOpen => _startOverlay != null && _startOverlay.activeSelf;
         public bool IsNegOpen => _negModal != null && _negModal.activeSelf;
         public bool IsBankOpen => _bankModal != null && _bankModal.activeSelf;
@@ -111,7 +106,7 @@ namespace Game.PortTrip.Runtime
         GameObject _focusRing, _focusBeforeConfirm;
         RectTransform _focusRingRt;
 
-        // Guide (Item 81) refs
+        // 指南控件
         GameObject _guideOverlay, _hudHintObj;
         GameObject[] _guideTabPages = new GameObject[3];
         Button[] _guideTabBtns = new Button[3];
@@ -129,27 +124,27 @@ namespace Game.PortTrip.Runtime
         int _guideClosedFrame = -10;
         GameObject _guidePrevFocus;
 
-        // Global bar
+        // 顶部工具栏
         Button _btnFs, _btnZh, _btnEn;
 
-        // Start refs
+        // 开始界面
         TextMeshProUGUI _startTitle, _startSub, _startEq, _startName, _startId, _startBrief, _startDemA, _startDemB, _presetLbl, _nickLbl, _startCloudTxt;
         TMP_InputField _nickInput;
         Button[] _presetBtns = new Button[4];
         Button _btnStartGo, _btnStartNew, _btnStartHist, _btnStartExit, _btnNickSave, _btnStartSync;
 
-        // HUD refs
+        // 驾驶信息栏
         TextMeshProUGUI _hudGps, _hudHub, _hudTimer, _hudSpeed, _hudCash, _hudQual, _hudOdBadge;
         GameObject _hudOdObj;
         Button _btnHudMap, _btnHudUnstuck, _btnHudTouch, _btnHudPause, _btnReopen;
         PortTripR7Minimap _miniCompact, _miniFull;
 
-        // Map refs
+        // 地图控件
         TextMeshProUGUI _mapTitle, _mapLegend;
         Button _btnMapMode, _btnMapClose;
         bool _fullMapHeadingUp = true;
 
-        // Neg refs
+        // 议价控件
         TextMeshProUGUI _negTitle, _negBuyerInfo, _negPriceVal, _negGwText, _negCounterText, _negBrokerText;
         Image _negGwBar;
         Button _btnNegTabA, _btnNegTabB, _btnNegGrStd, _btnNegGrPrem, _btnNegMinus, _btnNegPlus;
@@ -157,7 +152,7 @@ namespace Game.PortTrip.Runtime
         Button _btnNegSubmit, _btnNegAcceptCtr, _btnNegBroker;
         GameObject _negAxesPanel, _negBrokerPanel, _negCounterBox;
 
-        // Station modal refs
+        // 站点弹窗
         TextMeshProUGUI _bankTitle, _bankBody, _bankLoanTxt;
         Button _btnBankMin, _btnBankBuf, _btnBankFreeze, _btnBankFx, _btnBankDone, _btnBankClose;
 
@@ -174,12 +169,12 @@ namespace Game.PortTrip.Runtime
         Button _btnEvOpt1, _btnEvOpt2;
         System.Action _evAct1, _evAct2;
 
-        // Summary ERP refs
+        // 损益结算控件
         TextMeshProUGUI _deliverTxt, _sumTitle, _sumSession, _sumSlaBadge, _sumKpi, _sumStudent, _sumCloudTxt;
         TextMeshProUGUI _erpLabels, _erpValues, _sumHeaderL, _sumHeaderV;
         Button _btnSumReplay, _btnSumNew, _btnSumHist, _btnSumExit, _btnSumSync;
 
-        // Pause / Confirm / History / Toast
+        // 暂停、确认、历史和提示
         TextMeshProUGUI _pauseTitle, _confirmTitle, _histTitle, _histEmpty, _toastText;
         RectTransform _histContent;
         Button _btnResume, _btnPauseMenu, _btnPauseExit, _btnConfNo, _btnConfYes, _btnHistClear, _btnHistBack;
@@ -190,7 +185,7 @@ namespace Game.PortTrip.Runtime
         bool _openedThisEntry;
         float _stopDwell, _toastTimer, _gpsTimer, _deliverTimer;
         string _toastKey;
-        bool _pausedByUser, _touchVisible, _deliverySaved, _noFocusPauseFlag, _lastKnownFullscreen, _pendingBlockedModal;
+        bool _pausedByUser, _touchVisible, _deliverySaved, _lastKnownFullscreen, _pendingBlockedModal;
         int _lastActionFrame = -10;
 
         void Awake()
@@ -200,31 +195,27 @@ namespace Game.PortTrip.Runtime
 #endif
             foreach (var arg in System.Environment.GetCommandLineArgs())
             {
-                if (arg == "-qa-no-focus-pause") _noFocusPauseFlag = true;
                 if (arg == "-demo-x4") AutoDrive.DemoX4Allowed = true;
-            }
-            if (_noFocusPauseFlag)
-            {
-                Application.runInBackground = true;
-                // The project default selects Ultra (vSyncCount=1). In background QA this can block
-                // a windowed DXGI Present when the desktop is occluded or loses focus.
-                QualitySettings.vSyncCount = 0;
             }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-            Application.targetFrameRate = -1; // optimize-web: let browser requestAnimationFrame pace frames
+            Application.targetFrameRate = -1; // 网页版交由浏览器按屏幕刷新节奏绘制。
 #else
             Application.targetFrameRate = 60;
 #endif
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
             PortTripR7Loc.Current = LangCode.ZH;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (PortTripR7CloudService.PortTripCloud_GetQueryParam("lang") == "EN")
+                PortTripR7Loc.Current = LangCode.EN;
+#endif
             _font = PortTripFontProvider.GetR7EmbeddedFont(R7BundledFont);
             Audio = gameObject.AddComponent<PortTripAudio>();
             Cloud = gameObject.AddComponent<PortTripR7CloudService>();
             Cloud.OnStatusChanged += RefreshCloudStatusLabels;
 
-            // Show touch controls automatically on handheld/touch devices or narrow aspect ratios (>1.9)
+            // 在手持或触控设备上自动显示触摸按键。
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 1.77f;
             _touchVisible = Application.isMobilePlatform || Input.touchSupported || aspect > 1.92f;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -246,7 +237,7 @@ namespace Game.PortTrip.Runtime
             Truck.BoundsMaxX = PortTripR7RoadGraph.MapMaxX - 6f;
             Truck.BoundsMinZ = PortTripR7RoadGraph.MapMinZ + 6f;
             Truck.BoundsMaxZ = PortTripR7RoadGraph.MapMaxZ - 6f;
-            Truck.MaxForwardSpeed = 25.0f; // 90 km/h straight-line cap (Q2)
+            Truck.MaxForwardSpeed = 25.0f; // 直线最高时速九十公里
             Truck.SyncPhysicsParamsFromFields();
             Truck.Initialize(World.TruckSpawnPos, World.TruckSpawnRot, World.RoadRecoveryPoints, StandardMaterialTemplate);
             Truck.OnManualInputDuringAutoDrive += HandleManualTakeover;
@@ -272,7 +263,7 @@ namespace Game.PortTrip.Runtime
             CamCtrl.Truck = Truck;
             CamCtrl.MinX = -290f; CamCtrl.MaxX = 290f;
             CamCtrl.MinZ = -205f; CamCtrl.MaxZ = 195f;
-            CamCtrl.ChaseHeadingMode = true; // Heading-up chase camera following truck nose!
+            CamCtrl.ChaseHeadingMode = true; // 镜头跟随车头方向。
             CamCtrl.OrbitMode = true;
 
             _currentSeed = _rng.Next(1000, 999999);
@@ -301,7 +292,7 @@ namespace Game.PortTrip.Runtime
             }
         }
 
-        // ============ CANVAS CONSTRUCTION ============
+        // 创建画布和界面
 
         void BuildCanvas()
         {
@@ -355,7 +346,7 @@ namespace Game.PortTrip.Runtime
             var card = PortTripUiTheme.Card(_startOverlay.transform, "StartCard", PortTripUiTheme.CreamPaper, PortTripUiTheme.BorderWarm, 3f);
             PortTripUiTheme.Rect(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-580, -315), new Vector2(580, 305));
 
-            // Identity badge (logo + student ONCE on Start!)
+            // 开始页只显示一次校徽和学生信息。
             Color logoBlue = PortTripUiTheme.Hex("#0A4F8A"), logoNavy = PortTripUiTheme.Hex("#0B355C");
             var idBadge = PortTripUiTheme.Card(card.transform, "StartIdentityBadge", PortTripUiTheme.Hex("#FCFCFA"), logoBlue, 2f);
             PortTripUiTheme.Rect(idBadge, new Vector2(0, 1), new Vector2(0, 1), new Vector2(24, -108), new Vector2(356, -12));
@@ -376,7 +367,7 @@ namespace Game.PortTrip.Runtime
             _startEq = PortTripUiTheme.Label(card.transform, _font, "", 13f, FontStyles.Bold, PortTripUiTheme.GoldDark, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Rect(_startEq.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(368, -108), new Vector2(-24, -82));
 
-            // Demo Preset row
+            // 演示预设选项
             var pBar = PortTripUiTheme.Card(card.transform, "PresetBar", PortTripUiTheme.CreamCard, PortTripUiTheme.BorderSoft, 1.5f);
             PortTripUiTheme.Rect(pBar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -162), new Vector2(-24, -118));
             _presetLbl = PortTripUiTheme.Label(pBar.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
@@ -391,13 +382,13 @@ namespace Game.PortTrip.Runtime
                 _presetBtns[i] = PortTripUiTheme.MakeButton(pRow.transform, _font, $"BtnPreset_{p}", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 13.5f, () => SelectPreset(p));
             }
 
-            // Macro brief banner
+            // 市场概况栏
             var bCard = PortTripUiTheme.Card(card.transform, "MacroBrief", PortTripUiTheme.Hex("#FFF4D6"), PortTripUiTheme.Gold, 2f);
             PortTripUiTheme.Rect(bCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -238), new Vector2(-24, -172));
             _startBrief = PortTripUiTheme.Label(bCard.transform, _font, "", 15f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, true);
             PortTripUiTheme.Stretch(_startBrief.gameObject, 10f);
 
-            // Cloud Nickname + Live Status bar (clean strip between PresetBar and Main CTA!)
+            // 云端昵称与实时同步状态栏
             var cBar = PortTripUiTheme.Card(card.transform, "CloudBar", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#2563EB"), 1.5f);
             PortTripUiTheme.Rect(cBar, new Vector2(0, 0), new Vector2(1, 0), new Vector2(24, 140), new Vector2(-24, 178));
             _nickLbl = PortTripUiTheme.Label(cBar.transform, _font, "Nick:", 13.5f, FontStyles.Bold, PortTripUiTheme.Hex("#1E3A8A"), TextAlignmentOptions.MidlineLeft, false);
@@ -431,7 +422,7 @@ namespace Game.PortTrip.Runtime
             _btnStartSync = PortTripUiTheme.MakeButton(cBar.transform, _font, "BtnStartSync", "", PortTripUiTheme.CreamCard, PortTripUiTheme.Hex("#1E3A8A"), 12.5f, () => Cloud?.TriggerManualSync());
             PortTripUiTheme.Rect(_btnStartSync.gameObject, new Vector2(0.85f, 0.14f), new Vector2(0.99f, 0.86f), Vector2.zero, Vector2.zero);
 
-            // 3x3 Buyer Demand cards
+            // 买方需求卡片
             var dA = PortTripUiTheme.Card(card.transform, "StartDemandA", PortTripUiTheme.CreamCard, PortTripUiTheme.HighlightA, 2f);
             PortTripUiTheme.Rect(dA, new Vector2(0, 0), new Vector2(0.49f, 1), new Vector2(24, 186), new Vector2(-6, -248));
             _startDemA = PortTripUiTheme.Label(dA.transform, _font, "", 14.5f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.TopLeft, true);
@@ -442,7 +433,7 @@ namespace Game.PortTrip.Runtime
             _startDemB = PortTripUiTheme.Label(dB.transform, _font, "", 14.5f, FontStyles.Normal, PortTripUiTheme.Ink, TextAlignmentOptions.TopLeft, true);
             PortTripUiTheme.Stretch(_startDemB.gameObject, 12f);
 
-            // Main CTA buttons (generous bottom row + dedicated ControlsHint strip below with ZERO overlap!)
+            // 底部主要操作按钮
             _btnStartGo = PortTripUiTheme.MakeButton(card.transform, _font, "BtnEnterHQ", "", PortTripUiTheme.Emerald, Color.white, 19f, OpenNegotiationAtHQ);
             PortTripUiTheme.Rect(_btnStartGo.gameObject, new Vector2(0.24f, 0), new Vector2(0.76f, 0), new Vector2(0, 84), new Vector2(0, 134));
 
@@ -515,7 +506,7 @@ namespace Game.PortTrip.Runtime
             SizeHudBtn(_btnHudGuide, 0.90f);
             SizeHudBtn(_btnHudPause, 0.88f);
 
-            // Item 81 · 1-line contextual driving hint right below objective (non-blocking, toggleable & persistent!)
+            // 在驾驶栏下方显示一行场景提示。
             _hudHintObj = PortTripUiTheme.Card(_hudOverlay.transform, "HudContextHint", new Color(1f, 0.99f, 0.94f, 0.92f), PortTripUiTheme.BorderSoft, 1.5f);
             PortTripUiTheme.Rect(_hudHintObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -104), new Vector2(390, -78));
             _hudHintTxt = PortTripUiTheme.Label(_hudHintObj.transform, _font, "", 11.5f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineLeft, false);
@@ -524,14 +515,14 @@ namespace Game.PortTrip.Runtime
             _btnHudHintToggle = PortTripUiTheme.MakeButton(_hudHintObj.transform, _font, "BtnHudHintClose", "×", PortTripUiTheme.CreamDeep, PortTripUiTheme.InkMuted, 12f, () => SetGuideHintsEnabled(false));
             PortTripUiTheme.Rect(_btnHudHintToggle.gameObject, new Vector2(0.90f, 0.14f), new Vector2(0.985f, 0.86f), Vector2.zero, Vector2.zero);
 
-            // Dynamic AutoDrive / Jackknife Warning Status Pill (clear of contextual hint!)
+            // 动态显示自动驾驶状态或折叠风险。
             _hudStatusObj = PortTripUiTheme.Card(_hudOverlay.transform, "HudStatusPill", PortTripUiTheme.Hex("#EFF6FF"), PortTripUiTheme.Hex("#0284C7"), 1.8f);
             PortTripUiTheme.Rect(_hudStatusObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(398, -106), new Vector2(710, -78));
             _hudStatusTxt = PortTripUiTheme.Label(_hudStatusObj.transform, _font, "", 12.5f, FontStyles.Bold, PortTripUiTheme.Hex("#0C4A6E"), TextAlignmentOptions.Center, false);
             PortTripUiTheme.Stretch(_hudStatusTxt.gameObject, 4f);
             _hudStatusObj.SetActive(false);
 
-            // Cargo loading / door-closing / sealing skip bar (Q10)
+            // 跳过装货、关门与封签动画的操作栏
             _cargoSkipBanner = PortTripUiTheme.Card(_hudOverlay.transform, "CargoSkipBanner", PortTripUiTheme.Hex("#ECFDF5"), PortTripUiTheme.Emerald, 2f);
             PortTripUiTheme.Rect(_cargoSkipBanner, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-190f, 84f), new Vector2(190f, 126f));
             _cargoSkipTxt = PortTripUiTheme.Label(_cargoSkipBanner.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
@@ -540,14 +531,14 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.Rect(_btnSkipAnim.gameObject, new Vector2(0.74f, 0.14f), new Vector2(0.97f, 0.86f), Vector2.zero, Vector2.zero);
             _cargoSkipBanner.SetActive(false);
 
-            // Emergency Overdraft Warning Badge (stacked cleanly below contextual hint strip)
+            // 紧急透支警告
             _hudOdObj = PortTripUiTheme.Card(_hudOverlay.transform, "OverdraftBadge", PortTripUiTheme.CrimsonBg, PortTripUiTheme.Crimson, 2f);
             PortTripUiTheme.Rect(_hudOdObj, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -138), new Vector2(290, -108));
             _hudOdBadge = PortTripUiTheme.Label(_hudOdObj.transform, _font, "", 13.5f, FontStyles.Bold, PortTripUiTheme.Crimson, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Stretch(_hudOdBadge.gameObject, 4f);
             _hudOdObj.SetActive(false);
 
-            // Corner Minimap (Heading-Up synchronized with truck nose + RectMask2D clip!)
+            // 小地图上方与车头方向同步。
             var miniCard = PortTripUiTheme.Card(_hudOverlay.transform, "MinimapCorner", PortTripUiTheme.CreamPaper, PortTripUiTheme.Hex("#2563EB"), 2.2f);
             PortTripUiTheme.Rect(miniCard, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-248, -228), new Vector2(-12, -62));
             var miniMask = new GameObject("MinimapMask", typeof(RectTransform), typeof(RectMask2D));
@@ -557,7 +548,7 @@ namespace Game.PortTrip.Runtime
             _miniCompact = miniGo.GetComponent<PortTripR7Minimap>();
             miniCard.AddComponent<Button>().onClick.AddListener(ToggleMap);
 
-            // Multi-touch controls
+            // 多点触控
             _touchGroup = new GameObject("TouchControls", typeof(RectTransform));
             _touchGroup.transform.SetParent(_hudOverlay.transform, false); PortTripUiTheme.Stretch(_touchGroup);
             AddTouchPad(_touchGroup.transform, "TouchLeft", TouchAction.Left, new Vector2(0, 0), new Vector2(0, 0), new Vector2(20, 20), new Vector2(122, 114), "touch_left");
@@ -585,7 +576,7 @@ namespace Game.PortTrip.Runtime
         {
             _mapOverlay = PortTripUiTheme.Panel(root, "MapOverlay", PortTripUiTheme.Scrim, false, true); PortTripUiTheme.Stretch(_mapOverlay);
             var card = PortTripUiTheme.Card(_mapOverlay.transform, "MapCard", PortTripUiTheme.CreamPaper, PortTripUiTheme.Teal, 3f);
-            // v7/v8 fix: anchor strictly below GlobalBarR7 (bottom edge at y=-54) across ALL aspect ratios!
+            // 将内容锚定在顶部工具栏下方。
             PortTripUiTheme.Rect(card, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(24f, 18f), new Vector2(-24f, -66f));
             _mapTitle = PortTripUiTheme.Label(card.transform, _font, "", 17f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
             _mapTitle.enableAutoSizing = true; _mapTitle.fontSizeMin = 12f; _mapTitle.fontSizeMax = 17.5f;
@@ -622,17 +613,17 @@ namespace Game.PortTrip.Runtime
             _negBuyerInfo = PortTripUiTheme.Label(card.transform, _font, "", 14.5f, FontStyles.Bold, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, true);
             PortTripUiTheme.Rect(_negBuyerInfo.gameObject, new Vector2(0.04f, 1), new Vector2(0.96f, 1), new Vector2(0, -138), new Vector2(0, -104));
 
-            // 3-Axis panel
+            // 三项议价条件面板
             _negAxesPanel = new GameObject("AxesPanel", typeof(RectTransform)); _negAxesPanel.transform.SetParent(card.transform, false);
             PortTripUiTheme.Rect(_negAxesPanel, new Vector2(0.04f, 0.14f), new Vector2(0.96f, 1), new Vector2(0, 0), new Vector2(0, -142));
 
-            // Grade row
+            // 货物等级
             _btnNegGrStd = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegGradeStd", "", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 14f, () => { DraftOffer.Grade = R7Grade.Standard; RefreshNegModal(); });
             PortTripUiTheme.Rect(_btnNegGrStd.gameObject, new Vector2(0.0f, 0.80f), new Vector2(0.49f, 0.96f), Vector2.zero, Vector2.zero);
             _btnNegGrPrem = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegGradePrem", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => { DraftOffer.Grade = R7Grade.Premium; RefreshNegModal(); });
             PortTripUiTheme.Rect(_btnNegGrPrem.gameObject, new Vector2(0.51f, 0.80f), new Vector2(1.0f, 0.96f), Vector2.zero, Vector2.zero);
 
-            // Axis 1: Price USD
+            // 第一项为美元报价
             _btnNegMinus = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegPriceMinus", "-$5k", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 16f, () => AdjustPrice(-5000));
             PortTripUiTheme.Rect(_btnNegMinus.gameObject, new Vector2(0.0f, 0.60f), new Vector2(0.18f, 0.75f), Vector2.zero, Vector2.zero);
             var pCard = PortTripUiTheme.Card(_negAxesPanel.transform, "PriceCard", PortTripUiTheme.CreamCard, PortTripUiTheme.BorderWarm, 2f);
@@ -642,7 +633,7 @@ namespace Game.PortTrip.Runtime
             _btnNegPlus = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegPricePlus", "+$5k", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 16f, () => AdjustPrice(5000));
             PortTripUiTheme.Rect(_btnNegPlus.gameObject, new Vector2(0.82f, 0.60f), new Vector2(1.0f, 0.75f), Vector2.zero, Vector2.zero);
 
-            // Axis 2: Incoterms
+            // 第二项为国际贸易术语
             _btnNegFob = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegFOB", "FOB (Ex-Freight)", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => { DraftOffer.Incoterm = R7Incoterm.FOB; RefreshNegModal(); });
             PortTripUiTheme.Rect(_btnNegFob.gameObject, new Vector2(0.0f, 0.42f), new Vector2(0.32f, 0.56f), Vector2.zero, Vector2.zero);
             _btnNegCif = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegCIF", "CIF (+$12k Freight)", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => { DraftOffer.Incoterm = R7Incoterm.CIF; RefreshNegModal(); });
@@ -650,7 +641,7 @@ namespace Game.PortTrip.Runtime
             _btnNegDdp = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegDDP", "DDP (C/O 0% | MFN 12%)", PortTripUiTheme.Gold, PortTripUiTheme.Ink, 13.5f, () => { DraftOffer.Incoterm = R7Incoterm.DDP; RefreshNegModal(); });
             PortTripUiTheme.Rect(_btnNegDdp.gameObject, new Vector2(0.68f, 0.42f), new Vector2(1.0f, 0.56f), Vector2.zero, Vector2.zero);
 
-            // Axis 3: Payment terms
+            // 第三项为付款条件
             _btnNegTt = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegTT", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 13f, () => { DraftOffer.PayTerm = R7PayTerm.TTSight; RefreshNegModal(); });
             PortTripUiTheme.Rect(_btnNegTt.gameObject, new Vector2(0.0f, 0.24f), new Vector2(0.32f, 0.38f), Vector2.zero, Vector2.zero);
             _btnNegLc = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegLC", "", PortTripUiTheme.Teal, Color.white, 13f, () => { DraftOffer.PayTerm = R7PayTerm.LC30; RefreshNegModal(); });
@@ -658,7 +649,7 @@ namespace Game.PortTrip.Runtime
             _btnNegNet = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "NegNet", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 13f, () => { DraftOffer.PayTerm = R7PayTerm.Net30; RefreshNegModal(); });
             PortTripUiTheme.Rect(_btnNegNet.gameObject, new Vector2(0.68f, 0.24f), new Vector2(1.0f, 0.38f), Vector2.zero, Vector2.zero);
 
-            // Goodwill bar + Counter-offer notice
+            // 好感度和还价提示
             var gwBg = PortTripUiTheme.Panel(_negAxesPanel.transform, "GoodwillBg", PortTripUiTheme.CreamDeep, false, false);
             PortTripUiTheme.Rect(gwBg, new Vector2(0.0f, 0.12f), new Vector2(0.58f, 0.20f), Vector2.zero, Vector2.zero);
             var gwFill = new GameObject("Fill", typeof(RectTransform), typeof(Image)); gwFill.transform.SetParent(gwBg.transform, false);
@@ -674,7 +665,7 @@ namespace Game.PortTrip.Runtime
             _btnNegAcceptCtr = PortTripUiTheme.MakeButton(_negAxesPanel.transform, _font, "BtnAcceptCounter", "", PortTripUiTheme.HighlightA, Color.white, 14f, AcceptCounterOffer);
             PortTripUiTheme.Rect(_btnNegAcceptCtr.gameObject, new Vector2(0.66f, -0.02f), new Vector2(1.0f, 0.10f), Vector2.zero, Vector2.zero);
 
-            // Emergency Broker fallback panel (shown only when BOTH buyers locked!)
+            // 两位买方均无法成交时启用经纪人。
             _negBrokerPanel = PortTripUiTheme.Card(card.transform, "BrokerPanel", PortTripUiTheme.CrimsonBg, PortTripUiTheme.Crimson, 2.5f);
             PortTripUiTheme.Rect(_negBrokerPanel, new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.72f), Vector2.zero, Vector2.zero);
             _negBrokerText = PortTripUiTheme.Label(_negBrokerPanel.transform, _font, "", 17f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.Center, true);
@@ -683,7 +674,7 @@ namespace Game.PortTrip.Runtime
             PortTripUiTheme.Rect(_btnNegBroker.gameObject, new Vector2(0.18f, 0.08f), new Vector2(0.82f, 0.28f), Vector2.zero, Vector2.zero);
             _negBrokerPanel.SetActive(false);
 
-            // Submit button bottom
+            // 底部提交按钮
             _btnNegSubmit = PortTripUiTheme.MakeButton(card.transform, _font, "BtnSubmitOffer", "", PortTripUiTheme.Emerald, Color.white, 18f, SubmitNegotiationOffer);
             PortTripUiTheme.Rect(_btnNegSubmit.gameObject, new Vector2(0.28f, 0.025f), new Vector2(0.72f, 0.105f), Vector2.zero, Vector2.zero);
             _negModal.SetActive(false);
@@ -843,7 +834,7 @@ namespace Game.PortTrip.Runtime
             _sumSession = PortTripUiTheme.Label(card.transform, _font, "", 13.5f, FontStyles.Normal, PortTripUiTheme.InkMuted, TextAlignmentOptions.MidlineRight, false);
             PortTripUiTheme.Rect(_sumSession.gameObject, new Vector2(0.68f, 1), new Vector2(1, 1), new Vector2(0, -44), new Vector2(-26, -12));
 
-            // KPI banner
+            // 关键指标横幅
             var kb = PortTripUiTheme.Card(card.transform, "KpiBanner", PortTripUiTheme.EmeraldTint, PortTripUiTheme.Emerald, 2f);
             PortTripUiTheme.Rect(kb, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -98), new Vector2(-26, -52));
             _sumKpi = PortTripUiTheme.Label(kb.transform, _font, "", 16.5f, FontStyles.Bold, PortTripUiTheme.Ink, TextAlignmentOptions.MidlineLeft, false);
@@ -852,7 +843,7 @@ namespace Game.PortTrip.Runtime
             _sumSlaBadge = PortTripUiTheme.Label(kb.transform, _font, "", 14f, FontStyles.Bold, PortTripUiTheme.Emerald, TextAlignmentOptions.MidlineRight, false);
             PortTripUiTheme.Rect(_sumSlaBadge.gameObject, new Vector2(0.64f, 0), new Vector2(1, 1), new Vector2(6, 0), new Vector2(-16, 0));
 
-            // Projector-friendly crisp ERP P&L table (right-aligned tabular figures!)
+            // 投影展示用损益表，金额右对齐。
             var tbl = PortTripUiTheme.Card(card.transform, "ErpTable", PortTripUiTheme.Hex("#F9FBF9"), PortTripUiTheme.BorderSoft, 2f);
             PortTripUiTheme.Rect(tbl, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 134), new Vector2(-26, -110));
 
@@ -871,7 +862,7 @@ namespace Game.PortTrip.Runtime
             _erpValues.lineSpacing = 22f;
             PortTripUiTheme.Rect(_erpValues.gameObject, new Vector2(0.70f, 0), new Vector2(1, 1), new Vector2(0, 16), new Vector2(-24, -52));
 
-            // Identity strip (logo + student ONCE on Summary!) + Cloud Sync status right side
+            // 结算页的学生信息与云端同步状态
             var idStrip = PortTripUiTheme.Card(card.transform, "SummaryIdentityStrip", PortTripUiTheme.Hex("#FCFCFA"), PortTripUiTheme.Hex("#0A4F8A"), 1.8f);
             PortTripUiTheme.Rect(idStrip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 68), new Vector2(-26, 124));
             var sl = new GameObject("SumLogo", typeof(RectTransform), typeof(Image)); sl.transform.SetParent(idStrip.transform, false);
@@ -952,7 +943,7 @@ namespace Game.PortTrip.Runtime
             _confirmOverlay.SetActive(false);
         }
 
-        // ============ ITEM 81 · 3-TAB GUIDE & ROUTE DIAGRAM ============
+        // 三页指南与路线图
 
         void BuildGuideOverlay(Transform root)
         {
@@ -978,7 +969,7 @@ namespace Game.PortTrip.Runtime
                 _guideTabBtns[i] = PortTripUiTheme.MakeButton(tabBar.transform, _font, tNames[i], "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14.5f, () => SelectGuideTab(tab));
             }
 
-            // Tab 1: Overview (Role + Route Diagram + Status Legend)
+            // 概览页展示角色、路线和状态图例。
             var pOv = new GameObject("GuidePageOverview", typeof(RectTransform));
             pOv.transform.SetParent(card.transform, false);
             PortTripUiTheme.Rect(pOv, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 62), new Vector2(-20, -58));
@@ -1026,7 +1017,7 @@ namespace Game.PortTrip.Runtime
             _guideOvCloseNote = PortTripUiTheme.Label(pOv.transform, _font, "", 12f, FontStyles.Italic, PortTripUiTheme.InkMuted, TextAlignmentOptions.Center, false);
             PortTripUiTheme.Rect(_guideOvCloseNote.gameObject, new Vector2(0, 0), new Vector2(1, 0.08f), Vector2.zero, Vector2.zero);
 
-            // Tab 2: Controls
+            // 操作说明页
             var pCt = new GameObject("GuidePageControls", typeof(RectTransform));
             pCt.transform.SetParent(card.transform, false);
             PortTripUiTheme.Rect(pCt, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 62), new Vector2(-20, -58));
@@ -1044,7 +1035,7 @@ namespace Game.PortTrip.Runtime
             }
             _guideTabPages[1] = pCt;
 
-            // Tab 3: Business (C/O, FTA, Tariff, Loan & Fixed Illustrative USD Example)
+            // 业务页解释原产地证书、关税与贷款。
             var pBz = new GameObject("GuidePageBusiness", typeof(RectTransform));
             pBz.transform.SetParent(card.transform, false);
             PortTripUiTheme.Rect(pBz, new Vector2(0, 0), new Vector2(1, 1), new Vector2(20, 62), new Vector2(-20, -58));
@@ -1062,7 +1053,7 @@ namespace Game.PortTrip.Runtime
             }
             _guideTabPages[2] = pBz;
 
-            // Footer: persistent hint toggle + Skip (first-run) + Close/Back to Game
+            // 底部提供提示开关、首次跳过和关闭操作。
             _btnGuideHints = PortTripUiTheme.MakeButton(card.transform, _font, "BtnGuideHints", "", PortTripUiTheme.CreamDeep, PortTripUiTheme.Ink, 14f, () => SetGuideHintsEnabled(!_guideHintsEnabled));
             PortTripUiTheme.Rect(_btnGuideHints.gameObject, new Vector2(0, 0), new Vector2(0.24f, 0), new Vector2(20, 12), new Vector2(0, 52));
 
@@ -1243,7 +1234,7 @@ namespace Game.PortTrip.Runtime
             _focusRing.SetActive(false);
         }
 
-        // ============ FLOW & GAMEPLAY ============
+        // 运输流程与操作
 
         public void SelectPreset(R7DemoPreset preset)
         {
@@ -1392,7 +1383,7 @@ namespace Game.PortTrip.Runtime
             _negModal.SetActive(false);
             Stage = R7Stage.DriveToBank;
             Truck.ResetTruck();
-            Truck.Teleport(World.TruckSpawnPos, World.TruckSpawnRot); // Right-hand westbound lane just west of HQ!
+            Truck.Teleport(World.TruckSpawnPos, World.TruckSpawnRot); // 起点位于总部西侧的西行右车道。
             Truck.IsPaused = false; Truck.SetCargoStage(CargoStage.Empty);
             CamCtrl.OrbitMode = false; CamCtrl.PanoramaMode = false; CamCtrl.SnapToTarget();
             World.SetActiveTarget(R7HubId.Bank);
@@ -1407,7 +1398,7 @@ namespace Game.PortTrip.Runtime
             UpdateGpsNow();
         }
 
-        // ============ STATION MODALS ============
+        // 站点业务弹窗
 
         int GetProcurementDeficit()
         {
@@ -1570,7 +1561,7 @@ namespace Game.PortTrip.Runtime
         void CheckTriggerEnRouteEvent()
         {
             if (RouteEventResolved || Stage != R7Stage.DriveToDest || CurrentMarket.RouteEvent == R7RouteEvent.None) return;
-            // Trigger around the North corridor (z >= 95 or x distance > 85 from Customs!)
+            // 接近北侧通道时触发事件。
             if (Truck.transform.position.z < 92f && Mathf.Abs(Truck.transform.position.x) < 90f) return;
 
             RouteEventResolved = true;
@@ -1609,7 +1600,7 @@ namespace Game.PortTrip.Runtime
         {
             if (nextHub == R7HubId.None || _nextStopModal == null) { ResumeIfUnblocked(); return; }
             _pendingNextHub = nextHub;
-            AutoDrive.ResetTimeScaleForNewLeg(); // New leg ALWAYS starts at x1 (Q15)
+            AutoDrive.ResetTimeScaleForNewLeg(); // 每段新路线均恢复正常倍速。
             AutoDrive.PlanRoute(World.Graph, Truck.transform.position.x, Truck.transform.position.z, Truck.transform.forward.x, Truck.transform.forward.z, nextHub);
             FreezeForModal();
             _nextStopTitle.text = PortTripR7Loc.T("lbl_next_title");
@@ -1639,7 +1630,7 @@ namespace Game.PortTrip.Runtime
             Truck.OverrideThrottle = Truck.OverrideSteer = 0f;
             Truck.OverrideBrake = false;
             Truck.UseExternalOverride = Truck.ExternalOverrideIsAutoDrive = false;
-            // Keep frozen overlays paused. ResumeIfUnblocked will resume at x1.
+            // 弹窗未全部关闭时保持暂停。
             if (!AnyFreezeModalOpen && !IsStartOpen && !IsSummaryOpen && !IsDeliverBannerOpen)
                 Time.timeScale = 1f;
             RefreshAutoDriveUi();
@@ -1749,7 +1740,7 @@ namespace Game.PortTrip.Runtime
                 Truck.TrailerWorldCenter.z, Truck.TrailerYawDeg, PortTripR7RoadGraph.GetHubBay(hub), Truck.PhysicsParams);
             if (!PortTripTruckPhysics.CanOpenHub(hub, ActiveTargetHub, _dismissedHub, reopening, Truck.CurrentSpeed, trailerInside))
             {
-                // An unsolicited E press must not interrupt a normal arrival's dwell.
+                // 非预期的交互按键不应打断正常进站。
                 if (!reopening) _stopDwell = 0f;
                 if (!trailerInside && Truck.CurrentSpeed <= PortTripTruckPhysics.HubStopSpeed && !_warnedTrailerOutside)
                 {
@@ -2003,7 +1994,7 @@ namespace Game.PortTrip.Runtime
             RefreshAutoDriveUi();
         }
 
-        // ============ UI REFRESH ============
+        // 刷新界面
 
         void RefreshAllStrings()
         {
@@ -2355,7 +2346,7 @@ namespace Game.PortTrip.Runtime
 
         void Update()
         {
-            // Keep Full / Window button label strictly synced with real browser/OS fullscreen state (Esc, F11, browser UI, iframe)
+            // 全屏按钮文字与实际窗口状态同步。
             bool curFs = PortTripWindowManager.IsFullscreen;
             if (curFs != _lastKnownFullscreen)
             {
@@ -2381,7 +2372,7 @@ namespace Game.PortTrip.Runtime
                     OpenBlockedModal();
                 }
 
-                // Update dynamic HUD status strip (jackknife warning / AutoDrive status)
+                // 更新折叠预警和自动驾驶状态。
                 if (_hudStatusObj != null)
                 {
                     int jk = Truck.JackknifeWarningLevel;
@@ -2415,7 +2406,7 @@ namespace Game.PortTrip.Runtime
                     }
                 }
 
-                // Update cargo animation skip pill (Q10)
+                // 更新货物动画跳过按钮。
                 if (_cargoSkipBanner != null)
                 {
                     bool showSkip = Truck.IsCargoAnimating;
@@ -2505,7 +2496,7 @@ namespace Game.PortTrip.Runtime
             var rt = _toastObj.GetComponent<RectTransform>();
             if (!IsStartOpen && !IsSummaryOpen)
             {
-                // Keep driving toasts cleanly below HudContextHint, HudStatusPill, and OverdraftBadge (and clear of MinimapCorner) across all resolutions.
+                // 在驾驶提示和状态栏下方显示临时消息。
                 rt.offsetMin = new Vector2(-280f, -188f);
                 rt.offsetMax = new Vector2(280f, -144f);
             }
@@ -2520,7 +2511,7 @@ namespace Game.PortTrip.Runtime
             if (IsStartOpen || IsSummaryOpen || IsDeliverBannerOpen || AnyFreezeModalOpen) return;
             if (!AutoDrive.Enabled || ActiveTargetHub == R7HubId.None || World == null || Truck == null) return;
 
-            // Step AutoDrive every physics substep using authoritative Rigidbody pose (prevents low-FPS x2 orbiting!)
+            // 每个物理子步都用当前车辆状态更新自动驾驶。
             Vector3 physPos = Truck.PhysicsPosition;
             float physYaw = Truck.PhysicsRotation.eulerAngles.y;
             var trPose = PortTripTruckPhysics.ComputeTrailerPose(
@@ -2559,6 +2550,6 @@ namespace Game.PortTrip.Runtime
         void HideToast() { _toastTimer = 0f; _toastKey = null; if (_toastObj != null) _toastObj.SetActive(false); }
         void ShowToastKey(string key, Color col, float dur) { if (AnyFreezeModalOpen) return; ApplyToastPlacement(); _toastKey = key; _toastText.text = PortTripR7Loc.T(key); _toastObj.GetComponent<Image>().color = col; _toastObj.SetActive(true); _toastTimer = dur; }
         static void SelectControl(Selectable s) { if (s != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(s.gameObject); }
-        void OnApplicationFocus(bool hasFocus) { if (!hasFocus && Truck != null) { Truck.TouchState.ClearAll(); if (!_noFocusPauseFlag && !IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) SetPaused(true); } }
+        void OnApplicationFocus(bool hasFocus) { if (!hasFocus && Truck != null) { Truck.TouchState.ClearAll(); if (!IsStartOpen && !IsSummaryOpen && !AnyFreezeModalOpen) SetPaused(true); } }
     }
 }

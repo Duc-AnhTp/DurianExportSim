@@ -1,6 +1,4 @@
--- PortTrip Cloud ERP (r7) — Cloudflare D1 / SQLite Schema
--- Pure parameterized SQL, zero PII, idempotent atomic writes.
--- Compatible with both Cloudflare D1 and local SQLite 3.40+.
+-- 云端外贸系统的数据库结构，适用于本地和云端数据库。
 
 PRAGMA foreign_keys = ON;
 
@@ -37,7 +35,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     deadline_seconds REAL NOT NULL CHECK(deadline_seconds > 0 AND deadline_seconds <= 600),
     driving_late INTEGER NOT NULL CHECK(driving_late IN (0, 1)),
 
-    -- Authoritative server-calculated USD Monthly P&L lines
+    -- 由服务器计算的月度美元损益明细
     gross_sales_revenue INTEGER NOT NULL,
     early_payment_discount INTEGER NOT NULL,
     procurement_cost INTEGER NOT NULL,
@@ -68,7 +66,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_rank ON sessions(rank_grade);
 CREATE INDEX IF NOT EXISTS idx_sessions_platform ON sessions(client_platform);
 CREATE INDEX IF NOT EXISTS idx_sessions_nickname ON sessions(nickname);
 
--- Ephemeral IP-hash rate limiting buckets (no raw IPs stored)
+-- 短期请求限流计数，仅保存地址摘要。
 CREATE TABLE IF NOT EXISTS rate_limits (
     ip_hash TEXT NOT NULL,
     window_bucket INTEGER NOT NULL,
@@ -76,7 +74,7 @@ CREATE TABLE IF NOT EXISTS rate_limits (
     PRIMARY KEY (ip_hash, window_bucket)
 );
 
--- Aggregate validation / anti-cheat rejection log (no PII, no raw bodies)
+-- 汇总校验失败原因，不记录个人信息。
 CREATE TABLE IF NOT EXISTS audit_rejections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     reason_code TEXT NOT NULL,

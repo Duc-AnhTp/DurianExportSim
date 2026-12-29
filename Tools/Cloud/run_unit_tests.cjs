@@ -1,11 +1,9 @@
 const ts = require("../../cloud/worker/node_modules/typescript");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 
 const root = path.resolve(__dirname, "../..");
-const out = path.join(os.tmpdir(), "porttrip_unit_test");
-fs.rmSync(out, { recursive: true, force: true });
+const out = path.join(root, "Builds", "cloud-tests");
 fs.mkdirSync(out, { recursive: true });
 
 const files = [

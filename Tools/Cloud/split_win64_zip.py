@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
-"""
-Split a Win64 ZIP (> 25 MiB) into <= 16 MiB chunks so Cloudflare Workers Static Assets
-can serve them free-tier and stream them back as a single ZIP via /api/download/win64.
-"""
+"""把桌面版压缩包拆成不超过十六兆字节的静态资源，供下载接口顺序传输。"""
 import hashlib
 import json
 import os
 import sys
 from datetime import datetime, timezone
 
-CHUNK_BYTES = 16 * 1024 * 1024  # 16 MiB (strictly below Cloudflare 25 MiB per-file limit)
+CHUNK_BYTES = 16 * 1024 * 1024  # 分块小于平台的单文件限制
 
 def main():
     if len(sys.argv) < 3:
@@ -17,11 +14,11 @@ def main():
         sys.exit(2)
     src = sys.argv[1]
     out_root = sys.argv[2]
-    display_name = sys.argv[3] if len(sys.argv) >= 4 else os.path.basename(src)
+    display_name = sys.argv[3] if len(sys.argv) >= 4 else "PortTrip-Windows版.zip"
 
     parts_dir = os.path.join(out_root, "parts")
     os.makedirs(parts_dir, exist_ok=True)
-    # Clean old parts
+    # 清理上次生成的同名分块。
     for fn in os.listdir(parts_dir):
         if fn.startswith("win64.zip.part"):
             os.remove(os.path.join(parts_dir, fn))

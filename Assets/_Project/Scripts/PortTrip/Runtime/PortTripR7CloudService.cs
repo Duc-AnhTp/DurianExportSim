@@ -10,14 +10,7 @@ using UnityEngine.Networking;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Bidirectional UnityWebRequest cloud sync for PortTrip r7 (Win64 + WebGL).
-    /// Features:
-    /// - Safe nickname persistence (isolated key/file, never touches r1..r6)
-    /// - Durable offline queue (atomic JSON file on Win64, PlayerPrefs on WebGL)
-    /// - Idempotency key per completed run so retries never duplicate SQL rows
-    /// - Exponential retry backoff + honest sync status callback
-    /// </summary>
+    /// <summary>在客户端与云端之间同步运输记录，使用持久化队列、幂等键和指数退避避免重复提交。</summary>
     public sealed class PortTripR7CloudService : MonoBehaviour
     {
         public const string DefaultCloudOrigin = "https://porttrip-cloud-erp.porttrip-cloud-erp-worker.workers.dev";
@@ -26,9 +19,7 @@ namespace Game.PortTrip.Runtime
         public const string ConfigFileName = "PortTripCloudConfig.json";
         public const int MaxQueueItems = 50;
 
-        /// <summary>
-        /// QA/offline safety switch: when true, ZERO HTTP requests are sent (never writes to production D1!).
-        /// </summary>
+        /// <summary>启用离线开关后禁止发送网络请求。</summary>
         public static bool OfflineOnlyOverride;
         public static string CustomQueuePathOverride;
 
@@ -51,7 +42,7 @@ namespace Game.PortTrip.Runtime
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern string PortTripCloud_GetOrigin();
-        [DllImport("__Internal")] static extern string PortTripCloud_GetQueryParam(string name);
+        [DllImport("__Internal")] internal static extern string PortTripCloud_GetQueryParam(string name);
         [DllImport("__Internal")] static extern void PortTripCloud_NotifySynced(string sessionCode, int netProfit);
 #endif
 
@@ -83,7 +74,7 @@ namespace Game.PortTrip.Runtime
             if (LocalOnly) { SetState(R7CloudSyncState.LocalOnly, ""); return; }
             if (IsOfflineOnly)
             {
-                SetState(R7CloudSyncState.OfflineQueued, "Offline/QA mode (no network)");
+                SetState(R7CloudSyncState.OfflineQueued, "Offline mode (no network)");
                 return;
             }
             StartCoroutine(ProbeHealthCoroutine());
@@ -105,10 +96,7 @@ namespace Game.PortTrip.Runtime
         void LoadApiBaseUrl()
         {
             IsOfflineOnly = OfflineOnlyOverride;
-#if PORT_TRIP_R7_QA
-            IsOfflineOnly = true;
-#endif
-            // 1. CLI override (-cloud-offline or -cloud-api https://...)
+            // 优先读取命令行传入的离线或服务地址选项。
             try
             {
                 var args = Environment.GetCommandLineArgs();
@@ -123,15 +111,6 @@ namespace Game.PortTrip.Runtime
                     if (args[i] == "-cloud-api" && i + 1 < args.Length && IsSafeHttpUrl(args[i + 1]))
                     {
                         string u = args[i + 1].TrimEnd('/');
-#if PORT_TRIP_R7_QA
-                        if (!u.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase)
-                            && !u.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase))
-                        {
-                            IsOfflineOnly = true;
-                            ApiBaseUrl = "";
-                            return;
-                        }
-#endif
                         IsOfflineOnly = false;
                         ApiBaseUrl = u;
                         return;
@@ -147,12 +126,12 @@ namespace Game.PortTrip.Runtime
             }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-            // 2. WebGL: query param ?api=... or same-origin hosting URL
+            // 网页端使用查询参数或同源服务。
             try
             {
                 string origin = PortTripCloud_GetOrigin();
-                // The isolated preview stores history locally. Never let a query override send it to production.
-                if (string.Equals(origin?.TrimEnd('/'), "https://porttrip-autodrive-preview.porttrip-cloud-erp-worker.workers.dev", StringComparison.OrdinalIgnoreCase))
+                // 本地网页只在本机保存历史记录，不向正式环境提交。
+                if (Uri.TryCreate(origin, UriKind.Absolute, out var localUri) && localUri.IsLoopback)
                 {
                     LocalOnly = IsOfflineOnly = true;
                     return;
@@ -171,7 +150,7 @@ namespace Game.PortTrip.Runtime
             }
             catch { }
 #else
-            // 3. Win64: optional PortTripCloudConfig.json next to executable
+            // 桌面端可在可执行文件旁读取可选的服务配置。
             try
             {
                 string appDir = Path.GetDirectoryName(Application.dataPath);
@@ -243,7 +222,7 @@ namespace Game.PortTrip.Runtime
         public void TriggerManualSync()
         {
             if (LocalOnly) return;
-            if (IsOfflineOnly) { SetState(R7CloudSyncState.OfflineQueued, "Offline/QA mode"); return; }
+            if (IsOfflineOnly) { SetState(R7CloudSyncState.OfflineQueued, "Offline mode"); return; }
             if (_isFlushing) return;
             if (_queue.Count > 0) StartCoroutine(FlushQueueCoroutine());
             else StartCoroutine(ProbeHealthCoroutine());
@@ -256,7 +235,7 @@ namespace Game.PortTrip.Runtime
             trace.ClientPlatform = ClientPlatformTag;
             trace.CreatedAtIso = DateTime.UtcNow.ToString("o");
 
-            // Avoid duplicate enqueue in local queue
+            // 同一条记录只入队一次。
             if (!_queue.Exists(q => q.IdempotencyKey == trace.IdempotencyKey))
             {
                 _queue.Add(trace);
@@ -267,7 +246,7 @@ namespace Game.PortTrip.Runtime
 
             if (IsOfflineOnly || string.IsNullOrEmpty(ApiBaseUrl))
             {
-                SetState(R7CloudSyncState.OfflineQueued, IsOfflineOnly ? "Offline/QA mode" : "No API URL configured");
+                SetState(R7CloudSyncState.OfflineQueued, IsOfflineOnly ? "Offline mode" : "No API URL configured");
                 return;
             }
 
@@ -279,7 +258,7 @@ namespace Game.PortTrip.Runtime
         {
             if (IsOfflineOnly || string.IsNullOrEmpty(ApiBaseUrl))
             {
-                SetState(R7CloudSyncState.OfflineQueued, IsOfflineOnly ? "Offline/QA mode" : "API URL empty");
+                SetState(R7CloudSyncState.OfflineQueued, IsOfflineOnly ? "Offline mode" : "API URL empty");
                 yield break;
             }
             if (State == R7CloudSyncState.Checking) yield break;
@@ -320,7 +299,7 @@ namespace Game.PortTrip.Runtime
         IEnumerator FlushQueueCoroutine()
         {
             if (_isFlushing || _queue.Count == 0 || string.IsNullOrEmpty(ApiBaseUrl)) yield break;
-            // Retain local results while the server still grades against the older deadline.
+            // 服务器尚未支持新计分规则时在本地保留记录。
             if (!_compatibleServer)
             {
                 _nextRetryTime = Time.realtimeSinceStartup + 60f;
@@ -353,7 +332,7 @@ namespace Game.PortTrip.Runtime
 
                     if (req.result == UnityWebRequest.Result.Success && (code == 200 || code == 201))
                     {
-                        // Both insertion and idempotent retry return the persisted session.
+                        // 首次写入和幂等重试均返回已保存的记录。
                         if (ExtractJsonString(resp, "session_code") != item.SessionCode)
                         {
                             _nextRetryTime = Time.realtimeSinceStartup + 60f;
@@ -377,7 +356,7 @@ namespace Game.PortTrip.Runtime
                     }
                     else if (code == 400 || code == 409 || code == 422)
                     {
-                        // Permanent server validation rejection — drop from retry loop & report honestly
+                        // 服务器明确拒绝无效记录时停止重试。
                         string errTag = ExtractJsonString(resp, "reason");
                         if (string.IsNullOrEmpty(errTag)) errTag = ExtractJsonString(resp, "error");
                         _queue.RemoveAt(0);
@@ -387,7 +366,7 @@ namespace Game.PortTrip.Runtime
                     }
                     else
                     {
-                        // Transient network/server/429 error — keep safely in durable queue & retry later
+                        // 遇到限流、网络或临时服务错误时保留队列记录。
                         SaveQueue();
                         _nextRetryTime = Time.realtimeSinceStartup + _retryDelaySec;
                         _retryDelaySec = Mathf.Min(120f, _retryDelaySec * 2f);

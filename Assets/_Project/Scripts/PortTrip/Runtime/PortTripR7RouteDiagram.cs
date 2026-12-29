@@ -6,12 +6,7 @@ using UnityEngine.UI;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Crisp light-theme vector route diagram for Item 81 Guide Tab 1 (Overview):
-    /// HQ -> Bank -> Agro -> Packing -> Customs -> (Port A | Land Port B) -> ERP P&L
-    /// Features distinct procedural hub icons, arrow connectors, Done check badges,
-    /// highlighted Next Stop glow ring, and dimmed unselected buyer fork.
-    /// </summary>
+    /// <summary>绘制指南中的浅色矢量路线示意图。</summary>
     public sealed class PortTripR7RouteDiagram : MaskableGraphic
     {
         List<GuideNodeState> _states = new List<GuideNodeState>();
@@ -84,7 +79,7 @@ namespace Game.PortTrip.Runtime
                 fill.type = Image.Type.Sliced;
                 fill.raycastTarget = false;
 
-                // Placeholder top zone (y=0.45..0.95) for procedural vector icon drawn in OnPopulateMesh!
+                // 卡片上部预留给程序生成的矢量图标。
                 var chkBg = new GameObject("DoneBadge", typeof(RectTransform), typeof(Image));
                 chkBg.transform.SetParent(root.transform, false);
                 PortTripUiTheme.Rect(chkBg, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -22), new Vector2(-2, -2));
@@ -210,7 +205,7 @@ namespace Game.PortTrip.Runtime
             var r = rectTransform.rect;
             if (r.width < 100f || r.height < 60f) return;
 
-            // Draw connecting arrows BEHIND cards (cards are children rendered on top!)
+            // 先绘制连接箭头，再叠加节点卡片。
             DrawEdge(vh, r, GuideNodeId.HQ, GuideNodeId.Bank);
             DrawEdge(vh, r, GuideNodeId.Bank, GuideNodeId.Agro);
             DrawEdge(vh, r, GuideNodeId.Agro, GuideNodeId.Packing);
@@ -221,7 +216,7 @@ namespace Game.PortTrip.Runtime
             DrawEdge(vh, r, GuideNodeId.BorderB, GuideNodeId.Erp);
         }
 
-        // Crisp procedural hub icons rendered in a child graphic so they draw ON TOP of node cards!
+        // 用子图形绘制各站点图标。
         public void AttachIconOverlay()
         {
             if (transform.Find("RouteIconsOverlay") != null) return;
@@ -290,45 +285,45 @@ namespace Game.PortTrip.Runtime
             {
                 switch (id)
                 {
-                    case GuideNodeId.HQ: // Office tower + roof spire
+                    case GuideNodeId.HQ: // 办公楼与塔尖
                         AddBox(vh, c + new Vector2(0, -1), new Vector2(s * 1.15f, s * 1.35f), col);
                         AddBox(vh, c + new Vector2(0, s * 0.75f), new Vector2(s * 0.25f, s * 0.45f), col);
                         AddBox(vh, c + new Vector2(-s * 0.26f, 0.5f), new Vector2(s * 0.24f, s * 0.26f), Color.white);
                         AddBox(vh, c + new Vector2(s * 0.26f, 0.5f), new Vector2(s * 0.24f, s * 0.26f), Color.white);
                         break;
-                    case GuideNodeId.Bank: // Classic bank columns + pediment triangle
+                    case GuideNodeId.Bank: // 银行立柱与三角门楣
                         AddTri(vh, c + new Vector2(-s * 0.85f, s * 0.25f), c + new Vector2(s * 0.85f, s * 0.25f), c + new Vector2(0, s * 0.88f), col);
                         AddBox(vh, c + new Vector2(-s * 0.48f, -s * 0.22f), new Vector2(s * 0.24f, s * 0.80f), col);
                         AddBox(vh, c + new Vector2(0, -s * 0.22f), new Vector2(s * 0.24f, s * 0.80f), col);
                         AddBox(vh, c + new Vector2(s * 0.48f, -s * 0.22f), new Vector2(s * 0.24f, s * 0.80f), col);
                         AddBox(vh, c + new Vector2(0, -s * 0.70f), new Vector2(s * 1.72f, s * 0.24f), col);
                         break;
-                    case GuideNodeId.Agro: // Golden durian + leaf
+                    case GuideNodeId.Agro: // 金色榴莲和叶片
                         AddDisc(vh, c + new Vector2(0, -s * 0.14f), s * 0.66f, col);
                         AddTri(vh, c + new Vector2(0, s * 0.35f), c + new Vector2(s * 0.65f, s * 0.80f), c + new Vector2(s * 0.15f, s * 0.85f), PortTripUiTheme.Emerald);
                         break;
-                    case GuideNodeId.Packing: // Sealed crate box + tape stripe
+                    case GuideNodeId.Packing: // 带封条的货箱
                         AddBox(vh, c, new Vector2(s * 1.38f, s * 1.18f), col);
                         AddBox(vh, c, new Vector2(s * 1.40f, s * 0.22f), PortTripUiTheme.Gold);
                         AddBox(vh, c, new Vector2(s * 0.22f, s * 1.18f), new Color(1, 1, 1, 0.8f));
                         break;
-                    case GuideNodeId.Customs: // Shield crest
+                    case GuideNodeId.Customs: // 盾形徽章
                         AddBox(vh, c + new Vector2(0, s * 0.18f), new Vector2(s * 1.24f, s * 0.92f), col);
                         AddTri(vh, c + new Vector2(-s * 0.62f, -s * 0.28f), c + new Vector2(s * 0.62f, -s * 0.28f), c + new Vector2(0, -s * 0.86f), col);
                         AddBox(vh, c + new Vector2(0, s * 0.05f), new Vector2(s * 0.56f, s * 0.18f), Color.white);
                         break;
-                    case GuideNodeId.PortA: // Container ship hull + stacked boxes
+                    case GuideNodeId.PortA: // 集装箱船和箱堆
                         AddTri(vh, c + new Vector2(-s * 0.92f, -s * 0.18f), c + new Vector2(s * 0.92f, -s * 0.18f), c + new Vector2(s * 0.56f, -s * 0.68f), col);
                         AddTri(vh, c + new Vector2(-s * 0.92f, -s * 0.18f), c + new Vector2(s * 0.56f, -s * 0.68f), c + new Vector2(-s * 0.64f, -s * 0.68f), col);
                         AddBox(vh, c + new Vector2(-s * 0.26f, s * 0.20f), new Vector2(s * 0.46f, s * 0.56f), PortTripUiTheme.Gold);
                         AddBox(vh, c + new Vector2(s * 0.28f, s * 0.20f), new Vector2(s * 0.46f, s * 0.56f), new Color(0.18f, 0.62f, 0.86f));
                         break;
-                    case GuideNodeId.BorderB: // Border gate arch
+                    case GuideNodeId.BorderB: // 边境拱门
                         AddBox(vh, c + new Vector2(-s * 0.60f, -s * 0.14f), new Vector2(s * 0.30f, s * 1.18f), col);
                         AddBox(vh, c + new Vector2(s * 0.60f, -s * 0.14f), new Vector2(s * 0.30f, s * 1.18f), col);
                         AddBox(vh, c + new Vector2(0, s * 0.50f), new Vector2(s * 1.66f, s * 0.36f), PortTripUiTheme.Gold);
                         break;
-                    case GuideNodeId.Erp: // Ascending P&L bar chart
+                    case GuideNodeId.Erp: // 递增的损益柱状图
                         AddBox(vh, c + new Vector2(-s * 0.50f, -s * 0.32f), new Vector2(s * 0.30f, s * 0.66f), col);
                         AddBox(vh, c + new Vector2(0f, -s * 0.12f), new Vector2(s * 0.30f, s * 1.06f), PortTripUiTheme.Gold);
                         AddBox(vh, c + new Vector2(s * 0.50f, s * 0.08f), new Vector2(s * 0.30f, s * 1.46f), PortTripUiTheme.Emerald);

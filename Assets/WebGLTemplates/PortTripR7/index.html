@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>International Cold-Chain Export Sim | 国际冷链外贸模拟 r7</title>
+  <title>PortTrip 国际冷链外贸模拟</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d3629'/%3E%3Cpath d='M6 25h20M9 25V12l7-4 7 4v13' stroke='%23f8bb38' stroke-width='2.2' fill='none'/%3E%3C/svg%3E">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -74,15 +74,15 @@
 <body>
   <div id="unity-container">
     <canvas id="unity-canvas" tabindex="-1"></canvas>
-    <button id="fs-exit-btn" type="button">退出全屏 / Exit Full (Esc)</button>
+    <button id="fs-exit-btn" type="button">退出全屏（Esc）</button>
   </div>
   <div id="loading-overlay">
-    <div id="loading-title">国际冷链外贸模拟 · r7</div>
-    <div id="loading-sub">International Cold-Chain Export Sim — Loading WebGL…</div>
+    <div id="loading-title">PortTrip 国际冷链外贸模拟</div>
+    <div id="loading-sub">正在加载网页版，请稍候…</div>
     <div id="progress-wrap"><div id="progress-bar"></div></div>
     <div id="progress-text">0%</div>
   </div>
-  <div id="rotate-hint">建议横屏体验 / Rotate to landscape for best driving view</div>
+  <div id="rotate-hint">建议横屏体验</div>
   <div id="error-box"></div>
 
   <script>
@@ -94,7 +94,7 @@
     var pct = document.querySelector("#progress-text");
     var errBox = document.querySelector("#error-box");
 
-    // Detect whether running inside same-origin ERP portal iframe
+    // 检查游戏是否嵌入同源的云端门户。
     window.__portTripEmbedded = false;
     try {
       window.__portTripEmbedded = (window.parent && window.parent !== window && window.parent.location.origin === window.location.origin);
@@ -105,7 +105,7 @@
     }
 
     function syncCanvasLayout() {
-      // Never allow Emscripten or stale inline styles to lock canvas size out of container bounds
+      // 清除旧的内联尺寸限制，避免画布在退出全屏后锁定。
       canvas.style.width = "100%";
       canvas.style.height = "100%";
       fsExitBtn.style.display = isDocFullscreen() ? "inline-flex" : "none";
@@ -129,7 +129,7 @@
       canvas.style.height = "100%";
     });
 
-    // Safe Esc handler: only exits fullscreen if active, never closes or resets the game
+    // 仅在全屏时响应退出键，保留当前游戏进度。
     window.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape" && isDocFullscreen()) {
         var ex = document.exitFullscreen || document.webkitExitFullscreen;
@@ -139,7 +139,7 @@
 
     function showErr(msg) {
       errBox.style.display = "block";
-      errBox.textContent = "WebGL Error / 加载错误:\n" + msg;
+      errBox.textContent = "网页加载失败，请检查网络和浏览器设置。详细信息：\n" + msg;
     }
 
     var buildUrl = "Build";
@@ -183,7 +183,7 @@
       });
     };
     script.onerror = function() {
-      showErr("Failed to load " + loaderUrl + ". Please serve over HTTP/HTTPS (do not open index.html via file://).");
+      showErr("无法加载 " + loaderUrl + "。请使用本地启动脚本或通过 HTTP 或 HTTPS 打开游戏。");
     };
     document.body.appendChild(script);
   </script>

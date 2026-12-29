@@ -25,18 +25,14 @@ namespace Game.PortTrip.Core
         public bool ReroutedAroundBlock;
     }
 
-    /// <summary>
-    /// Pure C# stage-by-stage AutoDrive planner & controller (Q5, Q11–Q18).
-    /// Shares the EXACT same physics, road graph, traffic signals, bay trailer check, and collision rules
-    /// as manual driving. NEVER teleports, NEVER skips stations, NEVER makes trade choices.
-    /// </summary>
+    /// <summary>按运输阶段规划路线并控制自动驾驶，逻辑与引擎解耦。</summary>
     public sealed class PortTripAutoDriveController
     {
         public bool Enabled { get; private set; }
-        public bool UsedInCurrentTrip { get; private set; } // Sticky per trip (Q14)
+        public bool UsedInCurrentTrip { get; private set; } // 本次运输使用过辅助驾驶后持续保留标记
         public AutoDriveStatus Status { get; private set; } = AutoDriveStatus.Off;
         public R7HubId TargetHub { get; private set; } = R7HubId.None;
-        public int CurrentTimeScale { get; private set; } = 1; // 1, 2, or 4 (demo only)
+        public int CurrentTimeScale { get; private set; } = 1; // 支持一倍、两倍，演示时可选四倍
         public bool DemoX4Allowed { get; set; } = false;
         public bool ReroutedFlag { get; private set; }
         public float SignalWaitAccumSeconds { get; private set; }
@@ -87,14 +83,14 @@ namespace Game.PortTrip.Core
                 Enabled = false;
                 _brakingLatch = false;
                 _reverseExitTimer = 0f;
-                CurrentTimeScale = 1; // Always return to x1 when disabling AutoDrive (Q15, Q17)
+                CurrentTimeScale = 1; // 退出自动驾驶后恢复正常倍速。
                 Status = AutoDriveStatus.Off;
             }
         }
 
         public void TakeoverManual()
         {
-            // Player pressed throttle/brake/steer: immediately yield at x1 without wiping velocity! (Q17)
+            // 玩家操作油门、刹车或方向时立即交还控制权。
             if (Enabled || CurrentTimeScale != 1)
             {
                 Enabled = false;
@@ -159,14 +155,13 @@ namespace Game.PortTrip.Core
 
             ReroutedFlag = graph.BlockedEdges.Count > 0;
 
-            // If starting off-road inside a loading bay (e.g., Bank/Agro/Pack/Customs), FIRST exit straight onto the road
-            // (reversing out cleanly if the road lies behind the cab — NEVER driving forward into the bay building!)
+            // 从道路外的装卸区出发时，先规划驶回道路的路径。
             if (g.OffRoadDistanceMeters > 6.5f)
             {
                 _waypoints.Add((g.NearestRoadX, g.NearestRoadZ, true, false, false));
             }
 
-            // Skip redundant first node if it's already behind us while moving past it toward the next node
+            // 若首个路点已经在车后，跳过冗余路点。
             int startNodeIdx = 0;
             if (g.NodePath.Count >= 2 && g.OffRoadDistanceMeters > 6.5f)
             {
@@ -180,7 +175,7 @@ namespace Game.PortTrip.Core
                 _waypoints.Add((n.X, n.Z, false, false, false));
             }
 
-            // Append smooth entry approach point aligned with the bay axis so the 20ft trailer pulls cleanly in
+            // 添加对准车位的进场引导点。
             var bay = PortTripR7RoadGraph.GetHubBay(targetHub);
             if (bay.IsOffRoadBay && g.NodePath.Count > 0)
             {
@@ -189,7 +184,7 @@ namespace Game.PortTrip.Core
                 float dz = bay.CenterZ - hubNode.Z;
                 if (bay.SizeZ > bay.SizeX)
                 {
-                    // North-South bay offset east/west of road (AgroA, AgroB): pull in cleanly through widened gate opening!
+                    // 南北向车位分布在道路的东西两侧。
                     float approachSign = Math.Sign(pz - bay.CenterZ);
                     if (Math.Abs(approachSign) < 0.1f) approachSign = -1f;
                     if (_waypoints.Count > 0) _waypoints.RemoveAt(_waypoints.Count - 1);
@@ -199,15 +194,13 @@ namespace Game.PortTrip.Core
                 }
                 else
                 {
-                    // Bay is offset north/south of road (HQ, Bank, Packing, Customs):
-                    // If approaching along the road from the SAME side as the bay (e.g., W_M -> PACK bay at x=-24.5),
-                    // replace the hubNode overshoot with a direct pull-in at the bay's entrance!
+                    // 东西向车位分布在道路的南北两侧。
                     if (g.NodePath.Count >= 2 && Math.Abs(hubNode.X - bay.CenterX) > 2.0f)
                     {
                         var prevN = graph.Nodes[g.NodePath[g.NodePath.Count - 2]];
                         if (Math.Abs(prevN.Z - hubNode.Z) < 2.0f && Math.Sign(prevN.X - hubNode.X) == Math.Sign(bay.CenterX - hubNode.X))
                         {
-                            // Drop hubNode overshoot at the end of _waypoints
+                            // 移除会导致越过终点的枢纽路点。
                             if (_waypoints.Count > 0) _waypoints.RemoveAt(_waypoints.Count - 1);
                             float enterOffset = Math.Sign(prevN.X - bay.CenterX) * 11.0f;
                             _waypoints.Add((bay.CenterX + enterOffset, hubNode.Z, false, true, false));
@@ -222,10 +215,10 @@ namespace Game.PortTrip.Core
                     }
                     else
                     {
-                        // Approaching from right/left straight into bay: pull parallel along bay X slightly on the curb side!
+                        // 从侧面直入车位时，预留牵引车前伸空间。
                         float enterDir = Math.Sign(px - bay.CenterX);
                         if (Math.Abs(enterDir) < 0.1f) enterDir = 1f;
-                        // Replace hubNode with wide entry alignment slightly BEFORE the bay on the road edge
+                        // 在枢纽之前布置宽转弯的对齐点。
                         if (_waypoints.Count > 0) _waypoints.RemoveAt(_waypoints.Count - 1);
                         _waypoints.Add((bay.CenterX + enterDir * 12.0f, hubNode.Z, false, true, false));
                         _waypoints.Add((bay.CenterX + enterDir * 6.0f, bay.CenterZ, false, true, false));
@@ -235,8 +228,7 @@ namespace Game.PortTrip.Core
             }
             else if (_waypoints.Count > 0)
             {
-                // On-road terminal destinations (SeaportA, LandPortB): mark final node as bayCenter
-                // so AutoDrive decelerates smoothly into the gate arch instead of overshooting at 90 km/h!
+                // 海港和陆路口岸在道路上直接停车。
                 var last = _waypoints[_waypoints.Count - 1];
                 _waypoints[_waypoints.Count - 1] = (last.x, last.z, false, false, true);
             }
@@ -265,7 +257,7 @@ namespace Game.PortTrip.Core
             float fwdX = (float)Math.Sin(rad);
             float fwdZ = (float)Math.Cos(rad);
 
-            // Replan automatically if road blockage changed dynamically (Q18)
+            // 道路阻塞情况变化时自动重新规划。
             string curBlockedSig = BuildBlockedSignature(graph);
             if (curBlockedSig != _lastBlockedSig || _waypoints.Count == 0)
             {
@@ -285,7 +277,7 @@ namespace Game.PortTrip.Core
                 return cmd;
             }
 
-            // Check if trailer is already inside the destination bay (Q9)
+            // 检查挂车是否已经进入目标车位。
             var bay = PortTripR7RoadGraph.GetHubBay(TargetHub);
             bool trailerInBay = PortTripTruckPhysics.IsTrailerInBay(trailerCenterX, trailerCenterZ, trailerYawDeg, bay, p);
             if (trailerInBay)
@@ -301,7 +293,7 @@ namespace Game.PortTrip.Core
                 return cmd;
             }
 
-            // Advance waypoints passed by tractor (plus overshoot-backtracking guard for bay entry points)
+            // 越过路点后推进索引，避免回头绕圈。
             while (_wpIndex < _waypoints.Count - 1)
             {
                 var wp = _waypoints[_wpIndex];
@@ -325,8 +317,7 @@ namespace Game.PortTrip.Core
             var target = _waypoints[_wpIndex];
             float tx = target.x, tz = target.z;
 
-            // If starting off-road inside a loading bay and the road lies behind the cab,
-            // reverse smoothly for up to 2.2s until clear of the dock apron, then shift forward onto the highway!
+            // 从装卸区驶上道路时调整车头方向。
             if (target.isBayExit)
             {
                 float ex = tx - px, ez = tz - pz;
@@ -345,7 +336,7 @@ namespace Game.PortTrip.Core
                     float psiRad = (float)(Math.Atan2(Math.Sin(tractorYawDeg * Math.PI / 180.0 - trailerYawDeg * Math.PI / 180.0),
                                                       Math.Cos(tractorYawDeg * Math.PI / 180.0 - trailerYawDeg * Math.PI / 180.0)));
                     float psiDeg = psiRad * (float)(180.0 / Math.PI);
-                    // Steer toward articulation sign (+steer when psi>0 in reverse) to actively straighten trailer out of bay!
+                    // 沿铰接角的方向修正转向，减小折角。
                     float revSteer = Clamp(psiDeg / 14f, -0.95f, 0.95f);
                     float reverseThrottle = Math.Abs(psiDeg) >= 35f ? -0.10f : -0.30f;
                     cmd.Throttle = currentForwardSpeed < -1.90f ? 0f : reverseThrottle;
@@ -358,7 +349,7 @@ namespace Game.PortTrip.Core
                 }
             }
 
-            // Keep slight right-hand lane discipline on straight road segments before turning into bay
+            // 直道略靠右行驶。
             if (!target.isBayCenter && !target.isBayEntry && _wpIndex > 0)
             {
                 var prev = _waypoints[_wpIndex - 1];
@@ -367,7 +358,7 @@ namespace Game.PortTrip.Core
                 if (sLen > 14f)
                 {
                     float ndx = sdx / sLen, ndz = sdz / sLen;
-                    // Right perpendicular vector in XZ (+90 deg clockwise from forward): (ndz, -ndx)
+                    // 在水平面上顺时针旋转九十度得到右侧单位向量。
                     float rpx = ndz, rpz = -ndx;
                     float distToTarget = (float)Math.Sqrt((target.x - px) * (target.x - px) + (target.z - pz) * (target.z - pz));
                     if (distToTarget > 16f)
@@ -378,25 +369,23 @@ namespace Game.PortTrip.Core
                 }
             }
 
-            // Aim slightly deeper past the bay center so the 20ft TRAILER pulls completely into the bay!
+            // 瞄准车位中心前方，让冷藏挂车也能完全入位。
             if (target.isBayCenter)
             {
                 float dBay = (float)Math.Sqrt((bay.CenterX - px) * (bay.CenterX - px) + (bay.CenterZ - pz) * (bay.CenterZ - pz));
-                float rigPullOffset = -p.HitchLocalZ + p.TrailerKingpinToCenter; // ~4.05m tractor ahead of trailer center
+                float rigPullOffset = -p.HitchLocalZ + p.TrailerKingpinToCenter; // 牵引车参考点领先挂车中心约四米
                 if (dBay > 1.5f)
                 {
-                    // Project forward along current bay approach direction
+                    // 沿当前进场方向向前投影。
                     float bx = bay.CenterX - px, bz = bay.CenterZ - pz;
                     float bLen = (float)Math.Sqrt(bx * bx + bz * bz);
                     if (bLen > 0.1f)
                     {
-                        // Determine dominant entry axis so truck parks squarely aligned with bay
-                // Aim along the bay's long axis WITHOUT drifting past the bay into the dock building!
+                        // 根据主要进场轴线摆正车身。
                 if (bay.SizeX >= bay.SizeZ)
                 {
                     float sign = bx >= 0f ? 1f : -1f;
-                    // For short south-offset bays like Packing (-24.5,-20.8) with Pack_Hall at z=-25.4,
-                    // turn tightly onto the bay's Z line early so tractor clears the building wall cleanly!
+                    // 包装中心等南侧短车位需要缩短进场距离。
                     float aimX = Clamp(bay.CenterX + sign * rigPullOffset * 0.72f, bay.CenterX - bay.SizeX * 0.45f, bay.CenterX + bay.SizeX * 0.45f);
                     tx = aimX;
                     tz = bay.CenterZ;
@@ -415,14 +404,14 @@ namespace Game.PortTrip.Core
             float toX = tx - px, toZ = tz - pz;
             float distToAim = (float)Math.Sqrt(toX * toX + toZ * toZ);
 
-            // Compute heading error angle (+ right, - left)
+            // 航向误差向右为正，向左为负。
             float cross = fwdZ * toX - fwdX * toZ;
             float dot = fwdX * toX + fwdZ * toZ;
             float angDeg = (float)(Math.Atan2(cross, dot) * 180.0 / Math.PI);
 
             float steer = Math.Abs(angDeg) < 0.5f ? 0f : Clamp(angDeg / 22f, -1f, 1f);
 
-            // 1. Traffic signal obey rule (Q12): identical PortTripSignalController as ambient traffic!
+            // 自动驾驶与手动驾驶共用信号灯判定。
             bool waitSignal = false;
             if (signals != null && !target.isBayCenter)
             {
@@ -436,7 +425,7 @@ namespace Game.PortTrip.Core
                 Status = AutoDriveStatus.WaitingSignal;
                 if (dt > 0f) SignalWaitAccumSeconds += dt;
                 cmd.Throttle = 0f;
-                cmd.Brake = true; // Hold brake (lights illuminated) while stopped at red/yellow!
+                cmd.Brake = true; // 等灯时保持制动并点亮刹车灯。
                 cmd.Steer = steer * 0.35f;
                 cmd.TargetSpeedMps = 0f;
                 cmd.WaitingAtRed = true;
@@ -445,10 +434,10 @@ namespace Game.PortTrip.Core
                 return cmd;
             }
 
-            // 2. Curvature slowdown considering tractor + 20ft trailer swept path (Q5)
+            // 按牵引车和挂车组合的转弯曲率限速。
             float desiredSpeed = p.MaxForwardSpeed;
 
-            // Current heading error slowdown + closed-form turning-circle anti-orbit cap
+            // 根据航向误差和转弯半径计算限速。
             float absAng = Math.Abs(angDeg);
             desiredSpeed = Math.Min(desiredSpeed, PortTripTruckPhysics.ComputeSafeCornerSpeed(angDeg, p));
             if (absAng > 18f && distToAim > 0.5f && distToAim < 40f)
@@ -470,7 +459,7 @@ namespace Game.PortTrip.Core
                 }
             }
 
-            // Lookahead turn slowdown before reaching upcoming corner node
+            // 预判前方弯道并提前减速。
             if (_wpIndex < _waypoints.Count - 1)
             {
                 var curWp = _waypoints[_wpIndex];
@@ -482,7 +471,7 @@ namespace Game.PortTrip.Core
                 {
                     float turnAng = PortTripRoadGraph.SignedAngleDeg(inX, inZ, outX, outZ);
                     float turnSpeed = PortTripTruckPhysics.ComputeSafeCornerSpeed(turnAng, p);
-                    // Account for safe braking distance from current speed down to turnSpeed
+                    // 根据当前速度预留安全制动距离。
                     float decel = p.BrakeDecel * 0.68f;
                     float brakeDist = (Math.Max(0f, currentForwardSpeed * currentForwardSpeed - turnSpeed * turnSpeed)) / (2f * decel);
                     if (distToTurn <= brakeDist + 13.0f)
@@ -492,9 +481,7 @@ namespace Game.PortTrip.Core
                 }
             }
 
-            // Slow smoothly for final bay entry:
-            // - off-road curb bays use gentle 4.5/7.5/11.0 cap so 20ft trailer aligns squarely (psi ~5 deg!)
-            // - on-road port arches (SeaportA, LandPortB) brake from highway speed via sqrt(dist*decel) so zero overshoot!
+            // 靠近终点时按车位类型平稳减速。
             if (target.isBayCenter)
             {
                 Status = AutoDriveStatus.ApproachBay;
@@ -513,8 +500,7 @@ namespace Game.PortTrip.Core
             else if (target.isBayEntry)
             {
                 Status = AutoDriveStatus.ApproachBay;
-                // Entry waypoints can span a full road segment. Keep the tighter approach
-                // cap for the last 18 m, leaving headroom for traffic and leg handoffs.
+                // 进场路点可能跨越整段道路，接近车位后再降至低速。
                 desiredSpeed = Math.Min(desiredSpeed, distToAim > 18f ? 9.2f : 8.0f);
             }
             else
@@ -522,7 +508,7 @@ namespace Game.PortTrip.Core
                 Status = AutoDriveStatus.Driving;
             }
 
-            // Longitudinal throttle/coast/brake tracking with hysteresis to prevent bang-bang brake chatter
+            // 通过不同的加减速阈值避免油门和制动频繁切换。
             float spdErr = desiredSpeed - currentForwardSpeed;
             bool inTightZone = target.isBayEntry || target.isBayCenter || absAng > 45f;
             float brakeEngageBand = inTightZone ? -1.1f : -1.8f;
@@ -559,11 +545,11 @@ namespace Game.PortTrip.Core
             }
             else if (spdErr > -0.15f)
             {
-                throttle = 0.08f; // hold speed softly
+                throttle = 0.08f; // 轻柔维持车速
             }
             else
             {
-                throttle = 0f; // smooth coasting band before braking
+                throttle = 0f; // 制动前留出滑行区间
             }
 
             cmd.Throttle = throttle;

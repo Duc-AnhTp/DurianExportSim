@@ -33,7 +33,7 @@ namespace Game.PortTrip.Runtime
             for (int x = 0; x < s; x++)
             {
                 float n = (((x * 2654435761u) ^ (y * 1597334677u)) & 31) / 31f * 0.05f - 0.025f;
-                // Subtle tire wear tracks along lane centers
+                // 沿车道中心绘制轻微轮胎磨痕。
                 float tire = (Mathf.Abs(y - 38) < 10 || Mathf.Abs(y - 90) < 10) ? -0.025f : 0f;
                 float r = 0.24f + n + tire;
                 float g = 0.26f + n + tire;
@@ -169,7 +169,7 @@ namespace Game.PortTrip.Runtime
                 float ny = (y - c.y) / (s * 0.48f);
                 float d = Mathf.Sqrt(nx * nx + ny * ny);
                 float a = Mathf.Clamp01(1f - d);
-                a = a * a; // smooth radial falloff
+                a = a * a; // 沿半径平滑衰减
                 tex.SetPixel(x, y, new Color(0f, 0f, 0f, a));
             }
             tex.Apply();

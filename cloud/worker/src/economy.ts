@@ -74,10 +74,10 @@ export interface R7DecisionInput {
   usedMrlLab: boolean;
   usedDeepFreeze: boolean;
   usedFxHedge: boolean;
-  usedAutoDrive?: boolean; // Optional for backward compatibility with older clients (defaults false)
+  usedAutoDrive?: boolean; // 旧版客户端可以省略此字段。
   loanPrincipalUsd: number;
-  customsChoice: 0 | 1; // 0 = wait free, 1 = pay overtime/express
-  routeChoice: 0 | 1;   // 0 = none/immune/wait/skip, 1 = pay nitrogen/fast-track
+  customsChoice: 0 | 1; // 零为免费等待，一为付费加急
+  routeChoice: 0 | 1;   // 零为免费、免疫、等待或跳过，一为充氮或快速通行
   elapsedSeconds: number;
 }
 
@@ -121,9 +121,7 @@ const MACRO_MAP: R7MacroEvent[] = [
   "HolidayRush",
 ];
 
-/**
- * Recreates the exact R7MarketSnapshot matching PortTripR7Economy.CreateMarket(preset, seed).
- */
+/* 复现游戏使用的市场快照。 */
 export function createMarket(preset: R7Preset, seed: number): R7MarketSnapshot {
   const rng = new DotNetRandom(seed);
   if (preset === "FtaZeroTariff") {
@@ -258,10 +256,7 @@ export function validateContractLegality(input: R7DecisionInput, market: R7Marke
   return null;
 }
 
-/**
- * Replays exact cash flow & overdraft rules and computes the authoritative
- * monthly USD ERP P&L matching PortTripR7Economy.BuildErpBreakdown + PortTripR7App.
- */
+/* 重放现金流与透支规则并计算月度损益。 */
 export function calculateAuthoritativeErp(input: R7DecisionInput, market: R7MarketSnapshot, legacyV7 = false): R7ServerErpResult {
   let cash = R7_CONST.OWN_EQUITY_USD + input.loanPrincipalUsd;
   let overdraftPrincipal = 0;
@@ -280,26 +275,26 @@ export function calculateAuthoritativeErp(input: R7DecisionInput, market: R7Mark
     }
   };
 
-  // Bank hub optional protections
+  // 银行的可选保障措施
   if (input.usedDeepFreeze) spend(R7_CONST.DEEP_FREEZE_COST);
   if (input.usedFxHedge) spend(R7_CONST.FX_HEDGE_COST);
 
-  // Agro procurement
+  // 产区采购
   const procCost = getProcurementCost(input.grade, market);
   spend(procCost);
 
-  // Packing & QC
+  // 包装与质检
   if (input.usedMrlLab) spend(R7_CONST.MRL_LAB_COST);
   spend(R7_CONST.PACKING_COST);
 
-  // Customs & C/O
+  // 海关与原产地证书
   if (input.usedCoFta) spend(R7_CONST.CO_FILING_COST);
   if (market.macroEvent === "MrlResidueTight" && !input.usedMrlLab) {
     incidentFees += R7_CONST.MRL_RETEST_FINE_COST;
     spend(R7_CONST.MRL_RETEST_FINE_COST);
   }
 
-  // Customs event choice
+  // 海关事件决策
   if (market.customsEvent === "RedChannelInspect" && input.customsChoice === 1) {
     incidentFees += R7_CONST.RED_CHANNEL_OVERTIME_COST;
     spend(R7_CONST.RED_CHANNEL_OVERTIME_COST);
@@ -308,7 +303,7 @@ export function calculateAuthoritativeErp(input: R7DecisionInput, market: R7Mark
     spend(R7_CONST.COLD_CERT_EXPRESS_COST);
   }
 
-  // En-route event choice
+  // 运输途中事件决策
   if (market.routeEvent === "ReeferTempSpike" && !input.usedDeepFreeze) {
     if (input.routeChoice === 1) {
       incidentFees += R7_CONST.NITROGEN_EMERGENCY_COST;

@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""
-Generate a clean sample SQLite database strictly matching cloud/schema.sql.
-Contains 0 PII, strictly labeled synthetic reference records for local grading/inspection.
-"""
+"""按正式表结构生成独立的本地示例数据库。"""
 import os
 import sqlite3
 from datetime import datetime, timezone
@@ -23,7 +20,7 @@ def main():
     conn.executescript(schema_sql)
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    # Clean schema-only + 1 verified reference showcase row (FTA Zero-Tariff Preset)
+    # 仅包含表结构和一条参考记录。
     conn.execute(
         """
         INSERT INTO sessions (

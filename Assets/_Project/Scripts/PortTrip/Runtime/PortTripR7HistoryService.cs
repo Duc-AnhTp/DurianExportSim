@@ -7,10 +7,7 @@ using UnityEngine;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Isolated r7 anonymous history storage (never touches r1..r6 PortTripHistory.json!).
-    /// Uses file storage on Win64/Desktop and PlayerPrefs with try/catch on WebGL.
-    /// </summary>
+    /// <summary>单独保存第七版匿名运输历史。</summary>
     public static class PortTripR7HistoryService
     {
         public const string WebPrefsKey = "PortTripR7_History_v1";

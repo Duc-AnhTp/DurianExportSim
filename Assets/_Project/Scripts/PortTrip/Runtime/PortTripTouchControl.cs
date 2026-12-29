@@ -5,9 +5,7 @@ using UnityEngine.UI;
 
 namespace Game.PortTrip.Runtime
 {
-    /// <summary>
-    /// Nút điều khiển cảm ứng đa điểm Windows: nhấn giữ, nhả, trượt ngón ra ngoài, mất focus không kẹt.
-    /// </summary>
+    /// <summary>跟踪按住、释放和移出按钮的触点，避免多点操作残留。</summary>
     public sealed class PortTripTouchControl : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         public TouchAction Action;

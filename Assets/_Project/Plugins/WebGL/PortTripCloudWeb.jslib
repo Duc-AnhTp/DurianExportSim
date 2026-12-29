@@ -47,8 +47,7 @@ mergeInto(LibraryManager.library, {
   },
   PortTripCloud_ToggleFullscreen: function () {
     try {
-      // If hosted inside same-origin ERP portal iframe, delegate fullscreen toggle to outer wrapper
-      // so the inner canvas and outer portal never fight over two competing fullscreen elements!
+      // 嵌入同源门户时，由父页面处理全屏切换。
       if (typeof window !== "undefined" && window.parent && window.parent !== window && typeof window.__portTripEmbedded === "boolean" && window.__portTripEmbedded) {
         window.parent.postMessage({ type: "porttrip:toggle-fullscreen" }, window.location.origin);
         return 0;
