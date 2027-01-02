@@ -1,0 +1,7 @@
+21da052a06f1fd9f88cc50a862053ada2c107da25a6b473d387fcec9b4059ebe  33071822  MuaVang-PortTrip-Cloud-Win64.zip
+dddc9ec94560d242fc084a3f1619bfe8fec453175c18d1938617214ba7226efa  13663707  MuaVang-PortTrip-Cloud-WebGL.zip
+3ac37ed7e92378f4ce0471cb789153867566be4396c8a4ae502ffc741c9b087e  90991  model/porttrip_reefer_crane_hub.obj
+009ef35a95881dfb79d0a548bf015e837962de45990e64e02d5e99bf6efdd200  914  model/porttrip_reefer_crane_hub.mtl
+087dd214d7909b8dfcf8f7e1f1a68eee0c5216baa0bc3cccb3b4d548f46fd0b6  4243  database/schema.sql
+0f759c7ef01b144083fdf754e8abe1e4ed54fa1a6fc4f90b7634c299f9754c3a  65536  database/porttrip-cloud-sample.sqlite
+ac69556450726e733890ab01a306a6948117f06386d43509213ef468000aead3  3617  README-CLOUD-DEPLOY-ZH-EN.md

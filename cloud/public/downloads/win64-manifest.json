@@ -1,0 +1,17 @@
+{
+  "fileName": "MuaVang-PortTrip-Cloud-Win64.zip",
+  "totalBytes": 33071822,
+  "sha256": "21da052a06f1fd9f88cc50a862053ada2c107da25a6b473d387fcec9b4059ebe",
+  "chunkLimitBytes": 16777216,
+  "parts": [
+    {
+      "path": "/downloads/parts/win64.zip.part00",
+      "bytes": 16777216
+    },
+    {
+      "path": "/downloads/parts/win64.zip.part01",
+      "bytes": 16294606
+    }
+  ],
+  "builtAtIso": "2026-12-28T16:57:43.798331+00:00"
+}

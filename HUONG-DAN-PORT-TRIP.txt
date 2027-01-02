@@ -1,0 +1,46 @@
+================================================================
+MÙA VÀNG XUYÊN BIÊN GIỚI – CHUYẾN HÀNG QUA CẢNG (MuaVang.exe - r5)
+黄金季跨境 · 港口货运（离线 Windows x64 版 - r5）
+================================================================
+
+1. KHỞI CHẠY, CỬA SỔ & THOÁT AN TOÀN / 启动、窗口与安全退出
+- Giải nén toàn bộ thư mục ZIP ra ổ đĩa (không chạy trực tiếp trong file nén).
+- Nhấp đúp `MuaVang.exe` (ngoại tuyến 100%, không cần mạng, không cài thêm phần mềm).
+- Mặc định mở dạng **cửa sổ có viền 16:9** gọn trong màn hình (kể cả 1366×768 DPI 125%), có thanh tiêu đề, nút thu nhỏ và nút `X`. Nhấn `F11` hoặc nút `Toàn màn` / `全屏` ở góc trên phải để chuyển đổi toàn màn hình ↔ cửa sổ.
+- Mất tiêu điểm cửa sổ (chuyển sang ứng dụng khác) khi đang lái xe sẽ **tự động tạm dừng an toàn**, đóng băng đồng hồ và xóa toàn bộ phím/cảm ứng đang giữ.
+- Ngôn ngữ mặc định: Tiếng Trung giản thể (`中文`). Bấm `VI` góc trên phải để đổi sang Tiếng Việt (mọi thông báo đang hiện cũng tự đổi ngôn ngữ ngay lập tức).
+- Logo và thông tin sinh viên chỉ hiển thị ở màn Chọn hợp đồng và Tổng kết, không lưu vào lịch sử ẩn danh.
+- Cách thoát game: bấm `Thoát game` / `退出游戏` (khi đang lái nhấn `Esc` trước) → hộp thoại xác nhận (mặc định `Hủy` / `取消`) → bấm `Xác nhận` / `确认` (hoặc đóng bằng nút `X` cửa sổ).
+- 解压整个压缩包后双击 `MuaVang.exe`（完全离线）。默认以 **16:9 带边框窗口**启动，可按 `F11` 或右上角 `全屏/窗口` 切换全屏。
+- 驾车途中窗口失去焦点时自动安全暂停（冻结计时并清空按键/触控）。
+- 默认简体中文，右上角 `VI` 可随时切换越南语。退出请点 `退出游戏` → `确认`，或直接点窗口 `X` 关闭。
+
+2. TÓM TẮT CHO GIẢNG VIÊN（三站路线、加急模式与操作说明）
+- 三站顺序：① 仓库装货 → ② 检疫盖章 → ③ 港口交付（不可跳站）。到达港口后将播放约 2.2 秒的龙门吊卸货全景（分数已锁定并保存一次），可按 `Space` / `Enter` / 点击跳过。
+- 常规模式（默认，90秒）与可选 **加急运输（45秒，按 `G` 切换）**：加急模式下到达检疫站弹出双通道选择（计时冻结）：
+  · `[1]` 普通通道：免费 `0`，模拟排队 `+12秒`。
+  · `[2]` 优先通道：立即放行（`+0秒`），费用 `2` 百万越南盾（第0天扣除一次）。
+- 完整键盘操作（无需鼠标）：`WASD` 或 `↑/↓/←/→` 驾驶 · `Space` 刹车/跳过卸货画面 · `R` 脱困 · `G` 切换加急（选合同界面） · `1/2` 选检疫通道 · `Tab` / `Shift+Tab` 切换按钮焦点（带高亮蓝框） · `Enter` 确认 · `Esc` 暂停/取消 · `F11` 全屏切换。
+- 屏幕底部大按钮支持 Windows 多点触控（可在顶栏 `触控` 显隐）。
+
+3. BA CHẾ ĐỘ THU TIỀN CỦA HỢP ĐỒNG A / 三种回款模式
+- **Tự chơi · chưa rõ ngày thu (`自玩 · 回款未知`) — MẶC ĐỊNH**:
+  · Trước khi ký chỉ hiện hai mức lãi giả định `105` (Ngày 30) / `95` (Ngày 60) và tỷ lệ tham khảo `7/10`, không hé lộ trước kết quả.
+  · Khi ký Hợp đồng A, hệ thống rút một lần duy nhất (~70% Ngày 30 / ~30% Ngày 60). Bấm `Chơi lại ngay` giữ nguyên ngày thanh toán đã rút (và đặt lại làn kiểm dịch nếu là Chuyến gấp).
+- **Demo 30 ngày (`演示 · 30天`)**: cố định khách A trả đúng hạn Ngày 30.
+- **Demo 60 ngày (`演示 · 60天`)**: cố định khách A trả trễ hạn Ngày 60 (đảo thứ tự A và B).
+- **Hợp đồng B** luôn trả ngay Ngày 0 (`+100` nếu đúng giờ).
+
+4. VÍ DỤ SỐ LIỆU (đơn vị: triệu VND / 百万越南盾)
+- Vốn lô hàng: `900`. Thường `90 giây` / Gấp `45 giây` (quá hạn phạt `5` đúng 1 lần ở Ngày 0).
+- Chuyến thường đúng giờ: `A(30)=105`, `A(60)=95`, `B=100` (trễ giờ mỗi phương án −5: `100 / 90 / 95`).
+- Chuyến gấp chọn Làn ưu tiên (−2 ở Ngày 0): tiền mặt giao N0 là `A −902 / B +98` (nếu trễ xe thêm −5 → `A −907 / B +93`).
+- Va chạm vật lý 3D: nảy nhẹ và mất `+2 giây` (chống tính lặp khi tì cùng 1 rào); **KHÔNG phạt tiền thêm do va chạm**.
+
+5. ĐIỀU KHIỂN TIẾNG VIỆT
+- `WASD` / mũi tên lái xe · `Space` phanh (hoặc bỏ qua cảnh bốc dỡ cảng) · `R` thoát kẹt · `G` bật/tắt Chuyến gấp (tại màn Chọn hợp đồng) · `1`/`2` chọn làn kiểm dịch · `Tab` / `Shift+Tab` di chuyển khung tiêu điểm xanh · `Enter` xác nhận · `Esc` tạm dừng/đóng hộp thoại · `F11` toàn màn hình/cửa sổ.
+- Cảm ứng đa điểm Windows: nút lớn `TRÁI`/`PHẢI`, `LÙI`, `GA`; bật/tắt qua `Cảm ứng` / `触控`.
+
+6. LỊCH SỬ ẨN DANH & GIẤY PHÉP / 匿名记录与许可
+- Lưu cục bộ tại `%USERPROFILE%\AppData\LocalLow\DefaultCompany\MuaVang\PortTripHistory.json` (mã phiên ẩn danh, tương thích ngược lịch sử `r4`, không tên/email/IP).
+- Giấy phép kèm theo: `OFL.txt`, `NOTO-CJK-LICENSE.txt`, `KENNEY-CC0-LICENSE.txt`. Không đóng gói font bản quyền Microsoft Windows.
