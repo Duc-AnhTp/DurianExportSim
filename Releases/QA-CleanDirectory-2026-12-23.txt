@@ -1,0 +1,13 @@
+﻿Windows x64 Mono clean-directory QA — 2026-12-23
+
+Build evidence: preserved Unity log Releases/Unity-Win64-build.log records Unity 2022.3.62f2 (7670c08855a9), project path DurianExportSim-5ee54cf-QA-worktree, invocation BuildWin64MonoCli, and final Build Finished, Result: Success. Source commit matches approved 5ee54cf31249b6e854581bb54dc50383c50f87c0. ProjectVersion.txt at that commit also specifies Unity 2022.3.62f2.
+
+Package: Releases/MuaVang-Win64-Mono-v2.3.0.zip
+SHA-256: e3e81f8b1faefac5b7934d9e61a83d84f2520f857b4e33989120096e60677eef
+SHA256SUMS entry matches the computed hash.
+Archive extraction: PASS to C:\Users\ducan\AppData\Local\Temp\MuaVang-Win64-CleanQA-20261223\FreshExtract (fresh directory, current standard-user profile); 147 files, 81,253,013 uncompressed bytes. MuaVang.exe, UnityPlayer.dll, MuaVang_Data (globalgamemanagers, boot.config, Managed), MonoBleedingEdge runtime, instructions and font license files are present.
+Defender: PASS, custom scan of ZIP completed 2026-12-23 20:32:47 local (scan {86D914F4-6439-4D00-A651-FBB1CFB1B907}); custom scan of extracted folder completed 20:32:57 (scan {88D0C4CA-EE54-46D4-9F0F-2C357BB844AB}). No threat-detection events for these targets were found. Defender real-time protection enabled; signatures last updated 2026-12-23 07:54 local.
+Launch: PARTIAL PASS. Started only extracted MuaVang.exe at C:\Users\ducan\AppData\Local\Temp\MuaVang-Win64-CleanQA-20261223\FreshExtract\MuaVang\MuaVang.exe as standard user (medium integrity, S-1-16-8192). Process PID 19868 remained responsive with a nonzero window handle after 20 seconds.
+Gameplay/replay: NOT VERIFIED. Could not establish visible game interaction in this session; no gameplay or replay flow was claimed.
+Clean-machine scope: one fresh extraction directory on the current Windows 11 machine. A separate clean machine/profile remains untested.
+Release gate: HOLD remains in force per QA/ReleaseChecklist.md at commit 5ee54cf; human playtest, two-machine QA, and other listed release gates remain outstanding.

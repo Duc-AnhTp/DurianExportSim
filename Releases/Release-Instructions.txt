@@ -1,0 +1,12 @@
+﻿Mùa Vàng Xuyên Biên Giới v2.3.0 — Windows x64 Mono
+
+1. Verify the download before extracting:
+   Open PowerShell in this folder and run:
+     Get-FileHash .\MuaVang-Win64-Mono-v2.3.0.zip -Algorithm SHA256
+   Compare the result with the ZIP entry in SHA256SUMS.
+2. Scan the ZIP with Microsoft Defender. Keep Defender and SmartScreen enabled; do not add exclusions or bypass warnings. If Windows shows a warning, stop and report the exact message and ZIP hash to your instructor or IT support.
+3. Extract all files to a writable folder. Keep the MuaVang folder structure intact.
+4. Launch MuaVang\MuaVang.exe from the extracted folder. Do not run the executable from inside the ZIP.
+5. For offline play, choose VI, EN, or ZH, then enter your assigned student ID and seed. Use the in-game instructions to play and submit the replay code and result screenshot as requested by your instructor.
+
+This package is Windows x64 Mono. It does not run as a Windows executable on macOS.

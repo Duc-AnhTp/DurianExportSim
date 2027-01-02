@@ -1,0 +1,7 @@
+﻿Build source: 5ee54cf31249b6e854581bb54dc50383c50f87c0
+Unity Editor: 2022.3.62f2 (7670c08855a9)
+Target: Windows x86-64, Mono
+Artifact: MuaVang-Win64-Mono-v2.3.0.zip
+Build log: Unity-Win64-build.log
+Validation: package created from Builds/Win64/MuaVang; runtime file list is the ZIP contents.
+Release checklist: QA/ReleaseChecklist.md labels release HOLD; two-clean-machine QA and human playtest gates remain pending.
