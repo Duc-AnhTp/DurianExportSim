@@ -1,0 +1,75 @@
+﻿QA_SUMMARY: passed=54, failed=0, avgFps=131.5
+PASS: AppFound
+PASS: Unit.A30.Cash0
+PASS: Unit.A30.Profit105
+PASS: Unit.A60.Profit95
+PASS: Unit.B.Cash0
+PASS: Unit.B.Profit100
+PASS: Unit.A60.Day30StillNeg900
+PASS: Unit.A60.Day30Accrued10
+PASS: Unit.A60.Day60Total20
+PASS: Unit.ExactDeadlineNotLate
+PASS: Unit.ExactDeadline105
+PASS: Unit.OverDeadlineLate
+PASS: Unit.Late.A30_100
+PASS: Unit.Late.A60_90
+PASS: Unit.Late.B_95
+PASS: Unit.SkipPortBlocked
+PASS: Unit.WH
+PASS: Unit.WHDup
+PASS: Unit.Q
+PASS: Unit.Port
+PASS: Unit.PortDup
+PASS: Unit.CorruptJsonSafe
+PASS: Unit.HistoryRoundtrip
+PASS: Unit.HistoryScore
+PASS: Start.DefaultLangZH
+PASS: Start.OverlayVisible
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\01_start_zh_1280x720.png bytes=436562 res=1280x720
+PASS: Start.SwitchedVI
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\02_start_vi_1280x720.png bytes=455921 res=1280x720
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\03_start_zh_d60_1280x720.png bytes=434989 res=1280x720
+PASS: Drive.Started
+PASS: Drive.StartsEmpty
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\04_driving_start_zh_1280x720.png bytes=975883 res=1280x720
+METRIC: RealInputDriveDistance=9.27m
+PASS: RealInput.TruckMovesForward
+PASS: RealInput.TruckReverses
+METRIC: CollisionCount before=0 afterHit=1 afterHold=2
+PASS: Physics.WallCollisionDetected
+PASS: Physics.CollisionCooldownAntiRepeat
+PASS: Physics.NoExtraMoneyPenalty
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\05_collision_toast_zh_1280x720.png bytes=860150 res=1280x720
+PASS: Restart.ClearsCollisions
+PASS: Restart.ClearsTimer
+PASS: Checkpoint.BlocksSkipToPort
+PASS: Checkpoint.WrongStationCounted
+PASS: Checkpoint.CargoStillEmpty
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\06_wrong_station_zh_1280x720.png bytes=822855 res=1280x720
+PASS: Checkpoint.WarehouseReached
+PASS: Cargo.SwappedToDurianCrates
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\07_warehouse_loaded_zh_1280x720.png bytes=741450 res=1280x720
+PASS: Checkpoint.QuarantineReached
+PASS: Cargo.SwappedToSealed
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\08_quarantine_sealed_zh_1280x720.png bytes=794407 res=1280x720
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\09_driving_port_vi_1280x720.png bytes=878877 res=1280x720
+PASS: Pause.TimeScaleZero
+PASS: Pause.TimerFrozen
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\10_pause_vi_1280x720.png bytes=502813 res=1280x720
+PASS: Confirm.CancelIsDefault
+PASS: Pause.Resumed
+PASS: Touch.SimultaneousMultiTouch
+PASS: Touch.SlideOffReleasesOnlyThatFinger
+PASS: Touch.FocusLossClearsAll
+PASS: Summary.OpenedOnPortDelivery
+PASS: History.SessionCodeGenerated
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\11_summary_a30_zh_1280x720.png bytes=292931 res=1280x720
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\12_summary_a30_vi_1280x720.png bytes=304366 res=1280x720
+PASS: History.SavedToDisk
+PASS: History.OverlayOpened
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\13_history_vi_1280x720.png bytes=188603 res=1280x720
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\14_start_zh_1920x1080.png bytes=668335 res=1920x1080
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\15_driving_1920x1080.png bytes=1840833 res=1920x1080
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\Run3\16_summary_a60_late_zh_1920x1080.png bytes=559631 res=1920x1080
+METRIC: AvgDrivingFPS=131.5
+METRIC: HistoryPath=C:/Users/ducan/AppData/LocalLow/DefaultCompany/MuaVang\PortTripHistory.json

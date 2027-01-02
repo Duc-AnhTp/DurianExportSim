@@ -1,0 +1,30 @@
+﻿MODE=pause PID=30232 DATA_PATH=C:/Users/ducan/AppData/LocalLow/DefaultCompany/MuaVangExitQA
+PASS: AppFound
+PASS: UI.ButtonClickable.BtnStartHistory
+PASS: Reopen.HistoryOpened
+PASS: Reopen.HistoryLoadedFromPrevRun(MV-20261228-842L)
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\ExitVerify_r2\03_reopened_history_vi.png res=1280x720 bytes=257816
+PASS: UI.ButtonClickable.BtnHistBack
+PASS: UI.ButtonClickable.BtnSignA
+PASS: Drive.StartedViaBtnSignA
+SIM_KEYBOARD_METRIC: forwardDist=7.20m turnYawDelta=96.6deg endPos=(-39.41, 0.00, -32.04)
+PASS: SimKeyboard.ForwardMovesTruck
+PASS: SimKeyboard.TurnRightRotatesTruck
+PASS: UI.ButtonClickable.BtnHudPause
+PASS: Pause.OpenedViaBtnHudPause
+PASS: Pause.TimeScaleIsZero
+PASS: UI.ButtonClickable.BtnPauseExit
+PASS: Pause.ExitOpenedConfirm
+PASS: Pause.ConfirmCancelIsDefault
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\ExitVerify_r2\04_pause_exit_confirm_zh.png res=1280x720 bytes=337175
+PASS: UI.ButtonClickable.BtnConfirmCancel
+PASS: Pause.CancelClosedConfirm
+PASS: Pause.CancelKeptPauseOpen
+PASS: Pause.CancelKeptTimeScaleZero
+PASS: Pause.TimerStillFrozenAfterCancel
+PASS: Pause.TruckStillFrozenAfterCancel
+SUMMARY_BEFORE_QUIT_CLICK: passed=21, failed=0
+PASS: UI.ButtonClickable.BtnPauseExit
+PASS: Pause.SecondExitOpenedConfirm
+ACTION: Invoking BtnConfirmYes.onClick.Invoke() from Pause -> Exit (NO direct Application.Quit in test)
+PASS: UI.ButtonClickable.BtnConfirmYes

@@ -1,0 +1,18 @@
+﻿MODE=start PID=15560 DATA_PATH=C:/Users/ducan/AppData/LocalLow/DefaultCompany/MuaVangExitQA
+PASS: AppFound
+SEEDED_ISOLATED_HISTORY=MV-20261228-842L
+PASS: Start.Visible
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\ExitVerify_r2\01_start_before_exit_vi.png res=1280x720 bytes=453338
+PASS: UI.ButtonClickable.BtnStartExit
+PASS: Start.ExitOpenedConfirm
+PASS: Start.ConfirmCancelIsDefault
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\ExitVerify_r2\02_start_exit_confirm_vi.png res=1280x720 bytes=323991
+PASS: UI.ButtonClickable.BtnConfirmCancel
+PASS: Start.CancelClosedConfirm
+PASS: Start.CancelKeptStartOpen
+PASS: Start.TimeScaleNormal
+SUMMARY_BEFORE_QUIT_CLICK: passed=9, failed=0
+PASS: UI.ButtonClickable.BtnStartExit
+PASS: Start.SecondExitOpenedConfirm
+ACTION: Invoking BtnConfirmYes.onClick.Invoke() from Start -> Exit (NO direct Application.Quit in test)
+PASS: UI.ButtonClickable.BtnConfirmYes

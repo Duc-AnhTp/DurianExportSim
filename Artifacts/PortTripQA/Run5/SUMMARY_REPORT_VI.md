@@ -1,0 +1,28 @@
+# Báo cáo hoàn thành — Mùa Vàng Xuyên Biên Giới: Chuyến hàng qua cảng (2026-12-28)
+
+- **Commit local:** `fcd7e4b` (nhánh `Duc-AnhTp/UX-Illustrated-Yard`, không push/publish; giữ nguyên `0a36ef6`, `ProjectSettings/ShaderGraphSettings.asset`, bản 12 tháng `Gameplay.unity`, `Tools/Tests` và toàn bộ ZIP cũ).
+- **ZIP phát hành sạch (< 50 MB):** `D:/User/HUCE/HK1_2627/Orca/Workspaces/DurianExportSim/UX-Illustrated-Yard/Releases/MuaVang-PortTrip-Win64-Mono-20261228.zip`
+  - Dung lượng: `32,951,767` bytes (`31.43 MB`)
+  - SHA-256: `3e616472ab741fc158504c562caa3ae5c323cbeb7181a55cecaa95eee1111dbc`
+  - Xác minh nội dung sạch: `CLEAN_DLL_HAS_QA_DRIVER=False`, `0` thư mục `*_DoNotShip`, `154` file (`90,695,455` bytes sau giải nén tại `C:/Users/ducan/AppData/Local/Temp/MuaVang-PortTrip-CleanVerify-20261228`).
+  - Có kèm `MuaVang.exe`, `HUONG-DAN-PORT-TRIP.txt`, `OFL.txt`, `NOTO-CJK-LICENSE.txt`, `KENNEY-CC0-LICENSE.txt`.
+  - Smoke launch từ thư mục giải nén sạch: `SMOKE_ALIVE=True`, `RESPONDING=True`, `TITLE=MuaVang`, `SMOKE_CLOSED_CLEAN=True`.
+- **Thư mục ảnh PNG thật cuối cùng (đúng revision `fcd7e4b`):**
+  - Run5 (final): `D:/User/HUCE/HK1_2627/Orca/Workspaces/DurianExportSim/UX-Illustrated-Yard/Artifacts/PortTripQA/Run5` (`17` ảnh PNG, kích thước thật đúng `1280x720` và `1920x1080`, `avgFps=139.8`).
+  - Các bản trước để đối chiếu: `Artifacts/PortTripQA/Run1`, `Run2`, `Run3`, `Run4`.
+- **Kết quả kiểm thử tự động trong QA Player thật (`MuaVangQA.exe`, Run5):**
+  - **`QA_SUMMARY: passed=56, failed=0, avgFps=139.8`**
+  - Toán kinh tế & biên: `A30=-900 / 105`, `A60=-900 / 95` (ngày 30 giữ `-900`, phí lũy kế `10`; ngày 60 phí `20`), `B=+100 / 100`, đúng sát hạn `90.0s` không phạt, quá hạn `90.001s` phạt `5` đúng một lần (`100 / 90 / 95`, ngày 0 sau phạt `A -905 / B +95`).
+  - Input phím mô phỏng qua Input System (`InputSystem.QueueStateEvent`): `RealInput.TruckMovesForward` (`9.27m`), `RealInput.TruckReverses`, va chạm tường (`Key.W` giữ vào tường chống lặp cooldown, `0` phạt tiền thêm).
+  - Chặn bỏ qua trạm: tới Cảng trước Kho bị chặn và cảnh báo, không đổi hàng.
+  - Đủ tuyến liên tục không teleport (`TouchState` qua `FixedUpdate` tránh xung đột polling OS khi chạy dài): **`ContinuousNoTeleportDrive elapsed=28.3s collisions=0 wpReached=10/11 ok=True`** (chạy demo chậm kết hợp thuyết trình ước tính `45–70s`, gọn trong hạn `90s`).
+  - Tạm dừng đóng băng đồng hồ (`Time.timeScale == 0`), hộp thoại xác nhận mặc định `Hủy` (`BtnConfirmCancel`), restart reset đủ trạng thái, cảm ứng đa điểm nhả khi `PointerExit`/mất focus, lưu lịch sử ẩn danh `PortTripHistory.json` và xem lại được.
+- **Lệnh chính đã chạy:**
+  - `dotnet run -c Release --project Tools/PortTripTests` (biên dịch `0` lỗi/`0` cảnh báo, chạy exe bị WDAC chặn nên chuyển chạy toàn bộ unit test trong Unity Mono QA Player).
+  - `Unity.exe -batchmode -nographics -quit -projectPath ... -buildTarget Win64 -executeMethod Game.EditorTools.PortTrip.PortTripBuildScripts.BuildWin64QaCli`
+  - `MuaVangQA.exe -qa-out Artifacts/PortTripQA/Run5 -screen-fullscreen 0 -screen-width 1280 -screen-height 720`
+  - `Unity.exe -batchmode -nographics -quit -projectPath ... -buildTarget Win64 -executeMethod Game.EditorTools.PortTrip.PortTripBuildScripts.BuildWin64CleanCli`
+- **Tài liệu đối chiếu đặc tả & giả định:** `docs/port-trip-delivery-20261228.md` và `HUONG-DAN-PORT-TRIP.txt`.
+- **Chặn / Phần chưa kiểm thiết bị thật:**
+  - WDAC (`WDAC_UMCI=2;WDAC_CI=2`) chặn chạy trực tiếp `.exe` `.NET` tự build (`PortTripTests.exe`) và DLL Burst JIT phụ; không tắt WDAC, toàn bộ game và QA test chạy ổn định trên signed Unity Mono runtime.
+  - Đã kiểm phím mô phỏng trên Input System (`QueueStateEvent`) và logic cảm ứng (`TouchState`); **chưa thử trực tiếp trên bàn phím vật lý và màn hình cảm ứng Windows đa điểm vật lý**. Chưa thử trên máy Windows sạch thứ hai.

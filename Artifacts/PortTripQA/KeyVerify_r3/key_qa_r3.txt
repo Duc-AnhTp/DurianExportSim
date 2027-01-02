@@ -1,0 +1,35 @@
+﻿PID=36840 BG_BEHAVIOR=IgnoreFocus UPDATE_MODE=ProcessEventsInDynamicUpdate
+PASS: AppFound
+PASS: Start.Open
+START_FOCUS=BtnSignA
+PASS: Start.DefaultFocusIsBtnSignA
+START_ENTER_WAS_PRESSED_DELTA=1 IS_DRIVING=True SIGN_CLICKS=1
+PASS: Start.EnterWasPressedObserved
+PASS: Start.EnterStartedTripOnFocusedBtnSignA
+PASS: Start.EnterDidNotDoubleSign
+ESC_HOLD_TEST: wasPressedDelta=1 isPauseOpen=True timeScale=0
+PASS: Drive.EscWasPressedOnce
+PASS: Drive.EscOpenedPauseWhileHeld
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\KeyVerify_r3\01_esc_pause_held_zh_1280x720.png res=1280x720 bytes=558054
+PASS: Pause.RemainsPausedAfterEscRelease
+PASS: Pause.TimerFrozen
+ESC_RESUME_TEST: wasPressedDelta=1 isPauseOpen=False timeScale=1
+PASS: Pause.SecondEscWasPressedOnce
+PASS: Pause.SecondEscResumed
+PASS: Drive.EscReopenedPause
+PASS: UI.VisibleInteractable.BtnPauseExit
+CONFIRM_FOCUS=BtnConfirmCancel
+PASS: PauseExit.ConfirmOpened
+PASS: PauseExit.CancelIsDefault
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\KeyVerify_r3\02_pause_exit_confirm_zh_1280x720.png res=1280x720 bytes=374754
+PASS: Confirm.EscCanceledBackToPause
+PASS: UI.VisibleInteractable.BtnPauseExit
+PASS: PauseExit.CancelDefaultSecondTime
+CONFIRM_ENTER_TEST: wasPressedDelta=1 confirmOpen=False pauseOpen=True timeScale=0
+PASS: Confirm.EnterWasPressedObserved
+PASS: Confirm.EnterSubmittedCancelBackToPause
+PASS: UI.VisibleInteractable.BtnPauseExit
+PASS: PauseExit.ReopenedForQuit
+SUMMARY_BEFORE_QUIT: passed=23, failed=0
+ACTION: Clicking visible & interactable BtnConfirmYes (NO direct Application.Quit)
+PASS: UI.VisibleInteractable.BtnConfirmYes

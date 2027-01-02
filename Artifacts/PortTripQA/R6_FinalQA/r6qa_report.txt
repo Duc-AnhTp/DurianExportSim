@@ -1,0 +1,53 @@
+﻿R6QA_SUMMARY: passed=27, failed=0
+PASS: AppFound
+PASS: Matrix.All3x3x2CombinationsVerified
+PASS: Graph.PortToBorder320m
+PASS: GPS.UTurnWhenWrongWay
+PASS: Start.NameOnceZH
+PASS: Start.NewTitleZH
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\01_r6_start_zh_1280x720.png
+PASS: Start.NameOnceVI
+PASS: Start.NewTitleVI
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\02_r6_start_vi_1280x720.png
+PASS: NoBuyer.BuyStrictlyLocked
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\02b_r6_nobuyer_locked_vi_1280x720.png
+PASS: NoBuyer.SwitchRedirectsGpsToOrch2
+PASS: NoBuyer.SwitchResumesDriving
+PASS: Replay.SameMarketPreservesDemandsAndHiddenADay
+METRIC: SpawnXYZ=(0.0,0.0,-70.0) fwd=(-1.00,0.00) gpsDist=195.0m
+PASS: Bounds.SpawnNotClampedAtHQ
+PASS: GPS.NoUTurnAtSpawnWest
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\03_r6_spawn_facing_orch1_vi_1280x720.png
+PASS: Map.OpensAndFreezes
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\04_r6_overview_map_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\05_r6_orchard1_plain_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\06_r6_orchard2_highland_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\07_r6_central_bridge_anchored_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\08_r6_seaport_a_panorama_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\09_r6_land_border_b_peaks_1280x720.png
+STEP: DriveB_ToOrch1 dt=13.6s wp=2/2 pos=(-147.0,-24.5) speed=0.0 ts=0.0 buy=True pack=False del=False
+PASS: DriveB.StoppedAndOpenedBuyModal
+PASS: StopZone.DismissDoesNotSpamReopen
+PASS: StopZone.ReopenButtonOrEWorks
+STEP: DriveB_ToPack dt=18.0s wp=2/2 pos=(-4.2,17.5) speed=0.0 ts=0.0 buy=False pack=True del=False
+PASS: DriveB.StoppedAndOpenedPackModal
+PASS: DriveB.TimerStillZeroBeforeSign
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\10_r6_pack_neg_b_express_vi_1280x720.png
+STEP: DriveB_ToBorder dt=16.8s wp=2/2 pos=(161.0,97.7) speed=0.0 ts=1.0 buy=False pack=False del=True
+METRIC: FullDriveB_Border elapsed=16.80s limit=22s collisions=1 profit=104
+PASS: DriveB.DeliveredToBorderB
+PASS: DriveB.StdExpressProfit104
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\11_r6_summary_b_express_vi_1280x720.png
+STEP: DriveA_ToOrch2 dt=12.9s wp=2/2 pos=(142.0,-29.5) speed=0.0 ts=0.0 buy=True pack=False del=False
+PASS: DriveA.StoppedAndOpenedBuyModal
+STEP: DriveA_ToPack dt=13.0s wp=2/2 pos=(4.3,17.6) speed=0.0 ts=0.0 buy=False pack=True del=False
+PASS: DriveA.StoppedAndOpenedPackModal
+STEP: DriveA_ToPort dt=16.2s wp=2/2 pos=(-150.9,97.7) speed=0.0 ts=1.0 buy=False pack=False del=True
+METRIC: FullDriveA_Port elapsed=16.20s limit=45s collisions=0 profit=100
+PASS: DriveA.DeliveredToSeaportA
+PASS: DriveA.PremCashNowProfit100
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\12_r6_summary_a_cashnow_zh_1280x720.png
+PASS: History.NoPiiSaved
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\12b_r6_start_vi_1366x768.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_FinalQA\13_r6_start_vi_1920x1080.png
+METRIC: AvgFPS=136.7

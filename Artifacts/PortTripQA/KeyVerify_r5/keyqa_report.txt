@@ -1,0 +1,56 @@
+﻿KEYQA_SUMMARY: passed=48, failed=0, ok=True
+PASS: AppFound
+PASS: Key.StartDefaultStandard
+PASS: Key.G_SwitchesToRush
+PASS: Key.Tab_AdvancesFocus
+PASS: Key.ShiftTab_ReturnsFocus
+METRIC: FullscreenToggle fs0=False fs1=True fs2=False
+PASS: Key.F11_TogglesFullscreenAndBack
+PASS: Start.ConfirmCancelDefault
+PASS: Start.CancelRestoresFocusToExit
+PASS: Key.FocusOnBtnSignA
+PASS: Key.Enter_StartedRushTrip
+PASS: Key.Esc_OpensPauseFromQChoice
+PASS: Pause.ConfirmCancelDefault
+PASS: Pause.CancelRestoresFocusToExit
+PASS: Key.Esc_ResumesToQChoice
+PASS: Key.Digit2_ChoseLane_Priority
+PASS: keyqa_rush_pri.QuarantineChoiceShown
+PASS: keyqa_rush_pri.DeliveryReached
+PASS: RushPri.SummaryOpened
+PASS: RushPri.RealSessionCode
+PASS: RushPri.ExpressFee2
+PASS: RushPri.LanePriority
+METRIC: RushTrip1_Priority code=MV-20261228-6JY9 elapsed=28.39s fee=2 score=103 late=False
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\KeyVerify_r5\01_keyqa_rush_priority_summary_zh.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\KeyVerify_r5\01b_keyqa_rush_priority_summary_vi.png
+PASS: RushReg.RestartResetFee0
+PASS: RushReg.RestartResetLane
+PASS: Key.Digit1_ChoseLane_Regular
+PASS: keyqa_rush_reg.QuarantineChoiceShown
+PASS: keyqa_rush_reg.DeliveryReached
+PASS: RushReg.SummaryOpened
+PASS: RushReg.DistinctRealSessionCode
+PASS: RushReg.ExpressFee0
+PASS: RushReg.LaneRegular
+METRIC: RushTrip2_Regular code=MV-20261228-CMKQ elapsed=40.39s fee=0 score=105 late=False
+PASS: RushCompare.RegularTookPlus12s
+PASS: RushCompare.SameRouteDifferentLaneDifferentScore
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\KeyVerify_r5\02_keyqa_rush_regular_summary_zh.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\KeyVerify_r5\02b_keyqa_rush_regular_summary_vi.png
+PASS: History.ContainsBothRushTrips
+PASS: History.Rec0IsRush
+PASS: History.Rec0IsReg
+PASS: History.Rec0Fee0
+PASS: History.Rec1IsRush
+PASS: History.Rec1IsPri
+PASS: History.Rec1Fee2
+PASS: Exit.BtnSumExitFound
+PASS: Key.Tab_ReachesExitButton
+PASS: Key.Enter_OpensConfirmQuit
+PASS: Key.ConfirmCancelDefault
+PASS: Key.Esc_CancelsConfirmQuit
+PASS: Key.CancelConfirm_RestoresFocusToExit
+PASS: Exit.ConfirmReopened
+PASS: Exit.CancelStillDefaultOnReopen
+PASS: Key.Tab_ReachesConfirmYes

@@ -1,0 +1,31 @@
+﻿R6QA_SUMMARY: passed=16, failed=0
+PASS: AppFound
+METRIC: RouteA_Total=610m (HQ->O1=195, O1->Pack=180, Pack->Port=235)
+METRIC: RouteB_Total=610m (HQ->O2=185, O2->Pack=180, Pack->Border=245)
+METRIC: PortToBorderDist=320m DurianTrees=42 Mountains=8 Workers=5
+PASS: Graph.TwoDestinationsFarApart_300mPlus
+PASS: Graph.RouteAOver550m
+PASS: Graph.RouteBOver550m
+PASS: GPS.WrongDirectionTriggersUTurn
+PASS: Trade.SkipToPackingBlocked
+PASS: Trade.Orchard1OpensBuyModal
+PASS: Trade.BuyLotAdvancesToPacking
+PASS: Trade.SkipToPortBlocked
+PASS: Trade.PackingOpensNegModal
+PASS: Trade.FirstNegotiationAllowed
+PASS: Trade.SecondNegotiationBlocked
+PASS: Trade.SignA
+PASS: Trade.WrongDestBorderBlocked
+PASS: Trade.CorrectDestPortAllowed
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\01_r6_start_hq_zh_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\02_r6_start_hq_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\03_r6_driving_hq_gps_vi_1280x720.png
+PASS: Map.OpensAndFreezesTimer
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\04_r6_overview_map_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\05_r6_orchard1_plain_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\06_r6_orchard2_highland_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\07_r6_packing_hub_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\08_r6_central_bridge_river_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\09_r6_seaport_a_panorama_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview1\10_r6_land_border_b_panorama_1280x720.png
+METRIC: AvgFPS=63.4

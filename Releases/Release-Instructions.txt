@@ -1,0 +1,21 @@
+Mua Vang Xuyen Bien Gioi — Release Package (Win64 Mono)
+Version: v2.3.0 (UX Illustrated Yard)
+Commit: f5f1c5c009caf24cc71a372ffc576aa3c7d62952
+RulesetHash: 42FC9702BF39
+
+Package File: MuaVang-Win64-Mono-v2.3.0-ux-f5f1c5c.zip
+Size: 32,271,376 bytes (30.78 MB)
+SHA-256: ce110b796ac8b718afbaad0e8ccd3f59f0f9adeee9bab492da525c6ac2f8efbf
+
+How to verify and run:
+1. Verify checksum (PowerShell):
+   Get-FileHash .\MuaVang-Win64-Mono-v2.3.0-ux-f5f1c5c.zip -Algorithm SHA256
+   Expected: CE110B796AC8B718AFBAAD0E8CCD3F59F0F9ADEEE9BAB492DA525C6AC2F8EFBF
+2. Extract the entire ZIP into a writable folder (keep MuaVang\ structure intact).
+3. Run MuaVang\MuaVang.exe (do not move the exe out of the MuaVang folder).
+4. See MuaVang\HUONG-DAN.txt for gameplay and Replay Code submission instructions.
+
+CI Verification:
+- Feature branch CI (Duc-AnhTp/UX-Illustrated-Yard): https://github.com/Duc-AnhTp/DurianExportSim/actions/runs/51362942889 (PASS, 116/116 tests, 200 & 2000 seed BALANCE_TARGETS_PASS)
+- Main branch CI (main): https://github.com/Duc-AnhTp/DurianExportSim/actions/runs/51363364828 (PASS)
+- Artifact (main): mua-vang-v230-dotnet8-evidence-f5f1c5c009caf24cc71a372ffc576aa3c7d62952 (ID: 17675292100)

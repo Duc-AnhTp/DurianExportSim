@@ -1,0 +1,83 @@
+﻿R7QA_SUMMARY: passed=50 failed=0
+PASS: AppFound
+PASS: Econ.CoGrantsZeroTariff
+PASS: Econ.Mfn12PctExact
+PASS: Econ.SlaPenaltyOnce
+PASS: Econ.CoExactSum
+PASS: Econ.MfnExactSum
+PASS: Econ.Loan10dExact
+PASS: Econ.Loan30dExact
+PASS: Econ.Loan60dDoubleExact
+PASS: Font.ZeroMissingGlyphs
+PASS: Loc.ZeroViInLiveUi
+PASS: Start.NameOnceZH
+SHOT: 01_r7_start_zh_1280x720.png
+PASS: Start.NameOnceEN
+SHOT: 02_r7_start_en_1280x720.png
+SHOT: 03_r7_start_en_1920x1080.png
+SHOT: 04_r7_start_zh_1920x1080.png
+PASS: Neg.OpensAndFreezes
+PASS: Neg.Round1CounterOfferIssued
+SHOT: 05_r7_neg_counter_zh_1280x720.png
+SHOT: 06_r7_neg_counter_en_1280x720.png
+PASS: Neg.BuyerALockedSwitchesToB
+PASS: Neg.BothLockedTriggersBroker
+SHOT: 07_r7_neg_broker_en_1280x720.png
+PASS: Drive1.SignedRoutesToBank
+PASS: Graph.PortToBorder375m
+PASS: Freeze.MapOpens
+PASS: Freeze.SlaFrozenOnMap
+PASS: Freeze.3DAnimFrozenOnMap
+PASS: Freeze.AmbientTruckFrozen
+SHOT: 08_r7_map_7hubs_zh_1280x720.png
+SHOT: 09_r7_map_7hubs_en_1280x720.png
+METRIC: Drive1_ToBank arrived_all=True time=6.5s
+PASS: Drive1_ToBank.ArrivedContinuous
+PASS: Drive1.BankAutoOpenedOnStop
+SHOT: 10_r7_bank_en_1280x720.png
+PASS: Drive1.BankConfigured
+METRIC: Drive1_ToAgroA arrived_all=True time=10.1s
+PASS: Drive1_ToAgroA.ArrivedContinuous
+PASS: Drive1.AgroAAutoOpened
+SHOT: 11_r7_agro_ready_en_1280x720.png
+PASS: Drive1.AgroABought
+METRIC: Drive1_ToPack arrived_all=True time=13.3s
+PASS: Drive1_ToPack.ArrivedContinuous
+PASS: Drive1.PackAutoOpened
+SHOT: 12_r7_pack_en_1280x720.png
+PASS: Drive1.PackDone
+METRIC: Drive1_ToCustoms arrived_all=True time=4.8s
+PASS: Drive1_ToCustoms.ArrivedContinuous
+PASS: Drive1.CustomsAutoOpened
+SHOT: 13_r7_customs_co_en_1280x720.png
+PASS: Drive1.RedChannelEventTriggered
+SHOT: 14_r7_event_red_en_1280x720.png
+METRIC: Drive1_ToPortA arrived_all=True time=15.8s
+PASS: Drive1_ToPortA.ArrivedContinuous
+SHOT: 15_r7_seaport_a_panorama_1280x720.png
+PASS: Drive1.SummaryOpened
+PASS: Drive1.ZeroTariffVerified
+PASS: Drive1.ErpMathExact
+SHOT: 16_r7_erp_co0_en_1280x720.png
+SHOT: 17_r7_erp_co0_zh_1280x720.png
+METRIC: Drive2_ToBank arrived_all=True time=6.5s
+PASS: Drive2_ToBank.ArrivedContinuous
+METRIC: Drive2_ToAgroA arrived_all=True time=10.1s
+PASS: Drive2_ToAgroA.ArrivedContinuous
+SHOT: 18_r7_agro_shortfall_zh_1280x720.png
+PASS: Drive2.EmergencyOverdraftTriggered
+METRIC: Drive2_ToPack arrived_all=True time=13.3s
+PASS: Drive2_ToPack.ArrivedContinuous
+METRIC: Drive2_ToCustoms arrived_all=True time=4.7s
+PASS: Drive2_ToCustoms.ArrivedContinuous
+SHOT: 18b_r7_reefer_spike_zh_1280x720.png
+METRIC: Drive2_ToBorderB arrived_all=True time=16.1s
+PASS: Drive2_ToBorderB.ArrivedContinuous
+SHOT: 19_r7_landport_b_panorama_1280x720.png
+PASS: Drive2.SummaryOpened
+PASS: Drive2.MfnOverdraftClaimAllApplied
+PASS: Drive2.ErpMathExact
+SHOT: 20_r7_erp_mfn_od_zh_1280x720.png
+SHOT: 21_r7_erp_mfn_od_en_1280x720.png
+PASS: History.FileSaved
+PASS: History.ZeroPiiSaved

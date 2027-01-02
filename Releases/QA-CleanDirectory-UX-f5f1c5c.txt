@@ -1,0 +1,43 @@
+QA Clean-Directory Report — Mua Vang v2.3.0 (UX Illustrated Yard)
+Commit: f5f1c5c009caf24cc71a372ffc576aa3c7d62952
+RulesetHash: 42FC9702BF39
+Date (Local): 2026-12-23 22:05 +07:00
+
+1. Package & Integrity
+- ZIP: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Releases\MuaVang-Win64-Mono-v2.3.0-ux-f5f1c5c.zip
+- ZIP Size: 32,271,376 bytes (30.78 MB)
+- ZIP SHA-256: ce110b796ac8b718afbaad0e8ccd3f59f0f9adeee9bab492da525c6ac2f8efbf
+- Structure verified: MuaVang\MuaVang.exe (147 entries)
+- Clean extract path: %TEMP%\MuaVang-Win64-UX-QA-f5f1c5c\FreshExtract
+- Extracted size: 88,124,849 bytes (84.04 MB) — matches Builds\Win64\MuaVang byte-for-byte
+- Required files present: MuaVang.exe, UnityPlayer.dll, MuaVang_Data, MonoBleedingEdge, UnityCrashHandler64.exe, HUONG-DAN.txt, OFL.txt, NOTO-CJK-LICENSE.txt
+
+2. Microsoft Defender Scan (RealTimeProtectionEnabled=True, NO exclusions added)
+- Signature Version: 1.467.136.0 (updated 12/23/2026 12:30:23)
+- ZIP scan: PASS (exit 0, found no threats, 22:04:11 - 22:04:18 +07:00)
+- FreshExtract scan: PASS (exit 0, found no threats, 22:04:18 - 22:04:19 +07:00)
+- Get-MpThreatDetection (recent window): NO_THREATS_DETECTED
+
+3. Standalone Launch Smoke Check (Clean Directory, same Windows 11 machine)
+- Executable: %TEMP%\MuaVang-Win64-UX-QA-f5f1c5c\FreshExtract\MuaVang\MuaVang.exe
+- PID: 13240 | Responding after 20s: True | MainWindowTitle: MuaVang | Rect: 1920x1080
+- Screenshot: C:\Users\ducan\AppData\Roaming\orca\agy-sessions\dfe1485173768489ad3b03c95262f047\brain\ab5f3e9a-903f-46df-b296-f71af9148ca8\scratch\qa_shots\11_standalone_win64_launch.png (222,070 bytes, PrintWindow)
+- Clean exit (CloseMainWindow): True
+
+4. CI & Verification Evidence
+- Feature CI (Duc-AnhTp/UX-Illustrated-Yard): https://github.com/Duc-AnhTp/DurianExportSim/actions/runs/51362942889 (PASS, 34s)
+  - Tools/Tests: ALL 116 TESTS PASSED! (incl. Resolve_BreakdownMatchesTotalsAndState)
+  - Sim 200 seeds (0..199): Adaptive 71.50% (med +6.066), AdaptiveOld 55.00% (med +4.468), Random 0.00%, RandomSafe 0.00% — BALANCE_TARGETS_PASS
+  - Sim 2000 seeds (20000..21999): Adaptive 71.45% (med +6.115), AdaptiveOld 59.15% (med +4.745), Random 0.00%, RandomSafe 0.00% — BALANCE_TARGETS_PASS
+  - Artifact: mua-vang-v230-dotnet8-evidence-f5f1c5c009caf24cc71a372ffc576aa3c7d62952 (ID: 17675556375)
+- Main CI (origin/main): https://github.com/Duc-AnhTp/DurianExportSim/actions/runs/51363364828 (PASS)
+  - Artifact: mua-vang-v230-dotnet8-evidence-f5f1c5c009caf24cc71a372ffc576aa3c7d62952 (ID: 17675292100)
+- Unity PlayMode tests (local): 23/23 passed (failed=0)
+
+5. Environment Scope & Open Release Gates (per QA/ReleaseChecklist.md)
+- Smoke check ran from a fresh extracted folder on the SAME Windows 11 development machine (not a separate clean PC).
+- Still open:
+  - Test on 2 separate clean Windows machines (offline, SmartScreen prompt check, Vietnamese-accented path).
+  - WebGL HTTPS QA on real Mac (Safari/Chrome, application/wasm, manual copy flow).
+  - Human playtest (>= 8 new players, 5x3 eye-check matrix).
+  - Final EGM review / owner release sign-off.

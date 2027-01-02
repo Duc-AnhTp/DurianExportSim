@@ -1,0 +1,31 @@
+﻿R6QA_SUMMARY: passed=9, failed=4
+PASS: AppFound
+PASS: Matrix.All3x3x2CombinationsVerified
+PASS: Graph.PortToBorder320m
+PASS: GPS.UTurnWhenWrongWay
+PASS: Start.NameOnceZH
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\01_r6_start_zh_1280x720.png
+PASS: Start.NameOnceVI
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\02_r6_start_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\02b_r6_start_reject_reason_vi_1280x720.png
+PASS: Map.OpensAndFreezes
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\03_r6_overview_map_legend_vi_1280x720.png
+PASS: Market.ImmutableAcrossLangMapPause
+PASS: Timer.ZeroBeforeSigning
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\04_r6_orchard1_plain_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\05_r6_orchard2_highland_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\06_r6_central_bridge_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\07_r6_seaport_a_panorama_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\08_r6_land_border_b_karst_1280x720.png
+FAIL: FullDrive1.BuyModalOpened
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\09_r6_buy_modal_vi_1280x720.png
+FAIL: FullDrive1.PackModalOpened
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\10_r6_pack_negotiate_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\10b_r6_pack_negotiate_zh_1280x720.png
+METRIC: FullDrive1_PostSignBorderB elapsed=0.00s limit=45s collisions=1 profit=0
+FAIL: FullDrive1.DeliveredToBorderB
+FAIL_DETAIL: FullDrive1.BExpressStdOnTimeProfit104 expected=104 actual=0
+FAIL: FullDrive1.BExpressStdOnTimeProfit104
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\11_r6_summary_b_express_vi_1280x720.png
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\R6_Preview2\12_r6_start_vi_1920x1080.png
+METRIC: AvgFPS=134.7

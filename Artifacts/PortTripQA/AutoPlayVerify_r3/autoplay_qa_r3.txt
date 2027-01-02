@@ -1,0 +1,30 @@
+﻿PID=18656 HIST=D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\AutoPlayVerify_r3\autoplay_history.json
+PASS: AppFound
+PASS: DefaultLangZH
+PASS: DefaultModeUncertainPlay
+PASS: Btn.BtnSignA
+PASS: SignedContractA
+PASS: TripModeIsUncertain
+PASS: HudNoDayLeak
+PASS: AutoPlayA.CompletedAll3StationsNoTeleport
+NATURAL_AUTO_A_RESULT: id=MV-20261228-MXY5 scenario=OnTimeDay30 elapsed=28.3s score=105 collisions=0
+PASS: NaturalSessionIdSaved
+PASS: HistoryFileContainsNaturalId
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\AutoPlayVerify_r3\01_natural_auto_a_summary_zh_1280x720.png res=1280x720 bytes=295796
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\AutoPlayVerify_r3\02_natural_auto_a_summary_vi_1280x720.png res=1280x720 bytes=306950
+PASS: Btn.BtnSumAgain
+PASS: RestartedViaBtnSumAgain
+PASS: RestartPreservedNaturalScenario
+PASS: RestartPreservedUncertainMode
+FAIL: InputSystem.EscOpenedPauseOnce
+PASS: InputSystem.EscClosedPauseOnce
+FAIL: InputSystem.EscOpenedPauseAgain
+FAIL: Btn.BtnPauseExit
+PASS: PauseExit.CancelDefault
+SHOT: D:\User\HUCE\HK1_2627\Orca\Workspaces\DurianExportSim\UX-Illustrated-Yard\Artifacts\PortTripQA\AutoPlayVerify_r3\03_autoplay_pause_exit_confirm_vi.png res=1280x720 bytes=587936
+PASS: Btn.BtnConfirmCancel
+FAIL: PauseExit.CancelKeptPaused
+SUMMARY_BEFORE_QUIT: passed=17, failed=4
+FAIL: Btn.BtnPauseExit
+ACTION: Clicking BtnConfirmYes.onClick.Invoke() (NO direct Application.Quit)
+PASS: Btn.BtnConfirmYes
