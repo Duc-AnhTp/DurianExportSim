@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PortTrip Cloud ERP | 国际冷链外贸模拟 r7</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232563EB'/%3E%3Cpath d='M6 25h20M9 25V12l7-4 7 4v13' stroke='white' stroke-width='2.2' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css?v=5">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 20h20"/><path d="M5 20V8l7-4 7 4v12"/><path d="M9 12h6"/><path d="M9 16h6"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <h1 data-i18n="brandTitle">PortTrip Cloud ERP</h1>
+          <span data-i18n="brandSub">国际冷链外贸模拟 · 云端协同平台 (r7)</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#game-section" data-i18n="navGame">3D模拟</a>
+        <a href="#ledger-section" data-i18n="navLedger">损益台账</a>
+        <a href="#board-section" data-i18n="navBoard">排行榜</a>
+        <a href="#stats-section" data-i18n="navStats">市场统计</a>
+        <a href="#download-section" data-i18n="navDownload">下载中心</a>
+      </nav>
+
+      <div class="nav-controls">
+        <div id="api-status-pill" class="status-pill is-loading" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="api-status-text">正在连接云端数据库…</span>
+        </div>
+        <div class="lang-toggle" role="group" aria-label="Language toggle">
+          <button id="btn-lang-zh" class="lang-btn active" type="button">中文</button>
+          <button id="btn-lang-en" class="lang-btn" type="button">EN</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <!-- Hero: 3D WebGL Game Panel -->
+    <section id="game-section" class="card hero-card">
+      <div class="hero-top">
+        <div>
+          <h2 class="section-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            <span data-i18n="heroTitle">3D 国际冷链港口模拟（WebGL 浏览器即玩）</span>
+          </h2>
+          <p class="section-sub" data-i18n="heroSub">中文默认 / EN 实时切换 · 美元 USD 结算 · 决策轨迹直连服务端防作弊重算</p>
+        </div>
+
+        <form id="nick-form" class="nickname-bar" autocomplete="off">
+          <label for="nick-input" data-i18n="nickLabel">玩家昵称</label>
+          <input id="nick-input" class="input" type="text" maxlength="24" data-i18n-placeholder="nickPlaceholder" placeholder="输入 1-24 位中文/英文昵称" />
+          <button class="btn btn-primary" type="submit" data-i18n="nickSave">保存昵称</button>
+          <span id="nick-msg" class="nick-msg" aria-live="polite"></span>
+        </form>
+      </div>
+
+      <div id="game-frame-wrap" class="game-frame-wrap">
+        <button id="btn-portal-fs-exit" class="portal-fs-exit" type="button" hidden data-i18n="exitFullscreenBtn">退出全屏</button>
+        <div id="game-placeholder" class="game-placeholder">
+          <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>
+          </svg>
+          <h2 data-i18n="heroTitle">3D 国际冷链港口模拟（WebGL 浏览器即玩）</h2>
+          <p data-i18n="loadGameSub">点击后将在上方加载 Unity WebGL（含原产地模型、触控与键盘操控，自动同步云端损益表）。</p>
+          <button id="btn-launch-game" class="btn btn-accent" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span data-i18n="loadGameBtn">启动 3D 模拟游戏</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="game-toolbar">
+        <span class="controls-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
+          <span data-i18n="controlsHint">WASD / 方向键驾驶 · Space 刹车 · E 开站 · M 地图 · R 脱困 · 触控自动启用</span>
+        </span>
+        <div class="filters">
+          <button id="btn-reload-game" class="btn btn-outline" type="button" hidden data-i18n="reloadGameBtn">重新加载游戏</button>
+          <button id="btn-fullscreen-game" class="btn btn-outline" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            <span data-i18n="fullscreenBtn">全屏游玩</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live KPI Summary -->
+    <section class="kpi-grid" aria-label="Key Metrics">
+      <div class="kpi-card">
+        <div class="kpi-label" data-i18n="kpiRuns">有效云端结算</div>
+        <div id="kpi-runs" class="kpi-value">--</div>
+        <div class="kpi-sub" data-i18n="kpiRunsSub">已通过服务端公式校验</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" data-i18n="kpiAvgProfit">平均月度净利润</div>
+        <div id="kpi-avg-profit" class="kpi-value">--</div>
+        <div class="kpi-sub" data-i18n="kpiAvgProfitSub">自有启动资本 $180,000</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" data-i18n="kpiCoRate">C/O 零关税采用率</div>
+        <div id="kpi-co-rate" class="kpi-value">--</div>
+        <div class="kpi-sub" data-i18n="kpiCoRateSub">对比 12% MFN 关税</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" data-i18n="kpiAvgMargin">平均净利率</div>
+        <div id="kpi-avg-margin" class="kpi-value">--</div>
+        <div class="kpi-sub" data-i18n="kpiAvgMarginSub">含利息 / 税费 / SLA 违约</div>
+      </div>
+    </section>
+
+    <!-- Ledger + Leaderboard -->
+    <div class="two-col">
+      <section id="ledger-section" class="card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+              <span data-i18n="ledgerTitle">实时云端 ERP 损益台账</span>
+            </h2>
+            <p class="section-sub" data-i18n="ledgerSub">每一笔数据均由 Cloudflare Worker 依据 r7 公式重算后原子写入 D1 SQLite</p>
+          </div>
+          <div class="filters">
+            <input id="filter-search" class="input" type="search" style="min-height:38px;width:160px;" data-i18n-placeholder="searchPlaceholder" placeholder="搜索昵称或会话编号…" />
+            <select id="filter-rank" class="select" aria-label="Filter by rank">
+              <option value="" data-i18n="allRanks">全部评级</option>
+              <option value="S">S</option><option value="A">A</option><option value="B">B</option>
+              <option value="C">C</option><option value="D">D</option><option value="F">F</option>
+            </select>
+            <select id="filter-plat" class="select" aria-label="Filter by client">
+              <option value="" data-i18n="allPlatforms">全部端</option>
+              <option value="win64">Win64</option>
+              <option value="webgl">WebGL</option>
+              <option value="api">API</option>
+            </select>
+            <button id="btn-refresh-all" class="btn btn-outline" type="button" style="min-height:38px;padding:6px 12px;" data-i18n="refreshBtn">刷新</button>
+          </div>
+        </div>
+        <div id="ledger-container" class="table-wrap">
+          <div class="empty-state" data-i18n="statusLoading">正在连接云端数据库…</div>
+        </div>
+      </section>
+
+      <section id="board-section" class="card">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+              <span data-i18n="boardTitle">全球经营排行榜</span>
+            </h2>
+            <p class="section-sub" data-i18n="boardSub">按服务端核准的最高月度净利润 (USD) 排序</p>
+          </div>
+        </div>
+        <div id="board-container" class="table-wrap">
+          <div class="empty-state" data-i18n="statusLoading">正在连接云端数据库…</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Market Statistics -->
+    <section id="stats-section" class="card">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span data-i18n="statsTitle">公共市场统计</span>
+          </h2>
+          <p class="section-sub" data-i18n="statsSub">基于真实 SQL 聚合（实时反映全部 Win64 与 WebGL 提交数据）</p>
+        </div>
+        <div id="stats-meta" class="nick-msg"></div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-box">
+          <h3 data-i18n="chartRank">评级分布 (S-F)</h3>
+          <div id="chart-rank"></div>
+        </div>
+        <div class="chart-box">
+          <h3 data-i18n="chartIncoterm">贸易术语占比 (Incoterms)</h3>
+          <div id="chart-incoterm"></div>
+        </div>
+        <div class="chart-box">
+          <h3 data-i18n="chartPay">结算方式分布 (Pay Terms)</h3>
+          <div id="chart-pay"></div>
+        </div>
+        <div class="chart-box">
+          <h3 data-i18n="chartPlatform">客户端来源 (Win64 / WebGL)</h3>
+          <div id="chart-platform"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Windows .exe Full Package + 3D OBJ Asset -->
+    <div id="download-section" class="download-grid">
+      <section class="card dl-card">
+        <h2 class="section-title">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span data-i18n="dlTitle">Windows 桌面完整版下载 (.exe)</span>
+        </h2>
+        <p class="section-sub" data-i18n="dlSub">单次点击下载完整 Win64 独立压缩包（解压即玩，支持本地离线队列与双向云端同步）。</p>
+        <div id="dl-meta" class="dl-meta"></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+          <a id="btn-download-win64" class="btn btn-accent" href="/api/download/win64" download>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="dlBtn">下载 Win64 完整版 ZIP</span>
+          </a>
+          <span id="dl-status" class="nick-msg"></span>
+        </div>
+        <p class="section-sub" style="margin-top:12px;" data-i18n="dlNote">说明：因免费静态文件单文件上限 25 MiB，完整 ZIP 通过 Cloudflare Worker 流式合并分片后单次输出。</p>
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span data-i18n="modelTitle">原创 3D 港口模型 (.OBJ + .MTL)</span>
+        </h2>
+        <p class="section-sub" data-i18n="modelSub">已在 Unity 港口海运码头实景加载：原创程序化冷链门式起重机与集装箱枢纽。</p>
+        <div id="model-meta" class="dl-meta"></div>
+        <div class="filters">
+          <a class="btn btn-outline" href="/assets/models/porttrip_reefer_crane_hub.obj" download data-i18n="modelDownloadObj">下载 .OBJ 模型</a>
+          <a class="btn btn-outline" href="/assets/models/porttrip_reefer_crane_hub.mtl" download data-i18n="modelDownloadMtl">下载 .MTL 材质</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span data-i18n="footerLeft">PortTrip Cloud ERP (r7) · 仅使用免费层 Cloudflare Workers + D1 SQLite · 零个人敏感信息</span>
+    <span data-i18n="footerRight">接口健康检查：/api/health · 数据库架构：schema.sql</span>
+  </footer>
+
+  <script src="/i18n.js?v=5"></script>
+  <script src="/app.js?v=5"></script>
+</body>
+</html>
