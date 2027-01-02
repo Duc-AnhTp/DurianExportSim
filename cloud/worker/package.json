@@ -1,0 +1,16 @@
+{
+  "name": "porttrip-cloud-erp-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "d1:init:local": "wrangler d1 execute porttrip-cloud-erp-db --local --file=../schema.sql"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250901.0",
+    "typescript": "^5.8.0"
+  }
+}
