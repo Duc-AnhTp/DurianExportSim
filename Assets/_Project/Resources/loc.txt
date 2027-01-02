@@ -1,0 +1,206 @@
+# key|VI|EN|ZH
+game_title|MÙA VÀNG XUYÊN BIÊN GIỚI|GOLDEN SEASON CROSS-BORDER|跨境黄金季
+game_subtitle|Mô phỏng điều hành xuất khẩu sầu riêng 12 tháng|12-Month Durian Export Management Simulation|12个月榴莲跨境出口经营模拟
+student_id|Mã số sinh viên (MSSV)|Student ID|学号
+seed_label|Mã kịch bản (Seed)|Scenario Seed|场景种子 (Seed)
+seed_hint|Cùng seed và cùng luật cho cùng dãy số. Uy tín có thể đổi biến cố.|Same seed and rules give the same draws. Trust can change events.|相同种子和规则产生相同随机序列，信誉会影响事件。
+random_seed|Ngẫu nhiên|Random|随机
+start|BẮT ĐẦU MÙA VỤ|START SEASON|开始经营
+restart|CHƠI VÁN MỚI|NEW SEASON|重新开始
+unit_bil|tỷ|B VND|十亿越南盾
+month|Tháng|Month|第
+month_short|T{0}|M{0}|{0}月
+month_progress|Tháng {0} / 12|Month {0} / 12|第 {0} / 12 月
+cash|Tiền mặt|Cash|现金
+debt|Nợ vay|Debt|债务
+debt_limit_fmt|{0:0.00} / 4.00 tỷ|{0:0.00} / 4.00 B|{0:0.00} / 4.00 十亿越南盾
+receivable|Phải thu|Receivables|应收账款
+profit|Lợi nhuận|Net Profit|累计利润
+compliance|Tuân thủ PHC|PHC Compliance|PHC合规分
+quality|Độ tươi|Freshness|新鲜度
+farmer_trust|Uy tín Nông dân|Farmer Trust|果农信任
+buyer_trust|Uy tín Khách hàng|Buyer Trust|客户信誉
+trust|Uy tín|Trust|信誉
+load|Tải xưởng|Plant Load|产能负荷
+overload_badge|QUÁ TẢI|OVERLOAD|超负荷
+red_lane_badge|LUỒNG ĐỎ|RED LANE|红通道
+panel_market|TÌNH BÁO THỊ TRƯỜNG & BIỂU ĐỒ|MARKET INTELLIGENCE & TRENDS|市场情报与趋势
+panel_decisions|BẢNG QUYẾT ĐỊNH KINH DOANH|OPERATIONS CONTROL DESK|月度经营决策台
+panel_ledger|NHẬT KÝ & BÁO CÁO THÁNG|MONTHLY LEDGER & REPORT|月度账本与报告
+price|Giá mua → bán|Buy → Sell Price|采购价 → 售价
+border|Tắc biên dự kiến|Est. Border Delay|预计口岸拥堵
+days_fmt|{0} ngày|{0} days|{0} 天
+risk|Rủi ro kiểm dịch|Quarantine Risk|检疫风险
+chart_title|Diễn biến Tiền mặt (xanh) & Lợi nhuận (vàng)|Cash (Green) & Profit (Gold) Trend|现金（绿）与利润（金）走势
+chart_empty|Hoàn tất tháng đầu tiên để hiển thị biểu đồ|Complete Month 1 to display trend chart|完成首月结算后显示走势图
+containers|Số container xuất khẩu|Export Containers|出口集装箱数
+containers_cap|Công suất chuẩn: {0} · Tối đa: {1}|Base capacity: {0} · Max: {1}|标准产能: {0} · 上限: {1}
+linked|Tỷ lệ vùng liên kết|Linked Farms Share|合作果园比例
+spot_share|Mua tự do {0}%|Spot {0}%|散户收购 {0}%
+linked_share|Liên kết {0}%|Linked {0}%|合作果园 {0}%
+road|Phân bổ vận tải|Transport Split|运输方式分配
+road_share|Đường bộ {0}%|Road {0}%|陆运 {0}%
+sea_share|Đường biển {0}%|Sea {0}%|海运 {0}%
+testing_label|Thời điểm kiểm nghiệm Cadimi/Vàng O|Testing Timing (Cadmium/Auramine O)|检测时机（镉/碱性嫩黄）
+test_farm|Kiểm tại vườn (0.04 tỷ/cont)|Test at Farm (0.04 B/cont)|果园检测 (0.04 十亿越南盾/柜)
+test_pack|Kiểm sau đóng cont (0.015 tỷ/cont)|Test after Packing (0.015 B/cont)|装箱后检测 (0.015 十亿越南盾/柜)
+payment_label|Phương thức thanh toán|Payment Terms|结算方式
+pay_now|Trả ngay 98%, thu cuối tháng sau bước chi|98% at month end after costs|现结98%，先支出再于月末收款
+pay_consign|Ký gửi 103%, còn 96% nếu uy tín khách dưới 60. Treo 60%.|Consign at 103%, or 96% below 60 trust. Defer 60%.|寄售103%，客户信任低于60时为96%。延期收取60%。
+forced_consign|Uy tín khách < 40: Bắt buộc Ký gửi!|Buyer Trust < 40: Consignment forced!|客户信誉 < 40：强制寄售！
+invest_label|Đầu tư dài hạn (CAPEX)|Capital Investments (CAPEX)|长期资本投资
+cold|Kho đông 2.40 tỷ · sau 2 tháng|Cold storage 2.40 B · in 2 months|冷库 2.40 十亿越南盾（24亿）· 2个月后
+expand|Xưởng 1.00 tỷ · 4 lên 6 sau 1 tháng|Plant 1.00 B · 4 to 6 next month|扩建 1.00 十亿越南盾（10亿）· 下月从4增至6
+status_ready|Đang vận hành|Active|运行中
+status_building|Đang xây (xong T{0})|Building (Ready M{0})|建设中 ({0}月启用)
+status_too_late|Không kịp trước T12|Too late before M12|年底前无法启用
+est_outflow|Dự tính chi đầu tháng: {0:0.00} tỷ · Khả dụng: {1:0.00} tỷ|Est. Outflow: {0:0.00} B · Available: {1:0.00} B|预计月初支出: {0:0.00} 十亿越南盾 · 可用资金: {1:0.00} 十亿越南盾
+est_warn_debt|Cảnh báo: Dự nợ {0:0.00} tỷ gần ngưỡng phá sản 4.00 tỷ!|Warning: Est. debt {0:0.00} B nears 4.00 B limit!|警告：预计债务 {0:0.00} 十亿越南盾 接近 4.00 十亿越南盾 破产红线！
+est_warn_load|Quá tải giảm 15 điểm tươi, tăng 6 điểm % nguy cơ Vàng O, trừ 3 PHC.|Overload costs 15 freshness and 3 PHC. Auramine O risk rises 6 pp.|超负荷使新鲜度降低15分，合规减3分，碱性嫩黄风险增加6个百分点。
+close_month|CHỐT SỔ THÁNG {0}|CLOSE MONTH {0}|结算第 {0} 月
+no_report|Chưa có báo cáo tháng. Hãy thiết lập chiến thuật và chốt sổ Tháng 1.|No report yet. Configure your strategy and close Month 1.|暂无月报。请制定策略并结算第1个月。
+ledger_rev|Doanh thu|Revenue|营业收入
+ledger_cost|Chi phí|Costs|总成本
+ledger_capex|Đầu tư CAPEX|CAPEX|资本支出
+ledger_profit|Lãi/Lỗ tháng|Monthly P&L|本月盈亏
+accepted|Thông quan|Cleared|顺利通关
+rejected|Từ chối tại vườn|Farm Rejected|果园拒收
+destroyed|Bị hủy/giữ|Destroyed|销毁/扣留
+offgrade|Hàng dạt|Off-grade|次果
+no_event|Thị trường ổn định — Không có biến cố bất thường|Stable market — No major disruption|市场平稳 — 无重大异常事件
+history_title|Lịch sử các tháng đã chốt|Closed Months Log|历史结算记录
+farmer_breach|Nông dân bẻ kèo|Farmers Break Deals|果农毁约
+cny_drop|Tỷ giá CNY giảm|CNY Weakens|人民币贬值
+border_jam|Tắc biên Hữu Nghị|Huu Nghi Border Jam|友谊关拥堵
+gacc_crackdown|GACC siết kiểm dịch|GACC Crackdown|海关总署加强检疫
+rain_damage|Mưa sượng nước|Rain Damage|雨季果肉受损
+market_crash|Rớt giá chợ Giang Nam|Jiangnan Market Drop|江南市场降价
+late_payment|Khách chậm thanh toán|Late Payment|客户延迟付款
+reefer_surge|Cước lạnh tăng vọt|Reefer Rates Surge|冷藏运费暴涨
+ev_desc_farmer_breach|Giá mua tăng 9%.|Buy price rises 9%.|采购价上涨9%。
+ev_desc_cny_drop|Giá bán quy đổi VNĐ giảm -5%.|Export selling price -5% on weaker CNY.|受汇率影响，出口售价下降 -5%。
+ev_desc_border_jam|Đường bộ ùn ứ thêm +3 ngày chờ thông quan.|Road border delay increases by +3 days.|陆运口岸排队额外增加 +3 天。
+ev_desc_gacc_crackdown|Rủi ro nền tăng 8 điểm % trước hệ số liên kết.|Base risk rises 8 pp before sourcing adjustment.|基础风险增加8个百分点，再按采购方式调整。
+ev_desc_rain_damage|Độ tươi giảm 12 điểm.|Freshness falls 12 points.|新鲜度下降12分。
+ev_desc_market_crash|Nguồn cung dồn chợ, giá bán giảm -12%.|Oversupply pushes wholesale price down -12%.|市场集中到货，售价下跌 -12%。
+ev_desc_late_payment|Ký gửi treo 80% thay vì 60%.|80% of consignment sales deferred instead of 60%.|寄售延期收款从60%增至80%。
+ev_desc_reefer_surge|Cước lạnh đường bộ +20%, đường biển +50%.|Reefer freight surges: Road +20%, Sea +50%.|冷藏运费暴涨：陆运 +20%，海运 +50%。
+news_m1|Cao điểm cận Tết Nguyên Đán: giá mua bán đều cao, vốn lưu động chịu áp lực lớn.|Pre-Lunar New Year peak: high buy/sell prices, heavy working capital demand.|春节前旺季：采销价格双高，流动资金压力大。
+news_m2|Sầu riêng trái vụ khan hiếm, giá bán rất tốt nhưng cửa khẩu bắt đầu đông xe.|Off-season scarcity keeps prices high; border traffic starts building up.|反季节货源紧缺，售价高企但口岸车流渐增。
+news_m3|Miền Tây vào vụ sớm: giá hạ nhiệt, biên độ rủi ro và thời gian thông quan thuận lợi.|Mekong Delta early harvest: prices ease with smooth customs clearance.|湄公河三角洲早熟季：价格回落，通关顺畅。
+news_m4|Chính vụ miền Tây: giá mua mềm, cơ hội tốt để mở rộng quy mô hoặc tích lũy tiền mặt.|Mekong peak season: affordable sourcing, ideal window to scale or invest.|湄公河盛产季：采购成本低，适合扩产或储备现金。
+news_m5|Chuyển mùa mưa đầu vụ: rủi ro kiểm dịch tăng, cần theo dõi độ tươi và tắc biên.|Early rainy season: higher inspection risk; watch freshness and border queues.|雨季初期：检疫风险上升，需关注新鲜度与口岸拥堵。
+news_m6|Cao điểm sản lượng: giá mua thấp nhất năm nhưng tắc biên và rủi ro dư lượng tăng cao.|Annual volume peak: lowest sourcing cost, but border delays and risks climb.|全年产量高峰：采购价最低，但拥堵和农残风险走高。
+news_m7|Mưa lớn Tây Nguyên bắt đầu: rủi ro Cadimi/Vàng O cao, cân nhắc kiểm tại vườn & đường biển.|Central Highlands rains begin: high risk; consider farm testing and sea freight.|西原雨季开始：检疫风险高，建议果园检测与海运。
+news_m8|Đỉnh điểm rủi ro & ùn tắc trong năm (5 ngày biên, 22% rủi ro). Quản trị tuân thủ là sống còn.|Peak annual risk & congestion (5 border days, 22% risk). Compliance is survival.|全年风险与拥堵顶峰（5天拥堵、22%风险），合规决定生死。
+news_m9|Đông Nam Bộ & Tây Nguyên ổn định trở lại: cửa khẩu thông thoáng, cơ hội bứt phá lợi nhuận.|Market stabilizes with clear borders: strong window to rebuild margins.|市场企稳、口岸通畅，是提升利润的黄金窗口。
+news_m10|Chuẩn bị vụ nghịch: giá bán nhích tăng, tỷ lệ rủi ro thấp, tận dụng công suất xưởng.|Pre-off-season rebound: rising prices and low risk reward full capacity.|反季节前夕：售价回升、风险较低，适合满负荷运转。
+news_m11|Hàng trái vụ khan dần: giá mua tăng mạnh, cẩn trọng dòng tiền nếu bán ký gửi.|Off-season tightness: sourcing jumps sharply; guard liquidity on consignment.|反季节货源趋紧：采购价大涨，寄售需严控现金流。
+news_m12|Tháng chốt năm: giá cao nhất năm, không nên đầu tư mới — tập trung tối ưu lãi & tuân thủ.|Final month: peak prices, no time for new CAPEX—maximize profit & compliance.|年度收官月：全年最高价，勿再新增投资，冲刺利润与合规。
+Completed|HOÀN THÀNH 12 THÁNG|12 MONTHS COMPLETED|完成12个月经营
+Bankrupt|PHÁ SẢN (VƯỢT HẠN MỨC NỢ)|BANKRUPT (DEBT LIMIT EXCEEDED)|破产（超出债务上限）
+LicenseRevoked|THU HỒI MÃ ĐÓNG GÓI PHC|PHC LICENSE REVOKED|PHC包装厂代码被吊销
+end_title|TỔNG KẾT MÙA VỤ XUẤT KHẨU|EXECUTIVE SEASON SUMMARY|年度出口经营总结
+rank_label|XẾP HẠNG|RANK|综合评级
+rank_S|Lãi từ 6.00 tỷ và PHC từ 80. Đối chiếu nợ đỉnh với hạn mức.|Profit at least 6.00 B and PHC at least 80. Compare peak debt to your limit.|利润至少 6.00 十亿越南盾（60亿），合规至少80分。请比较最高负债与上限。
+rank_A|Rất tốt! Doanh nghiệp đạt lợi nhuận cao (≥5.00 tỷ) và vượt qua biến động mùa vụ vững vàng.|Great job! Strong profitability (≥5.00 B) with resilient seasonal risk management.|优秀！企业实现高利润（≥5.00 十亿越南盾 / 50亿），稳健应对了季节波动。
+rank_B|Đạt yêu cầu! Doanh nghiệp có lãi ổn định (≥4.00 tỷ). Hãy tối ưu thêm thời điểm đầu tư kho lạnh/mở rộng để lên hạng A–S.|Solid result! Profitable season (≥4.00 B). Optimize CAPEX timing and transport mix to reach A–S.|良好！实现了稳定盈利（≥4.00 十亿越南盾 / 40亿）。优化冷库/扩建时机可冲击A–S级。
+rank_C|Đã đi hết năm, lãi dưới 4.00 tỷ. So sánh chi phí và doanh thu từng tháng.|Year complete, profit below 4.00 B. Compare monthly costs and revenue.|经营满一年，利润低于 4.00 十亿越南盾（40亿）。请比较每月收支。
+rank_F|Doanh nghiệp dừng cuộc chơi sớm do mất thanh khoản hoặc vi phạm kiểm dịch nghiêm trọng. Hãy kiểm tra lại dòng tiền đầu tháng và kiểm tại vườn.|Season ended early due to insolvency or compliance failure. Review upfront cashflow and farm testing.|因资金链断裂或严重违规提前出局，请复盘月初现金流与果园检测策略。
+replay_title|Mã tái lập kết quả (nộp cho giảng viên)|Replay Verification Code (for grading)|结果复现校验码（提交给教师）
+copy_code|SAO CHÉP MÃ|COPY CODE|复制校验码
+copied|ĐÃ SAO CHÉP!|COPIED!|已复制！
+language|Ngôn ngữ|Language|语言
+selected|Đã chọn|Selected|已选
+goal|Đi hết 12 tháng và lãi từ 4.00 tỷ. Nợ trên 4.00 tỷ hoặc PHC dưới 20 sẽ thua.|Finish 12 months with at least 4.00 B profit. Debt over 4.00 B or PHC below 20 ends the game.|经营满12个月且利润至少 4.00 十亿越南盾（1 十亿 = 10亿）。欠债超过 4.00 十亿越南盾或合规低于20即失败。
+id_invalid|MSSV cần 1–20 chữ cái Latin không dấu hoặc chữ số.|Use 1–20 ASCII letters or digits for the ID.|学号须为1至20个英文字母或数字。
+seed_invalid|Seed cần 1–16 chữ cái Latin không dấu hoặc chữ số.|Use 1–16 ASCII letters or digits for the seed.|种子须为1至16个英文字母或数字。
+practice|Chơi thử|Practice|练习
+graded|Ván nộp|Graded run|提交模式
+help|Hướng dẫn|Help|帮助
+skip|Bỏ qua|Skip|跳过
+next|Tiếp tục|Next|继续
+back|Quay lại|Back|返回
+confirm|Xác nhận|Confirm|确认
+cancel|Hủy|Cancel|取消
+how_1|Đọc giá và rủi ro nền. Một cont đạt chuẩn có 18 tấn, giá niêm yết ứng với độ tươi 90%.|Read prices and base risk. Each cleared container has 18 t at the quoted price for 90% freshness.|查看价格和基础风险。每柜合格品18吨，报价对应90%新鲜度（1 十亿 = 10亿越南盾）。
+how_2|Chọn số cont, nguồn mua và cách kiểm. Kiểm vườn tránh mua lô lỗi nhưng chờ thêm 3 ngày.|Set volume, sourcing and testing. Farm testing avoids buying bad lots but adds 3 days.|选择柜数、货源和检测方式。园内检测可避买问题货，但需多等3天。
+how_3|Chọn tuyến và thu tiền. So nợ dự kiến với 4.00 tỷ trước khi đầu tư.|Set route and terms. Compare projected debt with 4.00 B before investing.|选择路线和结算方式。投资前将预计债务与 4.00 十亿越南盾（40亿）比较。
+how_4|Chốt tháng rồi đọc khoản chênh lớn nhất. Kết thúc năm, chụp kết quả và sao chép mã.|Close the month and review the biggest change. Capture the result and copy the code at year end.|结算后查看最大变化。年末截图并复制代码。
+price_basis|Giá mỗi 18 tấn ở độ tươi 90%|Price per 18 t at 90% freshness|90%新鲜度每18吨报价
+effective_risk|Rủi ro ước tính {0:P1}|Estimated risk {0:P1}|预计风险 {0:P1}
+planned_load|Tải dự kiến {0}%|Planned load {0}%|预计负荷 {0}%
+last_event|Biến cố tháng {0}|Month {0} event|第{0}月事件
+stress|Nợ đỉnh khi giá mua tăng {0:0.00} tỷ|Peak debt if costs jump {0:0.00} B|采购涨价时最高债务 {0:0.00} 十亿越南盾
+confirm_risk|Có thể vượt hạn mức trước khi thu tiền. Vẫn chốt tháng?|Debt may exceed the limit before collection. Close month?|收款前可能超额负债。仍要结算吗？
+report_title|Báo cáo tháng {0}|Month {0} report|第{0}月报告
+report_history|Xem lại tháng {0}|Review month {0}|回顾第{0}月
+history_row|T{0} · qua {1} · lãi {2:0.00} · tiền {3:0.00}|M{0} · cleared {1} · profit {2:0.00} · cash {3:0.00}|第{0}月 · 放行{1} · 利润{2:0.00} · 现金{3:0.00}
+offgrade_t|Dạt ngoài cont {0:0.0} tấn|Separate off-grade {0:0.0} t|柜外次果 {0:0.0} 吨
+export_t|Xuất chuẩn {0} tấn|Exported {0} t|合格出口 {0} 吨
+salvage|Thu hồi|Recovery|回收收入
+days_wait|Ngày chờ bình quân|Mean waiting days|平均等待天数
+sales|Doanh thu xuất khẩu|Export sales|出口收入
+opening|Tiền đầu kỳ|Opening cash|期初现金
+collect|Thu phải thu cũ|Prior receipts|收回上月欠款
+new_debt|Vay thêm|New loan|新增贷款
+peak|Nợ đỉnh|Peak debt|最高债务
+interest|Lãi vay|Interest|利息
+depr|Chi phí vốn tính vào lãi (50%)|Investment charge (50%)|计入损益的投资额（50%）
+deferred|Treo sang kỳ tới|Deferred to next period|下期应收款
+received|Thu trong kỳ|Collected this month|本月实收
+repay|Trả gốc|Principal repaid|偿还本金
+closing|Tiền cuối kỳ|Closing cash|期末现金
+unsettled|Dừng ở bước chi. Chưa bán hàng.|Stopped at payment. No sales settled.|支付时中止，未结算销售。
+won|Đạt mục tiêu|Target met|达标
+missed|Chưa đạt mục tiêu|Target missed|未达标
+version|Phiên bản luật|Rules version|规则版本
+rules_hash|Mã luật|Rules ID|规则标识
+submit|Chụp toàn màn hình này và nộp kèm mã tái lập.|Submit a screenshot of this screen and the replay code.|请提交本页完整截图和复现代码。
+copy_manual|Chọn toàn bộ mã và sao chép thủ công.|Select all and copy manually.|请全选并手动复制。
+lesson_cash|Lãi không trả được hóa đơn trước khi thu tiền. Xem nợ đỉnh ở tháng {0}.|Profit cannot pay bills before collection. Check peak debt in month {0}.|收款前利润无法支付账单。查看第{0}月最高负债。
+lesson_source|Liên kết đắt hơn nhưng giảm nguy cơ mất lô. So số lô lỗi với phí mua thêm.|Linked farms cost more but cut failure risk. Compare losses with the premium.|合作货源成本较高但风险较低。比较损失和溢价。
+lesson_test|Kiểm vườn tránh tiền mua lô lỗi, đổi lại là thời gian chờ.|Farm tests avoid buying failed lots but add waiting time.|园内检测可避免买入问题批次，但会延长等待时间。
+lesson_route|So tiền cước tiết kiệm với giá bán mất do độ tươi.|Compare freight savings with sales lost to freshness.|比较节省的运费和新鲜度损失。
+lesson_pay|Ký gửi treo tiền sang kỳ sau. Xem cả tiền mặt và phải thu.|Consignment delays cash. Check both cash and receivables.|寄售回款有延迟。请同时查看现金和应收款。
+lesson_cold|Đếm số lô đạt từ khi kho vận hành để kiểm tra hoàn vốn.|Count cleared lots since cold storage opened to check payback.|统计冷库启用后的合格批次，判断回本情况。
+lesson_expand|Xưởng lớn chỉ có lợi khi tiền đủ mua thêm hàng có lãi.|Expansion needs cash to fund extra profitable lots.|扩产需要足够现金采购更多有利润的货物。
+lesson_phc|Lô lỗi sau đóng làm mất 12 điểm PHC. Dưới 50 điểm phải chờ thêm 4 ngày.|A failed packed lot costs 12 PHC. Below 50 adds 4 days.|装箱后不合格每批扣12分，低于50分加等4天。
+lesson_next|Tháng nào bạn sẽ đổi một lựa chọn và vì sao?|Which month would you change one decision in, and why?|你会在哪个月改变一项决定？为什么？
+# v2.3.0 additional keys (UI / validation / pedagogy)
+delay_empty_dash|—|—|—
+break_even_lots|Lô hòa vốn dự kiến: {0} lô|Est. break-even: {0} lots|预计盈亏平衡：{0} 柜
+quality_est|Độ tươi dự kiến: {0}%|Est. freshness: {0}%|预计新鲜度：{0}%
+replay_mode_draft|Chế độ nháp|Draft mode|草稿模式
+replay_mode_submit|Chế độ nộp bài|Submission mode|提交模式
+version_mismatch|Phiên bản mã không khớp ({0}, cần {1}).|Code version mismatch ({0}, expected {1}).|校验码版本不匹配（{0}，需要 {1}）。
+legacy_code_notice|Mã cũ v2.2.1 chỉ dùng tra cứu lịch sử, không dùng để nộp v2.3.0.|Legacy v2.2.1 code is read-only reference and cannot be submitted for v2.3.0.|旧版 v2.2.1 校验码仅供历史查询，不可用于 v2.3.0 提交。
+input_error_empty|Không được để trống. Hãy nhập chữ hoặc số ASCII.|Cannot be empty. Enter ASCII letters or digits.|不能为空，请输入英文字母或数字。
+input_error_too_long|Vượt quá độ dài cho phép (MSSV ≤20, Seed ≤16).|Exceeds max length (ID ≤20, Seed ≤16).|超出长度限制（学号 ≤20，种子 ≤16）。
+input_error_invalid_char|Chỉ dùng chữ cái Latin không dấu và chữ số (0-9, A-Z, a-z).|Use ASCII letters and digits only (0-9, A-Z, a-z).|仅允许使用英文字母和数字（0-9、A-Z、a-z）。
+history_ok_short|Đạt|OK|放行
+history_pnl_short|Lãi|P&L|盈亏
+seed_badge_label|Kịch bản|Seed|种子
+border_est_detail|Chờ biên {0} ngày (đã gồm luồng đỏ nếu PHC<50)|Border wait {0} days (incl. red lane if PHC<50)|口岸等待 {0} 天（PHC<50 含红通道）
+ledger_cost_detail|Mua {0:0.00} · Vận/Kiểm {1:0.00} · Cố định & lãi {2:0.00}|Buy {0:0.00} · Freight/Test {1:0.00} · Fixed & Int {2:0.00}|采购 {0:0.00} · 运检 {1:0.00} · 固定与利息 {2:0.00}
+predict_t1|Dự đoán T1: Kéo từ 3 lên 5 cont thì nợ đỉnh thay đổi thế nào?|M1 prediction: How does peak debt change from 3 to 5 lots?|第1月预测：从3柜调至5柜时最高债务会如何变化？
+predict_t5|Dự đoán T5: Kiểm tại vườn bảo vệ khoản nào, mất gì khi đi biển?|M5 prediction: What does farm testing protect, and what does sea freight lose?|第5月预测：果园检测保护了什么，海运又损失了什么？
+predict_t12|Dự đoán T12: Tiền phải thu T12 có được tự thu thêm trong game không?|M12 prediction: Are M12 receivables auto-collected before grading?|第12月预测：第12月的应收款会自动收回吗？
+btn_review_short|Xem lại|Review|回顾
+# v2.3.0 P3 view keys (MonthReportView / EndGameView / HelpPopup / RiskConfirm)
+mr_choice_fmt|Lựa chọn: {0} cont · Liên kết {1}% · Bộ {2}% · {3} · {4}|Choice: {0} lots · Linked {1}% · Road {2}% · {3} · {4}|选择：{0}柜 · 合作{1}% · 陆运{2}% · {3} · {4}
+mr_market_fmt|Thị trường T{0}: {1}|M{0} market: {1}|第{0}月市场：{1}
+mr_unsettled_sold|Đã xuất bán: 0 lô (dừng ở bước chi, hàng qua kiểm chưa bán)|Sold: 0 lots (stopped at payment; cleared lots unsold)|已售出：0柜（支付中止，合格批未售出）
+mr_review_badge|XEM LẠI (chỉ đọc)|REVIEW (read-only)|回顾（只读）
+end_diag_fmt|Tháng nợ đỉnh: T{0} · Tháng lỗ nhất: T{1} · Từ chối/Hủy: {2}/{3} · Kho: {4}T · Xưởng: {5}T|Peak debt: M{0} · Worst: M{1} · Rej/Dest: {2}/{3} · Cold: {4}M · Expand: {5}M|负债峰值：{0}月 · 最差：{1}月 · 拒收/销毁：{2}/{3} · 冷库：{4}月 · 扩建：{5}月
+end_stop_month_fmt|Dừng tại T{0} · {1}|Stopped M{0} · {1}|止于第{0}月 · {1}
+end_lessons_title|Bài học từ số liệu của bạn|Key takeaways from your numbers|数据复盘要点
+risk_confirm_title|Cảnh báo nợ đỉnh vượt hạn mức|Peak debt limit warning|最高债务超限警告
+risk_confirm_detail|Biến cố chi phí xấu nhất tháng này có thể đẩy nợ đỉnh lên {0} tỷ (> 4.00 tỷ → phá sản).|Worst-case cost event this month may push peak debt to {0} B (> 4.00 B → bankrupt).|若本月发生最坏成本事件，最高债务可能达 {0} 十亿越南盾（> 4.00 → 破产）。
+btn_close_short|Đóng|Close|关闭
+card_step_fmt|Thẻ {0} / {1}|Card {0} / {1}|第 {0} / {1} 张
+est_break_even_none|Hòa vốn: biên âm|Break-even: negative margin|盈亏平衡：负边际
+ui_test_farm_short|Tại vườn|Farm|果园
+ui_test_pack_short|Sau đóng|Packed|装箱后
+ui_pay_now_short|Trả ngay|Upfront|现结
+ui_pay_consign_short|Ký gửi|Consign|寄售
