@@ -1,0 +1,252 @@
+﻿R7QA_SUMMARY: passed=126 failed=3
+PASS: AppFound
+PASS: Econ.CoGrantsZeroTariff
+PASS: Econ.Mfn12PctExact
+PASS: Econ.SlaPenaltyOnce
+PASS: Econ.CoExactSum
+PASS: Econ.MfnExactSum
+PASS: Econ.Loan10dExact
+PASS: Econ.Loan30dExact
+PASS: Econ.Loan60dDoubleExact
+PASS: Phys.NoPivotAtZeroSpeed
+PASS: Phys.BrakesBeforeReverse
+PASS: Phys.EngagesReverseAfterStop
+PASS: Phys.ReverseSteerSignCorrect
+PASS: Phys.SteerAutoCenters
+PASS: Phys.TurnRadiusSpeedScaled
+PASS: Phys.HighSpeedLatGripCapped
+PASS: Phys.BrakeFps30vs60Parity
+PASS: Phys.CoastHasRealInertia
+METRIC: Phys_BrakeMax_30fps=29.15m/2.47s 60fps=29.39m/2.47s
+METRIC: Phys_Coast50kmh=41.61m/6.17s Accel0to95=92.74m/6.15s
+METRIC: Phys_TurnRadius low3ms=5.72m highMax=70.79m aLatHighG=0.90g
+PASS: Phys.SideScrapePreservesSlide
+PASS: Phys.HeadOnBouncesBack
+PASS: Sig.ZeroConflictsAllPhases
+PASS: World.BuildingsBuilt
+PASS: World.SolidBuildingCollidersBuilt
+PASS: World.TrafficSignalMastsBuilt
+PASS: World.MarketStallsBuilt
+PASS: World.PedestriansBuilt
+PASS: World.SmartAmbientVehiclesBuilt
+PASS: Bay.HQ.Separated
+PASS: Bay.Bank.Separated
+PASS: Bay.Packing.Separated
+PASS: Bay.Customs.Separated
+PASS: Bay.AgroA.Separated
+PASS: Bay.AgroB.Separated
+METRIC: World_Buildings=60 SolidColliders=60 Signals=16 Stalls=10 Peds=18 Vehicles=5
+PASS: Font.ZeroMissingGlyphs
+PASS: Loc.ZeroViInLiveUi
+PASS: Start.NameOnceZH
+SHOT: 01_r7_start_zh_1280x720.png
+PASS: Start.NameOnceEN
+SHOT: 02_r7_start_en_1280x720.png
+SHOT: 03_r7_start_en_1920x1080.png
+SHOT: 04_r7_start_zh_1920x1080.png
+PASS: Neg.OpensAndFreezes
+PASS: Neg.Round1CounterOfferIssued
+SHOT: 05_r7_neg_counter_zh_1280x720.png
+SHOT: 06_r7_neg_counter_en_1280x720.png
+PASS: Neg.BuyerALockedSwitchesToB
+PASS: Neg.BothLockedTriggersBroker
+SHOT: 07_r7_neg_broker_en_1280x720.png
+PASS: Drive1.SignedRoutesToBank
+PASS: Graph.PortToBorder375m
+PASS: Freeze.MapOpens
+PASS: Freeze.SlaFrozenOnMap
+PASS: Freeze.3DAnimFrozenOnMap
+PASS: Freeze.SignalsFrozenOnMap
+PASS: Freeze.AmbientTruckFrozen
+SHOT: 08_r7_map_7hubs_zh_1280x720.png
+SHOT: 09_r7_map_7hubs_en_1280x720.png
+TELEM_ENV: fixedDt=0.0200s autoSync=False mass=2400 drag=0 angDrag=0 vmax=25.00m/s (90.0km/h) accel=6.80 brake=9.20
+TELEM_ACCEL: 0->85.5km/h (23.75m/s) time=6.14s dist=92.56m avg=0.39g peak=0.70g
+TELEM_BRAKE_MAX: 85.5km/h->0 time=2.36s dist=26.80m avg=1.03g peak=1.62g
+TELEM_COAST: 50.0km/h->1.8km/h time=6.18s dist=41.61m
+TELEM_TURN: goal=10.8km/h real=11.0km/h (3.04m/s) steer=27.67deg curv=0.1746/m R=5.73m avgLatG=0.16g maxLatG=0.17g
+TELEM_TURN: goal=30.0km/h real=30.1km/h (8.36m/s) steer=20.83deg curv=0.1262/m R=7.92m avgLatG=0.90g maxLatG=0.90g
+TELEM_TURN: goal=50.0km/h real=50.1km/h (13.90m/s) steer=7.86deg curv=0.0457/m R=21.90m avgLatG=0.90g maxLatG=0.90g
+TELEM_TURN: goal=90.0km/h real=89.8km/h (24.95m/s) steer=2.44deg curv=0.0142/m R=70.52m avgLatG=0.90g maxLatG=0.90g
+TELEM_BRAKE_TURN: 60km/h->0 time=1.72s dist=14.12m yawDelta=48.4deg maxLatG=0.51g maxLongG=2.02g maxCombG=2.02g maxSteerStep=1.34deg/step
+PASS: LivePhys.SolidWallStopsTruck
+TELEM_COLLISION_HQ: minZ=-119.44 (HQ_Podium face=-122.00)
+TELEM_WALL: Office_NoseFast_60fps maxPen=0.000m wall=NONE camInWall=False escaped=True end=(-30.1,-88.4)
+PASS: Wall.Office_NoseFast_60fps.NoPenetration
+PASS: Wall.Office_NoseFast_60fps.CamClear
+PASS: Wall.Office_NoseFast_60fps.ReverseEscape
+TELEM_WALL: Office_NoseFast_30fps maxPen=0.000m wall=NONE camInWall=False escaped=True end=(-29.7,-88.2)
+PASS: Wall.Office_NoseFast_30fps.NoPenetration
+PASS: Wall.Office_NoseFast_30fps.CamClear
+PASS: Wall.Office_NoseFast_30fps.ReverseEscape
+TELEM_WALL: Office_NoseSlow_60fps maxPen=0.134m wall=Body camInWall=False escaped=True end=(-31.9,-90.0)
+PASS: Wall.Office_NoseSlow_60fps.NoPenetration
+PASS: Wall.Office_NoseSlow_60fps.CamClear
+PASS: Wall.Office_NoseSlow_60fps.ReverseEscape
+TELEM_WALL: Office_CornerGraze maxPen=0.000m wall=NONE camInWall=False escaped=True end=(-27.0,-84.8)
+PASS: Wall.Office_CornerGraze.NoPenetration
+PASS: Wall.Office_CornerGraze.CamClear
+PASS: Wall.Office_CornerGraze.ReverseEscape
+TELEM_WALL: Office_RearBedReverse maxPen=0.044m wall=Body camInWall=False escaped=True end=(-32.0,-80.1)
+PASS: Wall.Office_RearBedReverse.NoPenetration
+PASS: Wall.Office_RearBedReverse.CamClear
+TELEM_WALL: Office_RearBed_30fps maxPen=0.044m wall=Body camInWall=False escaped=True end=(-32.0,-80.1)
+PASS: Wall.Office_RearBed_30fps.NoPenetration
+PASS: Wall.Office_RearBed_30fps.CamClear
+TELEM_WALL: Warehouse_NoseFast maxPen=0.000m wall=NONE camInWall=False escaped=True end=(-84.4,-108.2)
+PASS: Wall.Warehouse_NoseFast.NoPenetration
+PASS: Wall.Warehouse_NoseFast.CamClear
+PASS: Wall.Warehouse_NoseFast.ReverseEscape
+TELEM_WALL: Warehouse_RearReverse maxPen=0.064m wall=Cold_Store camInWall=False escaped=True end=(-84.0,-116.4)
+PASS: Wall.Warehouse_RearReverse.NoPenetration
+PASS: Wall.Warehouse_RearReverse.CamClear
+TELEM_WALL: MarketStall_NoseSlow maxPen=0.098m wall=CrateGuard camInWall=False escaped=True end=(-1.4,-57.7)
+PASS: Wall.MarketStall_NoseSlow.NoPenetration
+PASS: Wall.MarketStall_NoseSlow.CamClear
+PASS: Wall.MarketStall_NoseSlow.ReverseEscape
+TELEM_WALL: MarketStall_NoseFast maxPen=0.088m wall=CrateGuard camInWall=False escaped=True end=(-1.5,-58.6)
+PASS: Wall.MarketStall_NoseFast.NoPenetration
+PASS: Wall.MarketStall_NoseFast.CamClear
+PASS: Wall.MarketStall_NoseFast.ReverseEscape
+TELEM_WALL: MarketStall_RearRev maxPen=0.049m wall=CrateGuard camInWall=False escaped=True end=(8.5,-58.0)
+PASS: Wall.MarketStall_RearRev.NoPenetration
+PASS: Wall.MarketStall_RearRev.CamClear
+TELEM_WALL: BridgeRail_AngleFast maxPen=0.000m wall=ParW camInWall=False escaped=True end=(2.5,21.2)
+PASS: Wall.BridgeRail_AngleFast.NoPenetration
+PASS: Wall.BridgeRail_AngleFast.CamClear
+PASS: Wall.BridgeRail_AngleFast.ReverseEscape
+TELEM_WALL: BridgeRail_RearRev maxPen=0.000m wall=ParW camInWall=False escaped=True end=(-4.8,22.0)
+PASS: Wall.BridgeRail_RearRev.NoPenetration
+PASS: Wall.BridgeRail_RearRev.CamClear
+TELEM_WALL: NorthWall_Gap_NoseFast maxPen=0.000m wall=NONE camInWall=False escaped=True end=(141.8,118.9)
+PASS: Wall.NorthWall_Gap_NoseFast.NoPenetration
+PASS: Wall.NorthWall_Gap_NoseFast.CamClear
+PASS: Wall.NorthWall_Gap_NoseFast.ReverseEscape
+TELEM_RAY: office=True(Body) market=True(Booth) bank=True(Bank_Podium)
+PASS: Colliders.BuildingsAndStallsBlockRaycasts
+PASS: Cam.SafeDistance
+PASS: Trigger.DriveByThroughLaneDoesNotOpenBank
+PASS: LivePhys.BrakesBeforeReversing
+PASS: LivePhys.ReverseSteerSignLive
+SHOT: after-v8-driving-chase.png
+SHOT: after-v8-market-street.png
+SHOT: after-v8-driving-turn.png
+SHOT: after-v8-aerial-overview.png
+PASS: GpsBayMatch.HQ
+PASS: GpsBayMatch.Bank
+PASS: GpsBayMatch.AgroA
+PASS: GpsBayMatch.AgroB
+PASS: GpsBayMatch.Packing
+PASS: GpsBayMatch.Customs
+PASS: GpsBayMatch.SeaportA
+PASS: GpsBayMatch.LandPortB
+SIG_WAIT: leg=Drive1_ToBank sig=BANK:EW waited=1.7s t=5.6s
+WP: Drive1_ToBank wi=0 t=6.5s pos=(-87.5,-96.8) v=7.8m/s
+WP: Drive1_ToBank wi=1 t=8.4s pos=(-96.7,-107.9) v=6.8m/s
+METRIC: Drive1_ToBank ok=True modal=False wi=2/2 time=8.4s redWait=1.7s driveOnly=6.7s dist=82.7m ideal=88.9m detour=0.0m end=(-96.5,-110.3) yaw=176.9
+PASS: Drive1_ToBank.ArrivedContinuous
+PASS: Drive1.BankAutoOpenedOnStop
+SHOT: 10_r7_bank_en_1280x720.png
+PASS: Drive1.BankConfigured
+METRIC: Drive1_ExitBank revDist=11.8m time=2.1s
+WP: Drive1_ToAgroA wi=0 t=0.0s pos=(-97.2,-98.6) v=0.4m/s
+WP: Drive1_ToAgroA wi=1 t=6.5s pos=(-172.6,-101.1) v=8.9m/s
+WP: Drive1_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.4) v=8.8m/s
+WP: Drive1_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.6) v=6.8m/s
+METRIC: Drive1_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.1m detour=0.0m end=(-189.0,-33.1) yaw=282.1
+PASS: Drive1_ToAgroA.ArrivedContinuous
+PASS: Drive1.AgroAAutoOpened
+SHOT: 11_r7_agro_ready_en_1280x720.png
+PASS: Drive1.AgroABought
+METRIC: Drive1_ExitAgroA revDist=11.8m time=2.1s
+WP: Drive1_ToPack wi=0 t=0.0s pos=(-177.6,-35.5) v=0.4m/s
+WP: Drive1_ToPack wi=1 t=3.0s pos=(-182.3,-17.1) v=8.9m/s
+WP: Drive1_ToPack wi=2 t=8.2s pos=(-102.5,-9.5) v=23.2m/s
+WP: Drive1_ToPack wi=3 t=11.8s pos=(-32.0,-10.3) v=8.9m/s
+WP: Drive1_ToPack wi=4 t=13.3s pos=(-23.1,-16.9) v=6.8m/s
+METRIC: Drive1_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.0m ideal=193.8m detour=0.0m end=(-22.6,-19.3) yaw=167.4
+PASS: Drive1_ToPack.ArrivedContinuous
+PASS: Drive1.PackAutoOpened
+SHOT: 12_r7_pack_en_1280x720.png
+PASS: Drive1.PackDone
+METRIC: Drive1_ExitPack revDist=11.8m time=2.1s
+WP: Drive1_ToCustoms wi=0 t=0.0s pos=(-25.1,-7.8) v=0.4m/s
+SIG_WAIT: leg=Drive1_ToCustoms sig=PACK:EW waited=6.0s t=7.2s
+WP: Drive1_ToCustoms wi=1 t=9.4s pos=(-7.3,-11.5) v=8.9m/s
+SIG_WAIT: leg=Drive1_ToCustoms sig=CUSTOMS:NS waited=8.9s t=21.6s
+WP: Drive1_ToCustoms wi=2 t=22.7s pos=(0.5,47.6) v=7.6m/s
+WP: Drive1_ToCustoms wi=3 t=25.1s pos=(15.7,56.8) v=8.8m/s
+WP: Drive1_ToCustoms wi=4 t=26.6s pos=(25.0,62.1) v=6.7m/s
+METRIC: Drive1_ToCustoms ok=True modal=False wi=5/5 time=26.6s redWait=14.8s driveOnly=11.8s dist=115.6m ideal=125.5m detour=0.0m end=(25.5,64.5) yaw=12.1
+PASS: Drive1_ToCustoms.ArrivedContinuous
+PASS: Drive1.CustomsAutoOpened
+SHOT: 13_r7_customs_co_en_1280x720.png
+PASS: Drive1.RedChannelEventTriggered
+SHOT: 14_r7_event_red_en_1280x720.png
+METRIC: Drive1_ExitCustoms revDist=14.8m time=2.6s
+WP: Drive1_ToPortA wi=0 t=3.1s pos=(6.9,57.9) v=8.8m/s
+WP: Drive1_ToPortA wi=1 t=8.2s pos=(-1.3,107.6) v=8.8m/s
+WP: Drive1_ToPortA wi=2 t=14.2s pos=(-87.6,115.6) v=23.6m/s
+WP: Drive1_ToPortA wi=3 t=18.8s pos=(-180.8,114.8) v=6.9m/s
+METRIC: Drive1_ToPortA ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=264.1m ideal=268.0m detour=0.0m end=(-183.4,114.9) yaw=272.4
+PASS: Drive1_ToPortA.ArrivedContinuous
+METRIC: Drive1_TotalSlaElapsed=981s deadline=95s
+FAIL: Sla.Drive1_PortA_OnTime95s
+SHOT: 15_r7_seaport_a_panorama_1280x720.png
+PASS: Drive1.SummaryOpened
+PASS: Drive1.ZeroTariffVerified
+PASS: Drive1.ErpMathExact
+SHOT: 16_r7_erp_co0_en_1280x720.png
+SHOT: 17_r7_erp_co0_zh_1280x720.png
+SIG_WAIT: leg=Drive2_ToBank sig=BANK:EW waited=10.8s t=14.8s
+WP: Drive2_ToBank wi=0 t=15.9s pos=(-87.5,-96.8) v=7.3m/s
+WP: Drive2_ToBank wi=1 t=17.8s pos=(-96.6,-107.9) v=6.8m/s
+METRIC: Drive2_ToBank ok=True modal=False wi=2/2 time=17.8s redWait=10.8s driveOnly=7.0s dist=82.8m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=176.1
+PASS: Drive2_ToBank.ArrivedContinuous
+METRIC: Drive2_ExitBank revDist=11.8m time=2.2s
+WP: Drive2_ToAgroA wi=0 t=0.0s pos=(-97.3,-98.6) v=0.4m/s
+WP: Drive2_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Drive2_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.4) v=8.8m/s
+WP: Drive2_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.6) v=6.8m/s
+METRIC: Drive2_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.2m detour=0.0m end=(-189.0,-32.9) yaw=283.4
+PASS: Drive2_ToAgroA.ArrivedContinuous
+SHOT: 18_r7_agro_shortfall_zh_1280x720.png
+PASS: Drive2.EmergencyOverdraftTriggered
+METRIC: Drive2_ExitAgroA revDist=11.8m time=2.1s
+WP: Drive2_ToPack wi=0 t=0.0s pos=(-177.6,-35.7) v=0.4m/s
+WP: Drive2_ToPack wi=1 t=3.0s pos=(-182.2,-17.1) v=8.9m/s
+WP: Drive2_ToPack wi=2 t=8.2s pos=(-102.4,-9.5) v=23.2m/s
+WP: Drive2_ToPack wi=3 t=11.8s pos=(-31.9,-10.3) v=8.9m/s
+WP: Drive2_ToPack wi=4 t=13.3s pos=(-23.0,-16.9) v=6.8m/s
+METRIC: Drive2_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.1m ideal=193.8m detour=0.0m end=(-22.5,-19.3) yaw=168.4
+PASS: Drive2_ToPack.ArrivedContinuous
+METRIC: Drive2_ExitPack revDist=11.8m time=2.2s
+WP: Drive2_ToCustoms wi=0 t=0.0s pos=(-24.9,-7.8) v=0.4m/s
+SIG_WAIT: leg=Drive2_ToCustoms sig=PACK:EW waited=5.7s t=6.9s
+WP: Drive2_ToCustoms wi=1 t=9.1s pos=(-7.3,-11.5) v=8.8m/s
+SIG_WAIT: leg=Drive2_ToCustoms sig=CUSTOMS:NS waited=9.0s t=21.3s
+WP: Drive2_ToCustoms wi=2 t=22.4s pos=(0.5,47.6) v=7.4m/s
+WP: Drive2_ToCustoms wi=3 t=24.8s pos=(15.8,56.7) v=8.9m/s
+WP: Drive2_ToCustoms wi=4 t=26.3s pos=(24.9,62.1) v=6.8m/s
+METRIC: Drive2_ToCustoms ok=True modal=False wi=5/5 time=26.3s redWait=14.6s driveOnly=11.7s dist=115.3m ideal=125.6m detour=0.0m end=(25.5,64.5) yaw=12.2
+PASS: Drive2_ToCustoms.ArrivedContinuous
+METRIC: Drive2_ExitCustoms revDist=14.8m time=2.6s
+WP: Drive2_ToBorderB wi=0 t=3.1s pos=(6.9,57.9) v=8.8m/s
+SHOT: 18b_r7_reefer_spike_zh_1280x720.png
+WP: Drive2_ToBorderB wi=1 t=8.2s pos=(-1.3,107.6) v=8.9m/s
+WP: Drive2_ToBorderB wi=2 t=14.3s pos=(97.6,115.4) v=24.2m/s
+WP: Drive2_ToBorderB wi=3 t=18.7s pos=(185.8,114.9) v=6.8m/s
+METRIC: Drive2_ToBorderB ok=True modal=False wi=4/4 time=18.7s redWait=0.0s driveOnly=18.7s dist=269.1m ideal=272.9m detour=0.0m end=(188.4,114.9) yaw=88.5
+PASS: Drive2_ToBorderB.ArrivedContinuous
+METRIC: Drive2_TotalSlaElapsed=1151s deadline=95s
+FAIL: Sla.Drive2_BorderB_OnTime95s
+SHOT: 19_r7_landport_b_panorama_1280x720.png
+PASS: Drive2.SummaryOpened
+PASS: Drive2.MfnOverdraftClaimAllApplied
+PASS: Drive2.ErpMathExact
+SHOT: 20_r7_erp_mfn_od_zh_1280x720.png
+SHOT: 21_r7_erp_mfn_od_en_1280x720.png
+METRIC: HolidayRush76_Check Drive1=98.2s (<=76:False) Drive2=115.1s (<=76:False)
+FAIL: Sla.HolidayRush76_FeasibleAt90kmh
+PASS: History.FileSaved
+PASS: History.ZeroPiiSaved

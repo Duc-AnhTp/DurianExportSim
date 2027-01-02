@@ -1,0 +1,17 @@
+{
+  "name": "porttrip-harbor-town-v8-preview",
+  "main": "src/preview-index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": [],
+  "assets": {
+    "directory": "../public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/game", "/game/", "/game/index.html", "/game/Build/*.wasm", "/", "/index.html"]
+  },
+  "vars": {
+    "APP_VERSION": "r7-cloud-v8-preview"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

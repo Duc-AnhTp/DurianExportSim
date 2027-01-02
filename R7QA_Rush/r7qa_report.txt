@@ -1,0 +1,389 @@
+﻿R7QA_SUMMARY: passed=82 failed=1
+PASS: AppFound
+RUSH_MATRIX_ENV: vmax=25.0m/s (90.0km/h) cycle=17.6s G=6.5 Y=1.4 AR=0.9
+PASS: BorderB_FastInspect_p0.SignedToBank
+PASS: BorderB_FastInspect_p0.DeadlineExact
+SIG_WAIT: leg=BorderB_FastInspect_p0_ToBank sig=BANK:EW waited=5.4s t=9.4s
+WP: BorderB_FastInspect_p0_ToBank wi=0 t=10.5s pos=(-87.5,-96.8) v=7.3m/s
+WP: BorderB_FastInspect_p0_ToBank wi=1 t=12.4s pos=(-96.6,-107.8) v=6.9m/s
+METRIC: BorderB_FastInspect_p0_ToBank ok=True modal=False wi=2/2 time=12.4s redWait=5.4s driveOnly=7.0s dist=82.7m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=176.9
+PASS: BorderB_FastInspect_p0_ToBank.ArrivedContinuous
+METRIC: BorderB_FastInspect_p0_ExitBank revDist=11.8m time=2.1s
+WP: BorderB_FastInspect_p0_ToAgroA wi=0 t=0.0s pos=(-97.1,-98.6) v=0.4m/s
+WP: BorderB_FastInspect_p0_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: BorderB_FastInspect_p0_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.4) v=8.8m/s
+WP: BorderB_FastInspect_p0_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.5) v=6.7m/s
+METRIC: BorderB_FastInspect_p0_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.3m ideal=163.0m detour=0.0m end=(-188.9,-32.9) yaw=284.2
+PASS: BorderB_FastInspect_p0_ToAgroA.ArrivedContinuous
+METRIC: BorderB_FastInspect_p0_ExitAgroA revDist=11.8m time=2.1s
+WP: BorderB_FastInspect_p0_ToPack wi=0 t=0.0s pos=(-177.6,-35.8) v=0.4m/s
+WP: BorderB_FastInspect_p0_ToPack wi=1 t=3.0s pos=(-182.1,-17.2) v=8.9m/s
+WP: BorderB_FastInspect_p0_ToPack wi=2 t=8.2s pos=(-102.5,-9.5) v=23.2m/s
+WP: BorderB_FastInspect_p0_ToPack wi=3 t=11.9s pos=(-32.0,-10.3) v=8.8m/s
+WP: BorderB_FastInspect_p0_ToPack wi=4 t=13.3s pos=(-23.2,-16.8) v=6.9m/s
+METRIC: BorderB_FastInspect_p0_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=186.8m ideal=193.9m detour=0.0m end=(-22.6,-19.2) yaw=166.5
+PASS: BorderB_FastInspect_p0_ToPack.ArrivedContinuous
+METRIC: BorderB_FastInspect_p0_ExitPack revDist=11.8m time=2.1s
+WP: BorderB_FastInspect_p0_ToCustoms wi=0 t=0.0s pos=(-25.3,-7.8) v=0.4m/s
+SIG_WAIT: leg=BorderB_FastInspect_p0_ToCustoms sig=PACK:EW waited=10.8s t=12.0s
+WP: BorderB_FastInspect_p0_ToCustoms wi=1 t=14.2s pos=(-7.3,-11.4) v=8.9m/s
+SIG_WAIT: leg=BorderB_FastInspect_p0_ToCustoms sig=CUSTOMS:NS waited=0.3s t=17.8s
+WP: BorderB_FastInspect_p0_ToCustoms wi=2 t=19.1s pos=(0.7,47.6) v=8.8m/s
+WP: BorderB_FastInspect_p0_ToCustoms wi=3 t=21.5s pos=(15.8,57.0) v=8.8m/s
+WP: BorderB_FastInspect_p0_ToCustoms wi=4 t=23.0s pos=(25.1,62.2) v=6.8m/s
+METRIC: BorderB_FastInspect_p0_ToCustoms ok=True modal=False wi=5/5 time=23.0s redWait=11.0s driveOnly=12.0s dist=115.9m ideal=125.7m detour=0.0m end=(25.7,64.6) yaw=12.6
+PASS: BorderB_FastInspect_p0_ToCustoms.ArrivedContinuous
+PASS: BorderB_FastInspect_p0.CustomsChoiceExpected
+PASS: BorderB_FastInspect_p0.CustomsFeeExpected
+METRIC: BorderB_FastInspect_p0_ExitCustoms revDist=14.8m time=2.6s
+WP: BorderB_FastInspect_p0_ToDest wi=0 t=3.1s pos=(6.9,58.0) v=8.9m/s
+WP: BorderB_FastInspect_p0_ToDest wi=1 t=8.2s pos=(-1.3,107.6) v=8.8m/s
+WP: BorderB_FastInspect_p0_ToDest wi=2 t=14.3s pos=(97.6,115.4) v=24.2m/s
+WP: BorderB_FastInspect_p0_ToDest wi=3 t=18.8s pos=(185.8,114.9) v=6.8m/s
+METRIC: BorderB_FastInspect_p0_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=269.3m ideal=273.0m detour=0.0m end=(188.3,114.9) yaw=88.6
+PASS: BorderB_FastInspect_p0_ToDest.ArrivedContinuous
+RUSH_RESULT: BorderB_FastInspect_p0 dest=BorderB depPhase=0.0s fastEvt=True totalSla=98.4s deadline=95s redWait=16.5s onTime=False
+FAIL: BorderB_FastInspect_p0.OnTime95s
+PASS: Rush76_PortA_p0.0.SignedToBank
+PASS: Rush76_PortA_p0.0.DeadlineExact
+SIG_WAIT: leg=Rush76_PortA_p0.0_ToBank sig=BANK:EW waited=5.4s t=9.4s
+WP: Rush76_PortA_p0.0_ToBank wi=0 t=10.5s pos=(-87.5,-96.8) v=7.3m/s
+WP: Rush76_PortA_p0.0_ToBank wi=1 t=12.4s pos=(-96.6,-107.9) v=6.8m/s
+METRIC: Rush76_PortA_p0.0_ToBank ok=True modal=False wi=2/2 time=12.4s redWait=5.4s driveOnly=7.0s dist=82.8m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=176.1
+PASS: Rush76_PortA_p0.0_ToBank.ArrivedContinuous
+METRIC: Rush76_PortA_p0.0_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_PortA_p0.0_ToAgroA wi=0 t=0.0s pos=(-97.3,-98.6) v=0.4m/s
+WP: Rush76_PortA_p0.0_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Rush76_PortA_p0.0_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.4) v=8.8m/s
+WP: Rush76_PortA_p0.0_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.6) v=6.7m/s
+METRIC: Rush76_PortA_p0.0_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.2m detour=0.0m end=(-188.9,-33.0) yaw=284.0
+PASS: Rush76_PortA_p0.0_ToAgroA.ArrivedContinuous
+METRIC: Rush76_PortA_p0.0_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_PortA_p0.0_ToPack wi=0 t=0.0s pos=(-177.6,-35.8) v=0.4m/s
+WP: Rush76_PortA_p0.0_ToPack wi=1 t=3.0s pos=(-182.1,-17.2) v=8.9m/s
+WP: Rush76_PortA_p0.0_ToPack wi=2 t=8.2s pos=(-102.4,-9.5) v=23.2m/s
+WP: Rush76_PortA_p0.0_ToPack wi=3 t=11.9s pos=(-32.0,-10.3) v=8.8m/s
+WP: Rush76_PortA_p0.0_ToPack wi=4 t=13.3s pos=(-23.2,-16.8) v=6.9m/s
+METRIC: Rush76_PortA_p0.0_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=186.8m ideal=193.9m detour=0.0m end=(-22.6,-19.2) yaw=166.5
+PASS: Rush76_PortA_p0.0_ToPack.ArrivedContinuous
+METRIC: Rush76_PortA_p0.0_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_PortA_p0.0_ToCustoms wi=0 t=0.0s pos=(-25.4,-7.8) v=0.4m/s
+SIG_WAIT: leg=Rush76_PortA_p0.0_ToCustoms sig=PACK:EW waited=10.8s t=11.9s
+WP: Rush76_PortA_p0.0_ToCustoms wi=1 t=14.2s pos=(-7.4,-11.4) v=8.9m/s
+SIG_WAIT: leg=Rush76_PortA_p0.0_ToCustoms sig=CUSTOMS:NS waited=0.3s t=17.7s
+WP: Rush76_PortA_p0.0_ToCustoms wi=2 t=19.1s pos=(0.7,47.5) v=8.8m/s
+WP: Rush76_PortA_p0.0_ToCustoms wi=3 t=21.5s pos=(15.8,57.0) v=8.8m/s
+WP: Rush76_PortA_p0.0_ToCustoms wi=4 t=23.0s pos=(25.1,62.2) v=6.8m/s
+METRIC: Rush76_PortA_p0.0_ToCustoms ok=True modal=False wi=5/5 time=23.0s redWait=11.0s driveOnly=12.0s dist=115.9m ideal=125.7m detour=0.0m end=(25.7,64.6) yaw=12.6
+PASS: Rush76_PortA_p0.0_ToCustoms.ArrivedContinuous
+PASS: Rush76_PortA_p0.0.CustomsChoiceExpected
+PASS: Rush76_PortA_p0.0.CustomsFeeExpected
+METRIC: Rush76_PortA_p0.0_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_PortA_p0.0_ToDest wi=0 t=3.2s pos=(6.8,57.9) v=8.9m/s
+WP: Rush76_PortA_p0.0_ToDest wi=1 t=8.2s pos=(-1.3,107.7) v=8.8m/s
+WP: Rush76_PortA_p0.0_ToDest wi=2 t=14.2s pos=(-87.7,115.6) v=23.6m/s
+WP: Rush76_PortA_p0.0_ToDest wi=3 t=18.8s pos=(-180.8,114.8) v=6.8m/s
+METRIC: Rush76_PortA_p0.0_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=264.1m ideal=268.0m detour=0.0m end=(-183.3,114.9) yaw=272.4
+PASS: Rush76_PortA_p0.0_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_PortA_p0.0 dest=PortA depPhase=0.0s fastEvt=True totalSla=98.6s deadline=76s redWait=16.4s onTime=False
+RUSH_INFO: Rush76_PortA_p0.0 onTime76=False delta=+22.6s
+PASS: Rush76_BorderB_p0.0.SignedToBank
+PASS: Rush76_BorderB_p0.0.DeadlineExact
+SIG_WAIT: leg=Rush76_BorderB_p0.0_ToBank sig=BANK:EW waited=5.4s t=9.4s
+WP: Rush76_BorderB_p0.0_ToBank wi=0 t=10.5s pos=(-87.5,-96.8) v=7.3m/s
+WP: Rush76_BorderB_p0.0_ToBank wi=1 t=12.4s pos=(-96.6,-107.9) v=6.8m/s
+METRIC: Rush76_BorderB_p0.0_ToBank ok=True modal=False wi=2/2 time=12.4s redWait=5.4s driveOnly=7.0s dist=82.8m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=176.0
+PASS: Rush76_BorderB_p0.0_ToBank.ArrivedContinuous
+METRIC: Rush76_BorderB_p0.0_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p0.0_ToAgroA wi=0 t=0.0s pos=(-97.3,-98.6) v=0.4m/s
+WP: Rush76_BorderB_p0.0_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Rush76_BorderB_p0.0_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.4) v=8.8m/s
+WP: Rush76_BorderB_p0.0_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.6) v=6.8m/s
+METRIC: Rush76_BorderB_p0.0_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.2m detour=0.0m end=(-189.0,-33.1) yaw=282.3
+PASS: Rush76_BorderB_p0.0_ToAgroA.ArrivedContinuous
+METRIC: Rush76_BorderB_p0.0_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p0.0_ToPack wi=0 t=0.0s pos=(-177.6,-35.6) v=0.4m/s
+WP: Rush76_BorderB_p0.0_ToPack wi=1 t=3.0s pos=(-182.3,-17.1) v=8.9m/s
+WP: Rush76_BorderB_p0.0_ToPack wi=2 t=8.2s pos=(-102.4,-9.5) v=23.2m/s
+WP: Rush76_BorderB_p0.0_ToPack wi=3 t=11.8s pos=(-31.9,-10.3) v=8.9m/s
+WP: Rush76_BorderB_p0.0_ToPack wi=4 t=13.3s pos=(-23.0,-16.9) v=6.9m/s
+METRIC: Rush76_BorderB_p0.0_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.1m ideal=193.8m detour=0.0m end=(-22.5,-19.4) yaw=168.6
+PASS: Rush76_BorderB_p0.0_ToPack.ArrivedContinuous
+METRIC: Rush76_BorderB_p0.0_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p0.0_ToCustoms wi=0 t=0.0s pos=(-24.8,-7.9) v=0.4m/s
+SIG_WAIT: leg=Rush76_BorderB_p0.0_ToCustoms sig=PACK:EW waited=10.7s t=11.9s
+WP: Rush76_BorderB_p0.0_ToCustoms wi=1 t=14.1s pos=(-7.3,-11.6) v=8.8m/s
+SIG_WAIT: leg=Rush76_BorderB_p0.0_ToCustoms sig=CUSTOMS:NS waited=0.3s t=17.7s
+WP: Rush76_BorderB_p0.0_ToCustoms wi=2 t=19.0s pos=(0.6,47.5) v=8.8m/s
+WP: Rush76_BorderB_p0.0_ToCustoms wi=3 t=21.4s pos=(15.8,57.1) v=8.9m/s
+WP: Rush76_BorderB_p0.0_ToCustoms wi=4 t=22.9s pos=(25.3,62.3) v=6.8m/s
+METRIC: Rush76_BorderB_p0.0_ToCustoms ok=True modal=False wi=5/5 time=22.9s redWait=11.0s driveOnly=11.9s dist=116.0m ideal=125.4m detour=0.0m end=(25.9,64.7) yaw=12.4
+PASS: Rush76_BorderB_p0.0_ToCustoms.ArrivedContinuous
+PASS: Rush76_BorderB_p0.0.CustomsChoiceExpected
+PASS: Rush76_BorderB_p0.0.CustomsFeeExpected
+METRIC: Rush76_BorderB_p0.0_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_BorderB_p0.0_ToDest wi=0 t=3.2s pos=(6.9,57.9) v=8.9m/s
+WP: Rush76_BorderB_p0.0_ToDest wi=1 t=8.2s pos=(-1.3,107.6) v=8.9m/s
+WP: Rush76_BorderB_p0.0_ToDest wi=2 t=14.4s pos=(97.6,115.4) v=24.2m/s
+WP: Rush76_BorderB_p0.0_ToDest wi=3 t=18.8s pos=(185.8,114.9) v=6.9m/s
+METRIC: Rush76_BorderB_p0.0_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=269.5m ideal=273.2m detour=0.0m end=(188.3,114.9) yaw=88.6
+PASS: Rush76_BorderB_p0.0_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_BorderB_p0.0 dest=BorderB depPhase=0.0s fastEvt=True totalSla=98.4s deadline=76s redWait=16.4s onTime=False
+RUSH_INFO: Rush76_BorderB_p0.0 onTime76=False delta=+22.4s
+PASS: Rush76_PortA_p4.4.SignedToBank
+PASS: Rush76_PortA_p4.4.DeadlineExact
+SIG_WAIT: leg=Rush76_PortA_p4.4_ToBank sig=BANK:EW waited=1.0s t=5.0s
+WP: Rush76_PortA_p4.4_ToBank wi=0 t=5.8s pos=(-87.5,-96.8) v=8.8m/s
+WP: Rush76_PortA_p4.4_ToBank wi=1 t=7.7s pos=(-96.7,-107.9) v=6.8m/s
+METRIC: Rush76_PortA_p4.4_ToBank ok=True modal=False wi=2/2 time=7.7s redWait=1.0s driveOnly=6.7s dist=82.9m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=174.5
+PASS: Rush76_PortA_p4.4_ToBank.ArrivedContinuous
+METRIC: Rush76_PortA_p4.4_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_PortA_p4.4_ToAgroA wi=0 t=0.0s pos=(-97.6,-98.7) v=0.4m/s
+WP: Rush76_PortA_p4.4_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Rush76_PortA_p4.4_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.5) v=8.9m/s
+WP: Rush76_PortA_p4.4_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.6) v=6.8m/s
+METRIC: Rush76_PortA_p4.4_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.4m detour=0.0m end=(-189.0,-33.0) yaw=282.8
+PASS: Rush76_PortA_p4.4_ToAgroA.ArrivedContinuous
+METRIC: Rush76_PortA_p4.4_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_PortA_p4.4_ToPack wi=0 t=0.0s pos=(-177.6,-35.6) v=0.4m/s
+WP: Rush76_PortA_p4.4_ToPack wi=1 t=3.0s pos=(-182.3,-17.1) v=8.9m/s
+WP: Rush76_PortA_p4.4_ToPack wi=2 t=8.2s pos=(-102.4,-9.5) v=23.2m/s
+WP: Rush76_PortA_p4.4_ToPack wi=3 t=11.8s pos=(-31.9,-10.3) v=8.9m/s
+WP: Rush76_PortA_p4.4_ToPack wi=4 t=13.3s pos=(-23.1,-16.9) v=6.8m/s
+METRIC: Rush76_PortA_p4.4_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.0m ideal=193.8m detour=0.0m end=(-22.5,-19.3) yaw=167.4
+PASS: Rush76_PortA_p4.4_ToPack.ArrivedContinuous
+METRIC: Rush76_PortA_p4.4_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_PortA_p4.4_ToCustoms wi=0 t=0.0s pos=(-25.1,-7.8) v=0.4m/s
+SIG_WAIT: leg=Rush76_PortA_p4.4_ToCustoms sig=PACK:EW waited=11.0s t=12.2s
+WP: Rush76_PortA_p4.4_ToCustoms wi=1 t=14.4s pos=(-7.3,-11.5) v=8.9m/s
+SIG_WAIT: leg=Rush76_PortA_p4.4_ToCustoms sig=CUSTOMS:NS waited=0.3s t=18.0s
+WP: Rush76_PortA_p4.4_ToCustoms wi=2 t=19.4s pos=(0.6,47.6) v=8.9m/s
+WP: Rush76_PortA_p4.4_ToCustoms wi=3 t=21.8s pos=(15.8,57.0) v=8.8m/s
+WP: Rush76_PortA_p4.4_ToCustoms wi=4 t=23.3s pos=(25.2,62.3) v=6.7m/s
+METRIC: Rush76_PortA_p4.4_ToCustoms ok=True modal=False wi=5/5 time=23.3s redWait=11.3s driveOnly=12.0s dist=116.0m ideal=125.5m detour=0.0m end=(25.7,64.6) yaw=12.3
+PASS: Rush76_PortA_p4.4_ToCustoms.ArrivedContinuous
+PASS: Rush76_PortA_p4.4.CustomsChoiceExpected
+PASS: Rush76_PortA_p4.4.CustomsFeeExpected
+METRIC: Rush76_PortA_p4.4_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_PortA_p4.4_ToDest wi=0 t=3.2s pos=(6.8,58.0) v=8.9m/s
+WP: Rush76_PortA_p4.4_ToDest wi=1 t=8.2s pos=(-1.3,107.6) v=8.8m/s
+WP: Rush76_PortA_p4.4_ToDest wi=2 t=14.2s pos=(-87.5,115.6) v=23.6m/s
+WP: Rush76_PortA_p4.4_ToDest wi=3 t=18.8s pos=(-180.8,114.8) v=6.8m/s
+METRIC: Rush76_PortA_p4.4_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=264.2m ideal=268.1m detour=0.0m end=(-183.3,114.9) yaw=272.4
+PASS: Rush76_PortA_p4.4_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_PortA_p4.4 dest=PortA depPhase=4.4s fastEvt=True totalSla=94.1s deadline=76s redWait=12.3s onTime=False
+RUSH_INFO: Rush76_PortA_p4.4 onTime76=False delta=+18.1s
+PASS: Rush76_BorderB_p4.4.SignedToBank
+PASS: Rush76_BorderB_p4.4.DeadlineExact
+SIG_WAIT: leg=Rush76_BorderB_p4.4_ToBank sig=BANK:EW waited=1.0s t=5.0s
+WP: Rush76_BorderB_p4.4_ToBank wi=0 t=5.9s pos=(-87.5,-96.8) v=8.8m/s
+WP: Rush76_BorderB_p4.4_ToBank wi=1 t=7.7s pos=(-96.7,-107.9) v=6.8m/s
+METRIC: Rush76_BorderB_p4.4_ToBank ok=True modal=False wi=2/2 time=7.7s redWait=1.0s driveOnly=6.7s dist=82.9m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=174.5
+PASS: Rush76_BorderB_p4.4_ToBank.ArrivedContinuous
+METRIC: Rush76_BorderB_p4.4_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p4.4_ToAgroA wi=0 t=0.0s pos=(-97.6,-98.7) v=0.4m/s
+WP: Rush76_BorderB_p4.4_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Rush76_BorderB_p4.4_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.4) v=8.9m/s
+WP: Rush76_BorderB_p4.4_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.6) v=6.8m/s
+METRIC: Rush76_BorderB_p4.4_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.4m detour=0.0m end=(-189.0,-33.0) yaw=282.8
+PASS: Rush76_BorderB_p4.4_ToAgroA.ArrivedContinuous
+METRIC: Rush76_BorderB_p4.4_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p4.4_ToPack wi=0 t=0.0s pos=(-177.6,-35.6) v=0.4m/s
+WP: Rush76_BorderB_p4.4_ToPack wi=1 t=3.0s pos=(-182.3,-17.1) v=8.9m/s
+WP: Rush76_BorderB_p4.4_ToPack wi=2 t=8.2s pos=(-102.4,-9.5) v=23.2m/s
+WP: Rush76_BorderB_p4.4_ToPack wi=3 t=11.8s pos=(-31.9,-10.3) v=8.9m/s
+WP: Rush76_BorderB_p4.4_ToPack wi=4 t=13.3s pos=(-23.1,-16.9) v=6.8m/s
+METRIC: Rush76_BorderB_p4.4_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.0m ideal=193.8m detour=0.0m end=(-22.5,-19.3) yaw=167.4
+PASS: Rush76_BorderB_p4.4_ToPack.ArrivedContinuous
+METRIC: Rush76_BorderB_p4.4_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p4.4_ToCustoms wi=0 t=0.0s pos=(-25.1,-7.8) v=0.4m/s
+SIG_WAIT: leg=Rush76_BorderB_p4.4_ToCustoms sig=PACK:EW waited=11.0s t=12.2s
+WP: Rush76_BorderB_p4.4_ToCustoms wi=1 t=14.4s pos=(-7.3,-11.5) v=8.9m/s
+SIG_WAIT: leg=Rush76_BorderB_p4.4_ToCustoms sig=CUSTOMS:NS waited=0.3s t=18.0s
+WP: Rush76_BorderB_p4.4_ToCustoms wi=2 t=19.4s pos=(0.6,47.6) v=8.9m/s
+WP: Rush76_BorderB_p4.4_ToCustoms wi=3 t=21.8s pos=(15.8,57.0) v=8.8m/s
+WP: Rush76_BorderB_p4.4_ToCustoms wi=4 t=23.3s pos=(25.2,62.3) v=6.7m/s
+METRIC: Rush76_BorderB_p4.4_ToCustoms ok=True modal=False wi=5/5 time=23.3s redWait=11.3s driveOnly=12.0s dist=116.0m ideal=125.5m detour=0.0m end=(25.7,64.6) yaw=12.0
+PASS: Rush76_BorderB_p4.4_ToCustoms.ArrivedContinuous
+PASS: Rush76_BorderB_p4.4.CustomsChoiceExpected
+PASS: Rush76_BorderB_p4.4.CustomsFeeExpected
+METRIC: Rush76_BorderB_p4.4_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_BorderB_p4.4_ToDest wi=0 t=3.2s pos=(6.9,57.9) v=8.9m/s
+WP: Rush76_BorderB_p4.4_ToDest wi=1 t=8.2s pos=(-1.2,107.6) v=8.8m/s
+WP: Rush76_BorderB_p4.4_ToDest wi=2 t=14.3s pos=(97.5,115.4) v=24.2m/s
+WP: Rush76_BorderB_p4.4_ToDest wi=3 t=18.8s pos=(185.8,114.9) v=6.8m/s
+METRIC: Rush76_BorderB_p4.4_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=269.3m ideal=273.1m detour=0.0m end=(188.3,114.9) yaw=88.6
+PASS: Rush76_BorderB_p4.4_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_BorderB_p4.4 dest=BorderB depPhase=4.4s fastEvt=True totalSla=94.0s deadline=76s redWait=12.3s onTime=False
+RUSH_INFO: Rush76_BorderB_p4.4 onTime76=False delta=+18.0s
+PASS: Rush76_PortA_p8.8.SignedToBank
+PASS: Rush76_PortA_p8.8.DeadlineExact
+WP: Rush76_PortA_p8.8_ToBank wi=0 t=5.6s pos=(-87.5,-96.8) v=8.9m/s
+WP: Rush76_PortA_p8.8_ToBank wi=1 t=7.4s pos=(-96.7,-107.9) v=7.0m/s
+METRIC: Rush76_PortA_p8.8_ToBank ok=True modal=False wi=2/2 time=7.4s redWait=0.0s driveOnly=7.4s dist=82.9m ideal=88.9m detour=0.0m end=(-96.6,-110.4) yaw=176.1
+PASS: Rush76_PortA_p8.8_ToBank.ArrivedContinuous
+METRIC: Rush76_PortA_p8.8_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_PortA_p8.8_ToAgroA wi=0 t=0.0s pos=(-97.4,-98.7) v=0.4m/s
+WP: Rush76_PortA_p8.8_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Rush76_PortA_p8.8_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.5) v=8.8m/s
+WP: Rush76_PortA_p8.8_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.6) v=6.7m/s
+METRIC: Rush76_PortA_p8.8_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.2m detour=0.0m end=(-188.9,-33.1) yaw=282.6
+PASS: Rush76_PortA_p8.8_ToAgroA.ArrivedContinuous
+METRIC: Rush76_PortA_p8.8_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_PortA_p8.8_ToPack wi=0 t=0.0s pos=(-177.5,-35.6) v=0.4m/s
+WP: Rush76_PortA_p8.8_ToPack wi=1 t=3.0s pos=(-182.2,-17.1) v=8.9m/s
+WP: Rush76_PortA_p8.8_ToPack wi=2 t=8.2s pos=(-102.4,-9.5) v=23.2m/s
+WP: Rush76_PortA_p8.8_ToPack wi=3 t=11.8s pos=(-32.0,-10.3) v=8.9m/s
+WP: Rush76_PortA_p8.8_ToPack wi=4 t=13.3s pos=(-23.1,-16.8) v=6.8m/s
+METRIC: Rush76_PortA_p8.8_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.0m ideal=193.9m detour=0.0m end=(-22.5,-19.3) yaw=167.3
+PASS: Rush76_PortA_p8.8_ToPack.ArrivedContinuous
+METRIC: Rush76_PortA_p8.8_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_PortA_p8.8_ToCustoms wi=0 t=0.0s pos=(-25.1,-7.9) v=0.4m/s
+SIG_WAIT: leg=Rush76_PortA_p8.8_ToCustoms sig=PACK:EW waited=6.9s t=8.1s
+WP: Rush76_PortA_p8.8_ToCustoms wi=1 t=10.3s pos=(-7.3,-11.5) v=8.9m/s
+SIG_WAIT: leg=Rush76_PortA_p8.8_ToCustoms sig=CUSTOMS:NS waited=0.3s t=13.9s
+WP: Rush76_PortA_p8.8_ToCustoms wi=2 t=15.2s pos=(0.6,47.6) v=8.9m/s
+WP: Rush76_PortA_p8.8_ToCustoms wi=3 t=17.6s pos=(15.8,57.0) v=8.8m/s
+WP: Rush76_PortA_p8.8_ToCustoms wi=4 t=19.1s pos=(25.2,62.2) v=6.8m/s
+METRIC: Rush76_PortA_p8.8_ToCustoms ok=True modal=False wi=5/5 time=19.1s redWait=7.2s driveOnly=12.0s dist=116.0m ideal=125.5m detour=0.0m end=(25.7,64.7) yaw=11.3
+PASS: Rush76_PortA_p8.8_ToCustoms.ArrivedContinuous
+PASS: Rush76_PortA_p8.8.CustomsChoiceExpected
+PASS: Rush76_PortA_p8.8.CustomsFeeExpected
+METRIC: Rush76_PortA_p8.8_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_PortA_p8.8_ToDest wi=0 t=3.1s pos=(6.9,57.9) v=8.9m/s
+WP: Rush76_PortA_p8.8_ToDest wi=1 t=8.2s pos=(-1.3,107.7) v=8.9m/s
+WP: Rush76_PortA_p8.8_ToDest wi=2 t=14.2s pos=(-87.6,115.6) v=23.6m/s
+WP: Rush76_PortA_p8.8_ToDest wi=3 t=18.9s pos=(-180.8,114.8) v=6.8m/s
+METRIC: Rush76_PortA_p8.8_ToDest ok=True modal=False wi=4/4 time=18.9s redWait=0.0s driveOnly=18.9s dist=264.4m ideal=268.3m detour=0.0m end=(-183.3,114.9) yaw=272.3
+PASS: Rush76_PortA_p8.8_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_PortA_p8.8 dest=PortA depPhase=8.8s fastEvt=True totalSla=89.7s deadline=76s redWait=7.2s onTime=False
+RUSH_INFO: Rush76_PortA_p8.8 onTime76=False delta=+13.7s
+PASS: Rush76_BorderB_p8.8.SignedToBank
+PASS: Rush76_BorderB_p8.8.DeadlineExact
+WP: Rush76_BorderB_p8.8_ToBank wi=0 t=5.6s pos=(-87.5,-96.8) v=8.9m/s
+WP: Rush76_BorderB_p8.8_ToBank wi=1 t=7.4s pos=(-96.7,-107.9) v=6.8m/s
+METRIC: Rush76_BorderB_p8.8_ToBank ok=True modal=False wi=2/2 time=7.4s redWait=0.0s driveOnly=7.4s dist=82.9m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=175.2
+PASS: Rush76_BorderB_p8.8_ToBank.ArrivedContinuous
+METRIC: Rush76_BorderB_p8.8_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p8.8_ToAgroA wi=0 t=0.0s pos=(-97.5,-98.7) v=0.4m/s
+WP: Rush76_BorderB_p8.8_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Rush76_BorderB_p8.8_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.5) v=9.0m/s
+WP: Rush76_BorderB_p8.8_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.5) v=6.8m/s
+METRIC: Rush76_BorderB_p8.8_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.3m ideal=163.3m detour=0.0m end=(-189.0,-33.0) yaw=282.8
+PASS: Rush76_BorderB_p8.8_ToAgroA.ArrivedContinuous
+METRIC: Rush76_BorderB_p8.8_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p8.8_ToPack wi=0 t=0.0s pos=(-177.6,-35.6) v=0.4m/s
+WP: Rush76_BorderB_p8.8_ToPack wi=1 t=3.0s pos=(-182.3,-17.1) v=8.9m/s
+WP: Rush76_BorderB_p8.8_ToPack wi=2 t=8.2s pos=(-102.4,-9.5) v=23.2m/s
+WP: Rush76_BorderB_p8.8_ToPack wi=3 t=11.8s pos=(-31.9,-10.3) v=8.9m/s
+WP: Rush76_BorderB_p8.8_ToPack wi=4 t=13.3s pos=(-23.0,-16.9) v=6.8m/s
+METRIC: Rush76_BorderB_p8.8_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.1m ideal=193.8m detour=0.0m end=(-22.5,-19.3) yaw=168.4
+PASS: Rush76_BorderB_p8.8_ToPack.ArrivedContinuous
+METRIC: Rush76_BorderB_p8.8_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p8.8_ToCustoms wi=0 t=0.0s pos=(-24.9,-7.8) v=0.4m/s
+SIG_WAIT: leg=Rush76_BorderB_p8.8_ToCustoms sig=PACK:EW waited=6.9s t=8.1s
+WP: Rush76_BorderB_p8.8_ToCustoms wi=1 t=10.3s pos=(-7.3,-11.5) v=8.8m/s
+SIG_WAIT: leg=Rush76_BorderB_p8.8_ToCustoms sig=CUSTOMS:NS waited=0.3s t=13.9s
+WP: Rush76_BorderB_p8.8_ToCustoms wi=2 t=15.2s pos=(0.7,47.6) v=8.8m/s
+WP: Rush76_BorderB_p8.8_ToCustoms wi=3 t=17.6s pos=(15.8,57.0) v=8.9m/s
+WP: Rush76_BorderB_p8.8_ToCustoms wi=4 t=19.1s pos=(25.1,62.2) v=6.8m/s
+METRIC: Rush76_BorderB_p8.8_ToCustoms ok=True modal=False wi=5/5 time=19.1s redWait=7.2s driveOnly=11.9s dist=115.7m ideal=125.6m detour=0.0m end=(25.7,64.6) yaw=12.7
+PASS: Rush76_BorderB_p8.8_ToCustoms.ArrivedContinuous
+PASS: Rush76_BorderB_p8.8.CustomsChoiceExpected
+PASS: Rush76_BorderB_p8.8.CustomsFeeExpected
+METRIC: Rush76_BorderB_p8.8_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_BorderB_p8.8_ToDest wi=0 t=3.2s pos=(6.8,58.0) v=8.7m/s
+WP: Rush76_BorderB_p8.8_ToDest wi=1 t=8.2s pos=(-1.3,107.7) v=8.8m/s
+WP: Rush76_BorderB_p8.8_ToDest wi=2 t=14.4s pos=(97.7,115.3) v=24.2m/s
+WP: Rush76_BorderB_p8.8_ToDest wi=3 t=18.8s pos=(185.8,114.9) v=6.9m/s
+METRIC: Rush76_BorderB_p8.8_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=269.4m ideal=272.9m detour=0.0m end=(188.3,114.9) yaw=88.6
+PASS: Rush76_BorderB_p8.8_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_BorderB_p8.8 dest=BorderB depPhase=8.8s fastEvt=True totalSla=89.6s deadline=76s redWait=7.2s onTime=False
+RUSH_INFO: Rush76_BorderB_p8.8 onTime76=False delta=+13.6s
+PASS: Rush76_PortA_p13.2.SignedToBank
+PASS: Rush76_PortA_p13.2.DeadlineExact
+SIG_WAIT: leg=Rush76_PortA_p13.2_ToBank sig=BANK:EW waited=9.8s t=13.8s
+WP: Rush76_PortA_p13.2_ToBank wi=0 t=14.9s pos=(-87.5,-96.8) v=7.3m/s
+WP: Rush76_PortA_p13.2_ToBank wi=1 t=16.8s pos=(-96.6,-107.9) v=6.8m/s
+METRIC: Rush76_PortA_p13.2_ToBank ok=True modal=False wi=2/2 time=16.8s redWait=9.8s driveOnly=7.0s dist=82.8m ideal=88.9m detour=0.0m end=(-96.5,-110.4) yaw=176.0
+PASS: Rush76_PortA_p13.2_ToBank.ArrivedContinuous
+METRIC: Rush76_PortA_p13.2_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_PortA_p13.2_ToAgroA wi=0 t=0.0s pos=(-97.3,-98.6) v=0.4m/s
+WP: Rush76_PortA_p13.2_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.9m/s
+WP: Rush76_PortA_p13.2_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.4) v=8.8m/s
+WP: Rush76_PortA_p13.2_ToAgroA wi=3 t=12.9s pos=(-186.5,-33.6) v=6.8m/s
+METRIC: Rush76_PortA_p13.2_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.2m ideal=163.2m detour=0.0m end=(-189.0,-33.1) yaw=282.1
+PASS: Rush76_PortA_p13.2_ToAgroA.ArrivedContinuous
+METRIC: Rush76_PortA_p13.2_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_PortA_p13.2_ToPack wi=0 t=0.0s pos=(-177.6,-35.5) v=0.4m/s
+WP: Rush76_PortA_p13.2_ToPack wi=1 t=3.0s pos=(-182.3,-17.1) v=8.9m/s
+WP: Rush76_PortA_p13.2_ToPack wi=2 t=8.2s pos=(-102.5,-9.5) v=23.2m/s
+WP: Rush76_PortA_p13.2_ToPack wi=3 t=11.8s pos=(-32.0,-10.3) v=8.9m/s
+WP: Rush76_PortA_p13.2_ToPack wi=4 t=13.3s pos=(-23.1,-16.9) v=6.8m/s
+METRIC: Rush76_PortA_p13.2_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=187.0m ideal=193.8m detour=0.0m end=(-22.6,-19.3) yaw=167.9
+PASS: Rush76_PortA_p13.2_ToPack.ArrivedContinuous
+METRIC: Rush76_PortA_p13.2_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_PortA_p13.2_ToCustoms wi=0 t=0.0s pos=(-25.0,-7.8) v=0.4m/s
+SIG_WAIT: leg=Rush76_PortA_p13.2_ToCustoms sig=PACK:EW waited=10.7s t=11.9s
+WP: Rush76_PortA_p13.2_ToCustoms wi=1 t=14.1s pos=(-7.3,-11.5) v=8.9m/s
+SIG_WAIT: leg=Rush76_PortA_p13.2_ToCustoms sig=CUSTOMS:NS waited=0.3s t=17.7s
+WP: Rush76_PortA_p13.2_ToCustoms wi=2 t=19.1s pos=(0.6,47.6) v=8.9m/s
+WP: Rush76_PortA_p13.2_ToCustoms wi=3 t=21.5s pos=(15.8,57.0) v=8.8m/s
+WP: Rush76_PortA_p13.2_ToCustoms wi=4 t=23.0s pos=(25.1,62.2) v=6.9m/s
+METRIC: Rush76_PortA_p13.2_ToCustoms ok=True modal=False wi=5/5 time=23.0s redWait=11.0s driveOnly=12.0s dist=116.0m ideal=125.5m detour=0.0m end=(25.7,64.6) yaw=12.8
+PASS: Rush76_PortA_p13.2_ToCustoms.ArrivedContinuous
+PASS: Rush76_PortA_p13.2.CustomsChoiceExpected
+PASS: Rush76_PortA_p13.2.CustomsFeeExpected
+METRIC: Rush76_PortA_p13.2_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_PortA_p13.2_ToDest wi=0 t=3.2s pos=(6.8,58.0) v=8.9m/s
+WP: Rush76_PortA_p13.2_ToDest wi=1 t=8.2s pos=(-1.3,107.7) v=8.9m/s
+WP: Rush76_PortA_p13.2_ToDest wi=2 t=14.2s pos=(-87.6,115.6) v=23.6m/s
+WP: Rush76_PortA_p13.2_ToDest wi=3 t=18.8s pos=(-180.8,114.8) v=8.8m/s
+METRIC: Rush76_PortA_p13.2_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=264.3m ideal=267.9m detour=0.0m end=(-185.0,114.9) yaw=272.4
+PASS: Rush76_PortA_p13.2_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_PortA_p13.2 dest=PortA depPhase=13.2s fastEvt=True totalSla=103.1s deadline=76s redWait=20.8s onTime=False
+RUSH_INFO: Rush76_PortA_p13.2 onTime76=False delta=+27.1s
+PASS: Rush76_BorderB_p13.2.SignedToBank
+PASS: Rush76_BorderB_p13.2.DeadlineExact
+SIG_WAIT: leg=Rush76_BorderB_p13.2_ToBank sig=BANK:EW waited=9.8s t=13.8s
+WP: Rush76_BorderB_p13.2_ToBank wi=0 t=14.9s pos=(-87.5,-96.8) v=7.1m/s
+WP: Rush76_BorderB_p13.2_ToBank wi=1 t=16.8s pos=(-96.6,-107.8) v=6.8m/s
+METRIC: Rush76_BorderB_p13.2_ToBank ok=True modal=False wi=2/2 time=16.8s redWait=9.8s driveOnly=7.0s dist=82.6m ideal=88.9m detour=0.0m end=(-96.5,-110.3) yaw=177.3
+PASS: Rush76_BorderB_p13.2_ToBank.ArrivedContinuous
+METRIC: Rush76_BorderB_p13.2_ExitBank revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p13.2_ToAgroA wi=0 t=0.0s pos=(-97.1,-98.6) v=0.4m/s
+WP: Rush76_BorderB_p13.2_ToAgroA wi=1 t=6.6s pos=(-172.6,-101.1) v=8.8m/s
+WP: Rush76_BorderB_p13.2_ToAgroA wi=2 t=11.5s pos=(-180.7,-42.5) v=8.9m/s
+WP: Rush76_BorderB_p13.2_ToAgroA wi=3 t=12.9s pos=(-186.6,-33.5) v=6.8m/s
+METRIC: Rush76_BorderB_p13.2_ToAgroA ok=True modal=False wi=4/4 time=12.9s redWait=0.0s driveOnly=12.9s dist=154.5m ideal=163.0m detour=0.0m end=(-189.0,-32.9) yaw=283.6
+PASS: Rush76_BorderB_p13.2_ToAgroA.ArrivedContinuous
+METRIC: Rush76_BorderB_p13.2_ExitAgroA revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p13.2_ToPack wi=0 t=0.0s pos=(-177.6,-35.7) v=0.4m/s
+WP: Rush76_BorderB_p13.2_ToPack wi=1 t=3.0s pos=(-182.2,-17.2) v=8.9m/s
+WP: Rush76_BorderB_p13.2_ToPack wi=2 t=8.2s pos=(-102.3,-9.5) v=23.2m/s
+WP: Rush76_BorderB_p13.2_ToPack wi=3 t=11.9s pos=(-32.0,-10.3) v=8.9m/s
+WP: Rush76_BorderB_p13.2_ToPack wi=4 t=13.3s pos=(-23.1,-16.9) v=6.8m/s
+METRIC: Rush76_BorderB_p13.2_ToPack ok=True modal=False wi=5/5 time=13.3s redWait=0.0s driveOnly=13.3s dist=186.9m ideal=193.8m detour=0.0m end=(-22.5,-19.3) yaw=167.5
+PASS: Rush76_BorderB_p13.2_ToPack.ArrivedContinuous
+METRIC: Rush76_BorderB_p13.2_ExitPack revDist=11.8m time=2.1s
+WP: Rush76_BorderB_p13.2_ToCustoms wi=0 t=0.0s pos=(-25.1,-7.8) v=0.4m/s
+SIG_WAIT: leg=Rush76_BorderB_p13.2_ToCustoms sig=PACK:EW waited=10.7s t=11.9s
+WP: Rush76_BorderB_p13.2_ToCustoms wi=1 t=14.2s pos=(-7.3,-11.5) v=8.9m/s
+SIG_WAIT: leg=Rush76_BorderB_p13.2_ToCustoms sig=CUSTOMS:NS waited=0.3s t=17.8s
+WP: Rush76_BorderB_p13.2_ToCustoms wi=2 t=19.1s pos=(0.6,47.5) v=8.9m/s
+WP: Rush76_BorderB_p13.2_ToCustoms wi=3 t=21.5s pos=(15.8,57.0) v=8.8m/s
+WP: Rush76_BorderB_p13.2_ToCustoms wi=4 t=23.0s pos=(25.2,62.2) v=6.9m/s
+METRIC: Rush76_BorderB_p13.2_ToCustoms ok=True modal=False wi=5/5 time=23.0s redWait=11.0s driveOnly=12.0s dist=116.0m ideal=125.5m detour=0.0m end=(25.7,64.6) yaw=12.8
+PASS: Rush76_BorderB_p13.2_ToCustoms.ArrivedContinuous
+PASS: Rush76_BorderB_p13.2.CustomsChoiceExpected
+PASS: Rush76_BorderB_p13.2.CustomsFeeExpected
+METRIC: Rush76_BorderB_p13.2_ExitCustoms revDist=14.8m time=2.6s
+WP: Rush76_BorderB_p13.2_ToDest wi=0 t=3.2s pos=(6.9,58.0) v=8.9m/s
+WP: Rush76_BorderB_p13.2_ToDest wi=1 t=8.2s pos=(-1.3,107.7) v=8.9m/s
+WP: Rush76_BorderB_p13.2_ToDest wi=2 t=14.4s pos=(97.6,115.4) v=24.2m/s
+WP: Rush76_BorderB_p13.2_ToDest wi=3 t=18.8s pos=(185.8,114.9) v=6.9m/s
+METRIC: Rush76_BorderB_p13.2_ToDest ok=True modal=False wi=4/4 time=18.8s redWait=0.0s driveOnly=18.8s dist=269.5m ideal=273.0m detour=0.0m end=(188.3,114.9) yaw=88.6
+PASS: Rush76_BorderB_p13.2_ToDest.ArrivedContinuous
+RUSH_RESULT: Rush76_BorderB_p13.2 dest=BorderB depPhase=13.2s fastEvt=True totalSla=102.9s deadline=76s redWait=20.8s onTime=False
+RUSH_INFO: Rush76_BorderB_p13.2 onTime76=False delta=+26.9s
+RUSH_SUMMARY: PortA_onTime76=0/4 BorderB_onTime76=0/4

@@ -1,0 +1,35 @@
+MÙA VÀNG XUYÊN BIÊN GIỚI (v2.3.0) — HƯỚNG DẪN CHƠI & NỘP BÀI
+================================================================
+
+1. CÁCH MỞ GAME TRÊN WINDOWS (BẢN NGOẠI TUYẾN MONO ZIP)
+- Tải file ZIP từ kênh lớp chính thức và đối chiếu mã SHA-256 trong SHA256SUMS.txt.
+- Quét bằng Microsoft Defender trước khi mở.
+- Bấm chuột phải vào file ZIP -> chọn "Extract All..." (Giải nén tất cả) ra thư mục có quyền ghi
+  (ví dụ: D:\BaiTap\MuaVang\ hoặc đường dẫn tiếng Việt bình thường).
+- KHÔNG chạy trực tiếp file .exe bên trong cửa sổ ZIP.
+- Mở file MuaVang.exe để chơi ngoại tuyến.
+
+Lưu ý bảo mật:
+- Nếu Windows SmartScreen hoặc Defender hiển thị cảnh báo, KHÔNG TẮT bảo vệ và KHÔNG thêm ngoại lệ tùy tiện.
+- Hãy chụp màn hình thông báo lỗi, ghi lại mã SHA-256 của file ZIP và báo giảng viên / bộ phận CNTT.
+- Máy Mac (macOS) không chạy được file Windows .exe sau khi giải nén ZIP; vui lòng dùng đường dẫn WebGL HTTPS do lớp cung cấp.
+
+2. CÁCH CHƠI TRONG 5–10 PHÚT
+- Chọn ngôn ngữ ở góc trên phải (VI / EN / ZH).
+- Nhập MSSV (1–20 chữ/số Latin không dấu, giữ nguyên số 0 đầu nếu có) và Seed (1–16 chữ/số) do giảng viên giao.
+- Mỗi tháng điều chỉnh:
+  * Số container (công suất chuẩn 4, mở xưởng lên 6; tối đa 5 hoặc 7 nhưng quá tải sẽ giảm độ tươi, tăng rủi ro Vàng O và trừ PHC).
+  * Tỷ lệ liên kết nông dân vs mua tự do.
+  * Tỷ lệ vận tải đường bộ vs đường biển.
+  * Thời điểm kiểm nghiệm: tại vườn (an toàn hơn, thêm 3 ngày chờ) hoặc sau đóng cont.
+  * Thanh toán: trả ngay (98% tiền về cuối tháng sau bước chi) hoặc ký gửi (103%, còn 96% nếu uy tín khách <60; treo 60% sang tháng sau; bắt buộc ký gửi nếu uy tín khách <40).
+  * Đầu tư dài hạn: Kho cấp đông (2,4 tỷ, xong sau 2 tháng, hạn cuối T10) và Mở rộng xưởng (1,0 tỷ, xong sau 1 tháng, hạn cuối T11).
+- Mục tiêu:
+  * THẮNG (Đạt): Hoàn tất 12 tháng và Lợi nhuận tích lũy >= 4,0 tỷ (Hạng B >= 4, A >= 5, S >= 6 và PHC >= 80).
+  * THUA (Hạng F): Nợ đỉnh bước chi > 4,0 tỷ (Phá sản) HOẶC PHC < 20 (Thu hồi mã đóng gói), kể cả ở tháng 12.
+
+3. CÁCH NỘP BÀI CHO GIẢNG VIÊN
+- Ở màn hình Tổng kết (kể cả khi dừng sớm hạng F), nhấn "SAO CHÉP MÃ" (nếu máy chặn clipboard, bôi đen toàn bộ mã trong ô và nhấn Ctrl+C / Cmd+C).
+- Chụp toàn màn hình kết quả (Windows: Win+Shift+S; macOS: Shift+Command+4) rõ tên game, MSSV, Seed, phiên bản/mã luật, kết quả, lãi, nợ đỉnh, PHC và đầy đủ mã replay.
+- Nộp cả ảnh chụp và chuỗi mã replay một dòng qua kênh nộp bài riêng của lớp (không đăng MSSV công khai).
+- Kèm câu trả lời ngắn: "Nếu chơi lại, bạn đổi quyết định nào ở tháng nào, dựa vào con số gì?"
