@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "porttrip-cloud-erp",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": [],
+  "assets": {
+    "directory": "../public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/game", "/game/", "/game/index.html", "/game/Build/*.wasm", "/", "/index.html"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "porttrip-cloud-erp-db",
+      "database_id": "d777bd2a-c3e6-405e-8643-a89f983de107"
+    }
+  ],
+  "vars": {
+    "APP_VERSION": "r7-cloud-v9",
+    "WIN64_ZIP_NAME": "PortTrip-Win64.zip",
+    "RATE_LIMIT_PER_MIN": "30"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

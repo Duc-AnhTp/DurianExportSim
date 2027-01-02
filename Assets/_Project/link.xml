@@ -1,0 +1,7 @@
+<linker>
+  <!-- 保留物理、网络和序列化模块，避免网页构建时被裁剪。 -->
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all"/>
+  <assembly fullname="UnityEngine.UnityWebRequestModule" preserve="all"/>
+  <assembly fullname="UnityEngine.JSONSerializeModule" preserve="all"/>
+  <assembly fullname="Game.PortTrip.Core" preserve="all"/>
+</linker>

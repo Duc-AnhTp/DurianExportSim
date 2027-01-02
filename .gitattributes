@@ -1,0 +1,6 @@
+Assets/_Project/Fonts/*.txt text eol=lf
+*.command text eol=lf
+*.bat text eol=crlf
+*.sqlite binary
+*.obj text eol=lf
+*.mtl text eol=lf
