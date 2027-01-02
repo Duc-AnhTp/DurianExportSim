@@ -1,0 +1,7 @@
+<linker>
+  <!-- Preserve Physics primitives & UnityWebRequest against aggressive WebGL engine/managed stripping -->
+  <assembly fullname="UnityEngine.PhysicsModule" preserve="all"/>
+  <assembly fullname="UnityEngine.UnityWebRequestModule" preserve="all"/>
+  <assembly fullname="UnityEngine.JSONSerializeModule" preserve="all"/>
+  <assembly fullname="Game.PortTrip.Core" preserve="all"/>
+</linker>
