@@ -1,0 +1,39 @@
+# Unity generated folders
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# .NET CLI artifacts
+Tools/**/bin/
+Tools/**/obj/
+Tools/Sim/out/
+
+# IDE / OS
+.vs/
+.idea/
+.serena/
+.superpowers/
+*.sln
+/*.csproj
+/*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.DS_Store
+Thumbs.db
+
+# Raw third-party SFX inbox & generated screenshot audits
+Tools/Assets-Inbox/Kenney/interface-sounds/
+Tools/Assets-Inbox/Kenney/ui-audio/
+Tools/Assets-Inbox/Kenney/ui-pack/
+Artifacts/UIAudit/

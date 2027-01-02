@@ -1,0 +1,12 @@
+{
+  "name": "PortTrip Reefer Terminal Crane Hub",
+  "format": "OBJ + MTL",
+  "license": "CC0 / Original Procedural Asset",
+  "objUrl": "/assets/models/porttrip_reefer_crane_hub.obj",
+  "mtlUrl": "/assets/models/porttrip_reefer_crane_hub.mtl",
+  "vertices": 1322,
+  "triangles": 630,
+  "objBytes": 90991,
+  "mtlBytes": 914,
+  "sha256": "3ac37ed7e92378f4ce0471cb789153867566be4396c8a4ae502ffc741c9b087e"
+}
