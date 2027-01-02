@@ -1,0 +1,24 @@
+id,requirement,owner_plan,code_or_test_file,status,evidence
+AUD-01,Seed/MSSV chuan hoa 1 lan giu so 0 dau,P1A.T1,Assets/_Project/Scripts/Core/TokenValidation.cs;Tools/Tests/CoreContractTests.cs,COMPILED_PENDING_EXEC,Tests.csproj net8.0 0 warning/error; WDAC 0x800711C7
+AUD-02,Replay Draft vs Submission chong gian lan/rich text,P1A.T2,Assets/_Project/Scripts/Core/ReplayCodec.cs;Tools/Tests/CoreContractTests.cs,COMPILED_PENDING_EXEC,Tests.csproj net8.0 0 warning/error; WDAC 0x800711C7
+AUD-03,Pha san buoc 2 khong ghi doanh thu va cong lo s.Profit,P1A.T4,Assets/_Project/Scripts/Core/EconomyEngine.cs;Tools/Tests/CoreContractTests.cs,COMPILED_PENDING_EXEC,Tests.csproj net8.0 0 warning/error; spec fixed
+AUD-04,Thang trong n=0 khong doi PHC/uy tin,P1A.T4,Assets/_Project/Scripts/Core/EconomyEngine.cs;Tools/Tests/CoreContractTests.cs,COMPILED_PENDING_EXEC,Tests.csproj net8.0 0 warning/error
+AUD-05,Cung seed cung nhip 19 so; seed_hint giai thich FarmerTrust,P1A.T4,Assets/_Project/Scripts/Core/EconomyEngine.cs;Assets/_Project/Resources/loc.txt,COMPILED_PENDING_EXEC,loc.txt 187 keys verified
+AUD-06,Gia Q=90 18t/2.7t va cho bien +3 ngay/+6 diem,P1A.T3-T4,Assets/_Project/Scripts/Core/Balance.cs;Assets/_Project/Scripts/Core/EconomyEngine.cs,COMPILED_PENDING_EXEC,Tests.csproj net8.0 0 warning/error
+AUD-07,Cau noi dong tien 4 buoc va phai thu T12 khong tu thu T13,P1A.T4;P1B.T2,Assets/_Project/Scripts/Core/GameModels.cs;Tools/Tests/Program.cs,COMPILED_PENDING_EXEC,Dynamic T12 seed search (review #1 fixed)
+AUD-08,Khoa double-submit va tach ky bao cao,P3.T2,Assets/_Project/Scripts/UI/GoldenSeasonView.cs,CODE_UPDATED_PENDING_UNITY,Needs Unity Editor PlayMode verification
+AUD-09,Canh bao dong thoi overload+debt+stress va PlannedLoadPercent,P1A.T5;P3.T2,Assets/_Project/Scripts/Core/EconomyEngine.cs;Assets/_Project/Scripts/UI/GoldenSeasonView.cs,CODE_UPDATED_PENDING_UNITY,Tests.csproj net8.0 OK; UI needs Unity
+AUD-10,Sua rect am; LanguageBar tren cung; 0 chuoi cung; richText=false,P3.T2,Assets/_Project/Scripts/UI/GoldenSeasonView.cs,CODE_UPDATED_PENDING_UNITY,Select-String audit + needs Unity visual 5x3
+AUD-11,EventSystem/TMP font tinh/GlyphCheck,P2.T3-T4;P3.T1,Assets/_Project/Editor/LocCharsetExporter.cs;Assets/_Project/Editor/GlyphCheck.cs,CODE_UPDATED_PENDING_UNITY,Needs Unity Editor + NotoSansSC static TTF
+AUD-12,ReplayAssert chung + NaN guard + mutation test + CLI giang vien,P1B.T1-T2,Tools/Shared/ReplayAssert.cs;Tools/Tests/TeacherVerifyCli.cs,COMPILED_PENDING_EXEC,Tests.csproj net8.0 0 warning/error
+AUD-13,RulesetHash phu nguong/formula + kiem cheo 10 fixture <=1e-9,P1A.T3;P4.T1,Assets/_Project/Scripts/Core/Balance.cs;Assets/_Project/Editor/FixtureVerifier.cs,CODE_UPDATED_PENDING_CI_UNITY,FixtureVerifier tolerance fixed to 1e-9
+AUD-14,Bien 3.999/4/4.001 va ComputeRank + FormatThresholdNumber Invariant,P1A.T5;P3.T2,Assets/_Project/Scripts/Core/GameSession.cs;Assets/_Project/Scripts/UI/GoldenSeasonView.cs,COMPILED_PENDING_EXEC,Uses pure ComputeRank and InvariantCulture
+AUD-15,LocChecks build-time gate + CWD resolver + expand regex + loc.txt 187 keys,P2.T1-T2,Tools/Tests/LocChecks.cs;Assets/_Project/Resources/loc.txt;Assets/_Project/Scripts/UI/Localization.cs,STATIC_PASS_PENDING_CS_EXEC,187 keys 0 errors Python mirror; needs C# run
+AUD-16,Sim Policies + tach Bankrupt/PHC + trung vi chuan + Wilson 95% + reversal pairs,P1B.T3-T4,Tools/Sim/Policies.cs;Tools/Sim/Program.cs,COMPILED_PENDING_EXEC,Sim.csproj net8.0 0 warning/error; needs CI exec
+AUD-17,Moi truong .NET 8/Unity/WDAC/.gitignore,P0.T1-T3,.gitignore;Tools/EnvCheck/check_env.ps1;QA/EnvBaseline.md,PARTIAL_BLOCKED,SDK 8.0.428 found and builds 0 warn/err; Unity missing; WDAC enforced
+AUD-18,RefreshForecastOnly + SparklineChart chong redraw thua,P3.T5,Assets/_Project/Scripts/UI/SparklineChart.cs;Assets/_Project/Scripts/UI/GoldenSeasonView.cs,CODE_UPDATED_PENDING_UNITY,Needs Unity Profiler verification
+AUD-19,Co lap DebugGameView #if + xoa 3 dong Notes rong,P1A.T3;P3.T5,Assets/_Project/Scripts/Core/GameModels.cs;Assets/_Project/Scripts/UI/DebugGameView.cs,COMPILED_PENDING_UNITY,Notes removed; DebugGameView guarded
+REL-WIN,Dong goi Win64 Mono ZIP + Defender + 2 may sach offline,P4.T2,Assets/_Project/Editor/BuildScripts.cs;HUONG-DAN.txt,PENDING_UNITY_HUMAN,Needs Unity Editor + clean Windows PCs
+REL-WEB,WebGL HTTPS cho Mac Safari/Chrome that,P4.T3,Assets/_Project/Editor/BuildScripts.cs,PENDING_UNITY_HOST_MAC,Needs Unity Editor + HTTPS host + Mac
+REL-PLY,Playtest nguoi that >=8 nguoi moi 5-10 phut,P4.T4,QA/ReleaseChecklist.md,PENDING_HUMAN_TEST,Cannot be replaced by bot
+REL-RBK,README + HUONG-DAN + RollbackRunbook <=15 phut,P4.T5,README.md;HUONG-DAN.txt;QA/RollbackRunbook.md,DONE,Committed on feature branch
