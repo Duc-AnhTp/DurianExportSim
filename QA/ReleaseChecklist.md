@@ -1,0 +1,18 @@
+# Bảng Kiểm Phát hành Go/No-Go — Mùa Vàng Xuyên Biên Giới (`v2.3.0`)
+
+**Trạng thái hiện tại:** **HOLD (KHÔNG PHÁT HÀNH)** — đã khắc phục vòng 2 toàn bộ phát hiện mã nguồn từ `review-report-9d6011a.md`, bổ sung CI `.NET 8` fail-closed, 10 fixture chuẩn (từ mirror độc lập), PlayMode tests & `SceneSetupUtility`, nhưng vẫn còn các gate hạ tầng/người thật chưa chạy được.
+
+| # | Tiêu chí Go/No-Go | Trạng thái | Bằng chứng / Ghi chú chặn thực tế |
+|---:|---|---|---|
+| 1 | `Tools/Tests` & `Tools/Sim` biên dịch `.NET 8` `-warnaserror` 0 Warning / 0 Error | **PASS** | SDK `8.0.428` (`%LOCALAPPDATA%\Temp\MuaAudit-d5dcc73a\sdk`): `TESTS_BUILD_EXIT=0`, `SIM_BUILD_EXIT=0` (0 Warning, 0 Error). |
+| 2 | `Tools/Tests` C# `.NET 8` thực thi PASS 100% (`LocChecks` 3 cột/LF/BOM, `ReplayAssert`, 8 sự kiện, T12 seed `23` + ca phá sản `20000`, `CashBridge` gồm `Unsettled`, `TeacherVerifyCli` BOM/quoted/Invariant/Unsettled) | **BLOCKED (WDAC) / CI READY** | `0x800711C7` chặn chạy `Tests.dll` cục bộ. Đã sẵn `.github/workflows/dotnet-ci.yml` fail-closed (chưa push/chạy). |
+| 3 | `Tools/Sim` C# `.NET 8` `480×200` + `2.000` seed mới đạt `Random<15%`, `fixed 35–50%`, `Adaptive 70–85%` | **BLOCKED (WDAC) / CI READY** | Đã phân tích Python mirror tại [BalanceReport-v2.3.0.md](BalanceReport-v2.3.0.md) (gồm `noExpand` hạng S & nguy cơ áp đảo); chờ xác nhận C# `.NET 8` qua CI. |
+| 4 | `loc.txt` VI/EN/ZH (`187` key, 4 cột, UTF-8 không BOM, LF + trailing LF, thống nhất `十亿越南盾` & `.` thập phân, `LocChecks` kiểm đủ 3 cột + BOM/CRLF/LF) | **PASS (static) / PENDING C# EXEC** | Xác minh tĩnh bằng Python + `.gitattributes` khóa `eol=lf`; chờ chạy `LocChecks` C# trên CI. |
+| 5 | Font tĩnh `NotoSansSC-Regular.ttf` + `OFL.txt` + `MuaVang-SDF.asset` + `GlyphCheck` (`0` missing, quét cả `Charset.txt` & `loc.txt`) | **PENDING UNITY** | Đã gia cố `GlyphCheck.cs` & viết [UnitySetupRunbook.md](UnitySetupRunbook.md); cần Unity Editor + tải font tĩnh có `OFL.txt`. |
+| 6 | Scene `Gameplay.unity` + 4 panel uGUI + WCAG `UpdateInvestCard` + `TopLangBar >= 44px` + `EndModal` đổi tiếng + Unity 6 API + PlayMode tests | **PARTIAL / PENDING UNITY** | Đã sửa `GoldenSeasonView.cs` (`FindFirstObjectByType`, WCAG, bỏ `StartLangs`, `TopLangBar` 44px, `EndModal`/`StartError` dịch lại, `PeakDebt`, `InvariantCulture`), thêm `SceneSetupUtility.cs`, `Game.UI.asmdef`, `GoldenSeasonPlayModeTests.cs`. Chưa có Unity Editor để chạy PlayMode tests, chuyển TMP, tách `MonthReportView`/`EndGameView`/`HelpPopup`/`RiskConfirm`, và kiểm mắt `5×3`. |
+| 7 | Kiểm chéo 10 fixture (`.NET 8` / Unity Editor / Player) `<= 1e-9` | **FIXTURES READY / PENDING CI + UNITY** | Đã tạo `Tools/Tests/Fixtures/replays.txt` (10 mã từ nguồn kỳ vọng độc lập Python mirror, `RulesetHash = 42FC9702BF39`); `Tools/Tests/Program.cs` fail-closed nếu thiếu/sai. Chưa chạy C# `.NET 8`/Unity/Player. |
+| 8 | QA Windows x86-64 Mono ZIP (2 máy sạch, offline, Defender, path tiếng Việt có dấu) | **PENDING UNITY + HUMAN** | Đã gia cố `BuildScripts.cs` (precheck scene index 0) & `HUONG-DAN.txt`. |
+| 9 | QA WebGL HTTPS cho Mac (Safari/Chrome MacBook thật, `application/wasm`) | **PENDING HOST + MAC** | Đã có `BuildScripts.BuildWebGL()`. |
+| 10 | Playtest người thật `≥ 8` người mới (≥6/8 xong 5–10 phút, ≥6/8 giải thích 2 nhân quả, 8/8 nộp ảnh+mã) | **PENDING HUMAN TEST** | Tuyệt đối không thay bằng bot. |
+| 11 | EGM Goldfish Review độc lập + Review toàn nhánh cuối | **PENDING COORDINATOR** | Vòng 2 đã sửa phát hiện `review-report-9d6011a.md`; chờ review lại các commit mới. |
+| 12 | Follow-up: đồng bộ `durian-sim-unity/SKILL.md` (`v2.3.0`, `TokenValidation`, xóa `Notes`, `FindFirstObjectByType`) | **PENDING COORDINATOR (REPORTED)** | Báo riêng điều phối theo chỉ đạo, không tự sửa tệp skill ngoài repo. |
